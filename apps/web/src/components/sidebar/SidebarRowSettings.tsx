@@ -41,6 +41,7 @@ export function SidebarRowSettings() {
   const m = useMessages();
   const setting = useSearchableSetting();
   const style = useClientSettings((settings) => settings.sidebarRowStyle);
+  const paper = useClientSettings((settings) => settings.sidebarPaper);
   const placements = useClientSettings(resolveSidebarRowPlacements);
   const placementLabel: Record<SidebarRowDetailPlacement, string> = {
     row: gt("In the row"),
@@ -87,6 +88,53 @@ export function SidebarRowSettings() {
               </SelectItem>
               <SelectItem hideIndicator value="classic">
                 {gt("Classic")}
+              </SelectItem>
+            </SelectPopup>
+          </Select>
+        }
+      />
+      <SettingsRow
+        {...setting("sidebar-paper")}
+        description={
+          <T>
+            Plotter and Clay Post draw grid paper or dotted card stock behind the chat list.
+            Original keeps the theme's plain sidebar.
+          </T>
+        }
+        resetAction={
+          paper === "paper" ? null : (
+            <SettingResetButton
+              ariaLabel={gt("Reset sidebar background to default")}
+              onClick={() => updateClientSettings({ sidebarPaper: "paper" })}
+            />
+          )
+        }
+        control={
+          <Select
+            value={paper}
+            onValueChange={(value) => {
+              if (value === "paper" || value === "original") {
+                updateClientSettings({ sidebarPaper: value });
+              }
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              className="w-full sm:w-44"
+              aria-label={gt("Sidebar background")}
+            >
+              <SelectValue>
+                {paper === "paper"
+                  ? gt("Paper", { $context: "sidebar background" })
+                  : gt("Original")}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              <SelectItem hideIndicator value="paper">
+                {gt("Paper", { $context: "sidebar background" })}
+              </SelectItem>
+              <SelectItem hideIndicator value="original">
+                {gt("Original")}
               </SelectItem>
             </SelectPopup>
           </Select>

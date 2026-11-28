@@ -100,6 +100,7 @@ export function SidebarDragBoundary(props: {
         >
           {header || props.visible ? (
             <span
+              data-section-label
               className={cn(
                 "shrink-0 text-xs font-medium",
                 props.isDropTarget ? "text-primary" : "text-sidebar-muted-foreground",
@@ -110,6 +111,7 @@ export function SidebarDragBoundary(props: {
           ) : null}
           <span
             aria-hidden
+            data-section-rule
             className={cn(
               "h-px flex-1",
               props.isDropTarget ? "bg-primary/50" : "bg-sidebar-border/70",
@@ -199,6 +201,8 @@ export function SidebarSectionHeader(props: {
 
 /** Project Board fork: the Working shelf lists chats at work on every board, or only in scope. */
 export function SidebarWorkingScopeSwitch(props: {
+  /** The list is filtered to some projects. Unfiltered, every board is listed already. */
+  scoped: boolean;
   everywhere: boolean;
   /** Chats at work outside the sidebar's scope. */
   elsewhere: number;
@@ -215,7 +219,7 @@ export function SidebarWorkingScopeSwitch(props: {
           />
         }
       >
-        {!props.everywhere && props.elsewhere > 0 ? (
+        {props.scoped && !props.everywhere && props.elsewhere > 0 ? (
           <span className="tabular-nums">
             {gt("+{count} elsewhere", { count: props.elsewhere })}
           </span>
@@ -230,7 +234,9 @@ export function SidebarWorkingScopeSwitch(props: {
         />
       </TooltipTrigger>
       <TooltipPopup>
-        {gt("Show chats at work on every board, not only the projects this list is filtered to")}
+        {props.scoped
+          ? gt("Show chats at work on every board, not only the projects this list is filtered to")
+          : gt("Every board is in this list. On, each chat shows its project's icon.")}
       </TooltipPopup>
     </Tooltip>
   );

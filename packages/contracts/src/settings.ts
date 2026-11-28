@@ -82,6 +82,9 @@ const DEFAULT_SIDEBAR_THREAD_SORT_ORDER: SidebarThreadSortOrder = "updated_at";
 
 export const SidebarRowStyle = Schema.Literals(["compact", "classic"]);
 export type SidebarRowStyle = typeof SidebarRowStyle.Type;
+// Plotter and Clay Post: their paper behind the chat list, or the theme's original sidebar.
+export const SidebarPaper = Schema.Literals(["paper", "original"]);
+export type SidebarPaper = typeof SidebarPaper.Type;
 // "allBoards": in the row only while the Working shelf's All boards switch is on.
 export const SidebarRowDetailPlacement = Schema.Literals(["row", "allBoards", "card", "hidden"]);
 export type SidebarRowDetailPlacement = typeof SidebarRowDetailPlacement.Type;
@@ -584,6 +587,7 @@ export const ClientSettingsSchema = Schema.Struct({
   sidebarWorkingShelfEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   // Project Board fork: the one-line chat rows, or upstream's three-line cards.
   sidebarRowStyle: SidebarRowStyle.pipe(Schema.withDecodingDefault(Effect.succeed("compact"))),
+  sidebarPaper: SidebarPaper.pipe(Schema.withDecodingDefault(Effect.succeed("paper"))),
   // Sparse overrides: where each chat-row detail shows. Missing ids use the client's default.
   sidebarRowDetails: Schema.Record(Schema.String, SidebarRowDetailPlacement).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
@@ -2213,6 +2217,7 @@ export const ClientSettingsPatch = Schema.Struct({
   threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarRowStyle: Schema.optionalKey(SidebarRowStyle),
+  sidebarPaper: Schema.optionalKey(SidebarPaper),
   sidebarRowDetails: Schema.optionalKey(Schema.Record(Schema.String, SidebarRowDetailPlacement)),
   sidebarProjectGroupingMode: Schema.optionalKey(SidebarProjectGroupingMode),
   sidebarProjectGroupingOverrides: Schema.optionalKey(

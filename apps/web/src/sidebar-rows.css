@@ -10,11 +10,6 @@
   isolation: isolate;
 }
 
-/* Upstream fades rows at work it thinks you have seen; the working look carries them instead. */
-[data-row-style="compact"]:is([data-row-tone="working"], [data-row-tone="waiting"]) {
-  opacity: 1;
-}
-
 /* ---------- static look ---------- */
 
 [data-row-dot] {
@@ -202,14 +197,57 @@ html:is([data-theme-id="plotter-tide"], [data-theme-id="plotter-tide-frozen"])
   stroke: var(--row-ok);
 }
 
-/* ---------- Plotter: ink, a ring around the dot, a scribble under the title ---------- */
+/* ---------- Plotter: ink lines, a rust chip, matcha when done ---------- */
+
+html[data-theme-id="plotter"] {
+  --plotter-matcha: #86a05b;
+  --plotter-matcha-ink: #5b7337;
+}
+
+html.dark[data-theme-id="plotter"] {
+  --plotter-matcha: #a3b97c;
+  --plotter-matcha-ink: #b8cb94;
+}
+
+/* The list keeps to the paper palette: the app's bright success green becomes matcha. */
+html[data-theme-id="plotter"] [data-slot="sidebar-content"] {
+  --success: var(--plotter-matcha);
+  --success-foreground: var(--plotter-matcha-ink);
+  --color-green-500: var(--plotter-matcha);
+  --color-emerald-500: var(--plotter-matcha);
+  --color-green-600: var(--plotter-matcha-ink);
+  --color-emerald-600: var(--plotter-matcha-ink);
+}
 
 html[data-theme-id="plotter"] [data-row-style="compact"] {
   --row-accent: var(--plotter-ink, var(--foreground));
+  --row-ok: var(--plotter-matcha);
+  font-family: var(--plotter-serif);
+}
+
+html[data-theme-id="plotter"]
+  [data-row-style="compact"]:not([data-row-state]):is(
+    [data-row-tone="working"],
+    [data-row-tone="waiting"]
+  ) {
+  background-color: color-mix(in oklab, var(--plotter-ink) 5%, transparent);
+}
+
+html[data-theme-id="plotter"]
+  [data-row-style="compact"]:not([data-row-state]):is(
+    [data-row-tone="working"],
+    [data-row-tone="waiting"],
+    [data-row-tone="needs"]
+  ):hover {
+  background-color: color-mix(in oklab, var(--plotter-ink) 9%, transparent);
 }
 
 html[data-theme-id="plotter"] [data-row-fx]::before {
   width: 2px;
+}
+
+html[data-theme-id="plotter"] [data-row-dot="idle"] {
+  border-color: var(--plotter-ink-soft);
 }
 
 html[data-theme-id="plotter"] [data-row-dot="working"] {
@@ -221,7 +259,7 @@ html[data-theme-id="plotter"]
   [data-row-mark="ring"] {
   display: block;
   top: -7px;
-  left: -7px;
+  left: -6px;
   width: 22px;
   height: 22px;
   opacity: 0.7;
@@ -246,18 +284,42 @@ html[data-theme-id="plotter"] [data-row-tone="done"] [data-row-mark="scribble"] 
 }
 
 html[data-theme-id="plotter"] [data-row-chip] {
-  border: 1px solid currentColor;
-  background: transparent;
-  font-family: var(--plotter-mono, ui-monospace, monospace);
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--plotter-rust) 16%, transparent);
+  color: var(--plotter-rust);
+  font: 600 10px/1.4 var(--font-sans);
+}
+
+html[data-theme-id="plotter"] [data-row-chip="waiting"] {
+  background: color-mix(in oklab, var(--plotter-ink) 8%, transparent);
+  color: var(--plotter-ink-soft);
 }
 
 html[data-theme-id="plotter"] [data-row-chip="needs"] {
-  border-color: var(--row-attention);
-  background: var(--row-attention);
+  background: var(--plotter-rust);
+  color: var(--app-theme-accent-foreground, #fbf6ec);
+}
+
+html[data-theme-id="plotter"] [data-row-chip="done"] {
+  background: color-mix(in oklab, var(--plotter-matcha) 18%, transparent);
+  color: var(--plotter-matcha-ink);
+}
+
+html[data-theme-id="plotter"] [data-row-chip="stopped"] {
+  background: color-mix(in oklab, var(--row-bad) 16%, transparent);
+  color: var(--row-bad);
 }
 
 html[data-theme-id="plotter"] [data-row-chip="idle"] {
-  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--plotter-ink-soft);
+}
+
+html[data-theme-id="plotter"] [data-row-time] {
+  font: 10.5px var(--plotter-mono);
+  color: var(--plotter-ink-soft);
 }
 
 html[data-theme-id="plotter"] [data-row-mark="rays"] {
@@ -271,10 +333,24 @@ html[data-theme-id="plotter"] [data-row-mark="rays"] {
 
 /* ---------- Clay Post: a paper card with tape and a postmark ---------- */
 
+html[data-theme-id="clay-post"] {
+  --clay-list-serif: "Anthropic Serif", "Source Serif 4", "Iowan Old Style", Georgia, serif;
+  --clay-card-paper: #fffaf2;
+  --clay-card-shadow: rgb(120 60 30 / 0.18);
+  --clay-card-tape: rgb(217 119 87 / 0.55);
+}
+
+html.dark[data-theme-id="clay-post"] {
+  --clay-card-paper: var(--app-theme-surface-raised);
+  --clay-card-shadow: rgb(0 0 0 / 0.35);
+  --clay-card-tape: var(--clay-tape);
+}
+
 html[data-theme-id="clay-post"] [data-row-style="compact"] {
   --row-accent: var(--clay, var(--primary));
   --row-attention: var(--clay, var(--primary));
   --row-ok: var(--clay-sage, var(--success));
+  font-family: var(--clay-list-serif);
 }
 
 html[data-theme-id="clay-post"]
@@ -283,12 +359,8 @@ html[data-theme-id="clay-post"]
     [data-row-tone="waiting"],
     [data-row-tone="needs"]
   ) {
-  background-color: var(--card);
-  box-shadow: 0 1px 2px var(--clay-shadow, rgb(120 60 30 / 0.18));
-}
-
-html[data-theme-id="clay-post"] [data-row-fx] {
-  overflow: visible;
+  background-color: var(--clay-card-paper);
+  box-shadow: 0 1px 2px var(--clay-card-shadow);
 }
 
 html[data-theme-id="clay-post"] [data-row-fx]::before {
@@ -297,12 +369,12 @@ html[data-theme-id="clay-post"] [data-row-fx]::before {
 
 html[data-theme-id="clay-post"] [data-row-tape] {
   position: absolute;
-  top: 4px;
-  left: -5px;
+  top: 7px;
+  left: -6px;
   display: block;
   width: 18px;
-  height: 8px;
-  background: var(--clay-tape, rgb(217 119 87 / 0.55));
+  height: 9px;
+  background: var(--clay-card-tape);
   rotate: -38deg;
 }
 
@@ -312,29 +384,149 @@ html[data-theme-id="clay-post"] [data-row-tone="stopped"] [data-row-tape] {
 }
 
 html[data-theme-id="clay-post"] [data-row-chip] {
-  padding: 0 3px;
+  padding: 1px 3px;
   border: 1.5px solid currentColor;
   border-radius: 3px;
   background: transparent;
+  color: var(--clay);
   font:
-    700 8.5px/1.4 "Courier New",
+    700 8px/1.4 "Courier New",
     ui-monospace,
     monospace;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   rotate: -6deg;
-  opacity: 0.9;
+  opacity: 0.85;
+}
+
+html[data-theme-id="clay-post"] [data-row-chip]:not([data-row-chip="idle"]) [data-row-chip-label] {
+  display: none;
+}
+
+html[data-theme-id="clay-post"] [data-row-stamp] {
+  display: inline;
 }
 
 html[data-theme-id="clay-post"] [data-row-chip="needs"] {
-  border-color: var(--row-attention);
-  background: var(--row-attention);
-  color: var(--card);
+  border-color: var(--clay);
+  background: var(--clay);
+  color: var(--clay-card-paper);
+}
+
+html[data-theme-id="clay-post"] [data-row-chip="done"] {
+  color: var(--clay-sage);
+}
+
+html[data-theme-id="clay-post"] [data-row-chip="stopped"] {
+  color: var(--row-bad);
 }
 
 html[data-theme-id="clay-post"] [data-row-chip="idle"] {
+  padding: 0;
   border: 0;
+  color: var(--clay-ink-soft);
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
   rotate: 0deg;
+  opacity: 1;
+}
+
+html[data-theme-id="clay-post"] [data-row-time] {
+  font: 10.5px var(--clay-type);
+  color: var(--clay-ink-soft);
+}
+
+/* ---------- Plotter and Clay Post: the list around the rows ---------- */
+
+[data-row-stamp] {
+  display: none;
+}
+
+html[data-theme-id="plotter"] {
+  --list-serif: var(--plotter-serif);
+  --list-soft: var(--plotter-ink-soft);
+  --list-rule: var(--plotter-line);
+}
+
+html[data-theme-id="clay-post"] {
+  --list-serif: var(--clay-list-serif);
+  --list-soft: var(--clay-ink-soft);
+  --list-rule: var(--clay-rule);
+}
+
+html:is([data-theme-id="plotter"], [data-theme-id="clay-post"])
+  [data-sidebar-rows="compact"]
+  [data-section-label] {
+  font-family: var(--list-serif);
+  font-weight: 600;
+}
+
+html:is([data-theme-id="plotter"], [data-theme-id="clay-post"])
+  [data-sidebar-rows="compact"]
+  [data-section-label]:not(.text-primary) {
+  color: var(--list-soft);
+}
+
+html:is([data-theme-id="plotter"], [data-theme-id="clay-post"])
+  [data-sidebar-rows="compact"]
+  [data-section-rule]:not([class*="bg-primary"]) {
+  background: var(--list-rule);
+}
+
+html:is([data-theme-id="plotter"], [data-theme-id="clay-post"])
+  :is([data-sidebar-board-entry], [data-sidebar-working-scope]) {
+  font-family: var(--list-serif);
+}
+
+html:is([data-theme-id="plotter"], [data-theme-id="clay-post"])
+  [data-sidebar-working-scope]
+  [data-slot="switch"][data-unchecked] {
+  background: color-mix(in oklab, var(--list-soft) 28%, transparent);
+}
+
+html:is([data-theme-id="plotter"], [data-theme-id="clay-post"])
+  [data-sidebar-new-chat]
+  [data-new-chat-icon="pen"] {
+  display: none;
+}
+
+html:is([data-theme-id="plotter"], [data-theme-id="clay-post"])
+  [data-sidebar-new-chat]
+  [data-new-chat-icon="plus"] {
+  display: block;
+}
+
+/* Paper behind the list (Settings → Sidebar background), or the theme's original sidebar. */
+html[data-theme-id="plotter"][data-sidebar-paper="paper"]
+  :is([data-slot="sidebar-inner"], [data-slot="sidebar"][data-mobile]) {
+  background-color: #f7f4ec;
+  background-image:
+    linear-gradient(rgb(31 42 72 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(31 42 72 / 0.07) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+html.dark[data-theme-id="plotter"][data-sidebar-paper="paper"]
+  :is([data-slot="sidebar-inner"], [data-slot="sidebar"][data-mobile]) {
+  background-color: var(--sidebar);
+  background-image:
+    linear-gradient(rgb(170 182 208 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(170 182 208 / 0.06) 1px, transparent 1px);
+}
+
+html[data-theme-id="clay-post"][data-sidebar-paper="paper"]
+  :is([data-slot="sidebar-inner"], [data-slot="sidebar"][data-mobile]) {
+  background-color: #f4ede1;
+  background-image: radial-gradient(var(--clay-dot) 1px, transparent 1px);
+  background-position: 0 0;
+  background-repeat: repeat;
+  background-size: 12px 12px;
+}
+
+html.dark[data-theme-id="clay-post"][data-sidebar-paper="paper"]
+  :is([data-slot="sidebar-inner"], [data-slot="sidebar"][data-mobile]) {
+  background-color: var(--sidebar);
 }
 
 /* ---------- section headers ---------- */
@@ -361,19 +553,10 @@ html[data-theme-id="clay-post"] [data-row-chip="idle"] {
   stroke-dashoffset: 0;
 }
 
-html:is(
-    [data-theme-id="plotter-tide"],
-    [data-theme-id="plotter-tide-frozen"],
-    [data-theme-id="plotter"]
-  )
+html:is([data-theme-id="plotter-tide"], [data-theme-id="plotter-tide-frozen"])
   [data-sidebar-rows="compact"]
   [data-shelf-mark] {
   display: inline-block;
-}
-
-html[data-theme-id="plotter"] [data-shelf-mark] {
-  stroke: var(--plotter-ink, var(--foreground));
-  stroke-width: 1;
 }
 
 [data-shelf-count] {
@@ -493,11 +676,13 @@ html[data-theme-id="plotter"]
   animation: none;
 }
 
+/* The pen rules the Working header when the shelf appears. */
 html[data-theme-id="plotter"]
   :is([data-sidebar-catch="theme"], [data-sidebar-catch="tack"]):not([data-sidebar-motion="still"])
-  [data-shelf-mark]
-  path {
-  animation: row-pen 0.9s cubic-bezier(0.5, 0, 0.3, 1) 1 both;
+  [data-testid="sidebar-working-header"]
+  [data-section-rule] {
+  transform-origin: left center;
+  animation: row-rule 0.9s cubic-bezier(0.5, 0, 0.3, 1) 1 both;
 }
 
 /* Clay Post: the postmark thumps on and the tape flutters. */
@@ -560,6 +745,15 @@ html[data-theme-id="clay-post"]
   }
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+@keyframes row-rule {
+  from {
+    scale: 0 1;
+  }
+  to {
+    scale: 1 1;
   }
 }
 

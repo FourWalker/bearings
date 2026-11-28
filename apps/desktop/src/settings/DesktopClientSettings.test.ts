@@ -68,6 +68,7 @@ const clientSettings: ClientSettings = {
   threadDetailsItems: {},
   sidebarWorkingShelfEnabled: false,
   sidebarRowStyle: "classic",
+  sidebarPaper: "original",
   sidebarRowDetails: { project: "row" },
   loadBalancingEnabled: false,
   loadBalancingWeights: { "environment-1": 75, "environment-2": 0 },

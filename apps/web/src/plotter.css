@@ -425,9 +425,20 @@ html[data-theme-id="plotter"] [data-sidebar-board-entry][aria-current="page"]::a
 }
 
 html[data-theme-id="plotter"] [data-sidebar-new-chat] {
-  border: 1px dashed var(--plotter-line);
-  background: var(--app-theme-surface-raised);
+  justify-content: flex-start;
+  height: 1.75rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--plotter-line);
+  border-radius: 6px;
+  background: transparent;
   box-shadow: none;
+  color: var(--plotter-ink);
+  font-family: var(--plotter-serif);
+  font-weight: 600;
+}
+
+html[data-theme-id="plotter"] [data-sidebar-new-chat]:hover {
+  background: color-mix(in oklab, var(--plotter-ink) 5%, transparent);
 }
 
 /* ---------- Dialogs, menus and tooltips: cream cards with an ink edge ---------- */

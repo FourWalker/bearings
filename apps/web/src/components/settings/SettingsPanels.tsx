@@ -558,6 +558,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt("Chat rows")]
       : []),
     ...(Object.keys(settings.sidebarRowDetails).length > 0 ? [gt("Row details")] : []),
+    ...(settings.sidebarPaper !== DEFAULT_UNIFIED_SETTINGS.sidebarPaper
+      ? [gt("Sidebar background")]
+      : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? [gt("Auto-settle inactive threads")]
       : []),
@@ -755,6 +758,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
       sidebarRowStyle: DEFAULT_UNIFIED_SETTINGS.sidebarRowStyle,
       sidebarRowDetails: DEFAULT_UNIFIED_SETTINGS.sidebarRowDetails,
+      sidebarPaper: DEFAULT_UNIFIED_SETTINGS.sidebarPaper,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,

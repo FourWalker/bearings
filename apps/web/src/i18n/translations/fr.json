@@ -13695,5 +13695,15 @@
   "cf7773f1e0298713": "Les lignes compactes tiennent sur une ligne et montrent le reste sur la carte de survol. Les classiques sont les cartes sur trois lignes.",
   "cc5ff2d8fc72165e": "Choisissez les détails qu'une ligne compacte affiche, ceux qui attendent sur sa carte de survol et ceux qui sont masqués.",
   "45dbca7d52f1f0ed": [{ "i": 1, "k": "_gt_value_1", "v": "v" }, " dans la ligne"],
-  "70a3117385ffc8c7": "Où chaque détail s'affiche"
+  "70a3117385ffc8c7": "Où chaque détail s'affiche",
+  "324c0504dbd148d1": "plotter clay post papier quadrillé points original thème barre latérale fond",
+  "15365694b658b527": "En transit",
+  "34b03d6f05710847": "Répondre",
+  "79b1754563b32837": "Livré",
+  "704617d2300dd83b": "Retourné",
+  "4c5196645ce9f86c": "Tous les tableaux sont dans cette liste. Activé, chaque chat affiche l'icône de son projet.",
+  "12ca1e6f32b22295": "Réinitialiser le fond de la barre latérale",
+  "ed97cef2ef7a343e": "Papier",
+  "e831414dd1710fe8": "Original",
+  "12589c62cc7bccb2": "Plotter et Clay Post affichent du papier quadrillé ou du carton pointillé derrière la liste des chats. Original garde la barre latérale unie du thème."
 }

@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { PlusIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from "react";
 
+import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { SidebarInput, SidebarMenuButton } from "../ui/sidebar";
@@ -49,6 +50,7 @@ export function SidebarThreadHeader({
   onClearSearch,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
+  const compactRows = useClientSettings((settings) => settings.sidebarRowStyle === "compact");
   const resultsVisible = isSearching && searchResultCount > 0;
   // Shrinking results can remove the active option; never leave aria-activedescendant pointing at it.
   const activeResultExists = resultsVisible && activeSearchResultIndex < searchResultCount;
@@ -128,13 +130,17 @@ export function SidebarThreadHeader({
           )
         }
       >
-        <SquarePenIcon />
+        <SquarePenIcon data-new-chat-icon="pen" />
+        {/* Plotter and Clay Post swap the pen for a plus (sidebar-rows.css). */}
+        <PlusIcon data-new-chat-icon="plus" className="hidden" />
         <span>{gt("New chat")}</span>
       </SharedTooltipTrigger>
-      {/* Shown by themes that label the list, as Clay Post does. */}
-      <span data-sidebar-section-label className="hidden">
-        {gt("Threads")}
-      </span>
+      {/* Shown by themes that label the list, as Clay Post does. Compact rows have their own shelf headers. */}
+      {compactRows ? null : (
+        <span data-sidebar-section-label className="hidden">
+          {gt("Threads")}
+        </span>
+      )}
     </div>
   );
 }

@@ -3649,7 +3649,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           isRouteThread={routeThreadKey === threadKey}
                           readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
                           jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
-                          allBoards={workingScoped && workingEverywhere}
+                          allBoards={workingEverywhere}
                           environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
                           environmentMachine={
                             environmentMachineById.get(thread.environmentId) ?? "server"
@@ -3814,13 +3814,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 onToggle: toggleWorkingShelf,
                               }}
                               trailing={
-                                workingScoped ? (
-                                  <SidebarWorkingScopeSwitch
-                                    everywhere={workingEverywhere}
-                                    elsewhere={workingElsewhereCount}
-                                    onToggle={toggleWorkingEverywhere}
-                                  />
-                                ) : null
+                                <SidebarWorkingScopeSwitch
+                                  scoped={workingScoped}
+                                  everywhere={workingEverywhere}
+                                  elsewhere={workingElsewhereCount}
+                                  onToggle={toggleWorkingEverywhere}
+                                />
                               }
                             />,
                           );

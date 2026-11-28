@@ -532,6 +532,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("compact classic one line card sidebar thread rows density")],
   },
   {
+    id: "sidebar-paper",
+    title: msg("Sidebar background"),
+    to: "/settings/general",
+    searchTerms: [msg("plotter clay post grid paper dots original theme sidebar background")],
+  },
+  {
     id: "sidebar-row-details",
     title: msg("Row details"),
     to: "/settings/general",

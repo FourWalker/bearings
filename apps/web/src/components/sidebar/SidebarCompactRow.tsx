@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { useGT } from "gt-react";
 import { createPortal } from "react-dom";
 
 import { useMediaQuery } from "~/hooks/useMediaQuery";
@@ -66,11 +67,23 @@ export function SidebarCompactRowBody(props: {
   readonly meta: ReactNode;
   readonly accessory: ReactNode;
 }) {
+  const gt = useGT();
   const { event, seq } = useRowEvent(props.tone);
   const lively = props.tone !== "idle";
   const [burst, setBurst] = useState({ seq, count: 1 });
   const bursts = burst.seq === seq ? burst.count : 1;
   const key = `${seq}-${bursts}`;
+  // Clay Post shows the chip as a postmark with its own words.
+  const stamp =
+    props.tone === "working" || props.tone === "waiting"
+      ? gt("In transit", { $context: "postmark on a working chat" })
+      : props.tone === "needs"
+        ? gt("Reply", { $context: "postmark on a chat waiting for you" })
+        : props.tone === "done"
+          ? gt("Delivered", { $context: "postmark on a finished chat" })
+          : props.tone === "stopped"
+            ? gt("Returned", { $context: "postmark on a stopped chat" })
+            : null;
   return (
     <div
       data-compact-row-body
@@ -83,12 +96,12 @@ export function SidebarCompactRowBody(props: {
           <span data-row-tape />
           <Mark kind="tideline" box="0 0 100 6" paths={[WAVE]} />
           <Mark kind="scribble" box="0 0 100 8" paths={[SCRIBBLE]} />
+          {/* Plotter: the row clips the ring, leaving the hook over the dot. */}
+          <Mark kind="ring" box="0 0 100 40" paths={[RING]} />
         </span>
       ) : null}
       <div className="flex h-7 min-w-0 items-center gap-2">
-        <span key={key} data-row-dot={props.tone} aria-hidden>
-          {lively ? <Mark kind="ring" box="0 0 100 40" paths={[RING]} /> : null}
-        </span>
+        <span key={key} data-row-dot={props.tone} aria-hidden />
         {props.leading}
         {props.title}
         {props.afterTitle}
@@ -103,14 +116,17 @@ export function SidebarCompactRowBody(props: {
             <span className="pointer-events-none flex items-center tabular-nums text-secondary-label group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:right-0 group-any-hover/sidebar-row:opacity-0">
               {props.chip !== null ? (
                 <span key={key} data-row-chip={props.tone}>
-                  {props.chip}
+                  <span data-row-chip-label className="inline-flex items-center">
+                    {props.chip}
+                  </span>
+                  {stamp ? <span data-row-stamp>{stamp}</span> : null}
                   {props.tone === "needs" ? (
                     <Mark kind="rays" box="0 0 100 40" paths={RAYS} />
                   ) : null}
                 </span>
-              ) : (
-                props.time
-              )}
+              ) : props.time !== null ? (
+                <span data-row-time>{props.time}</span>
+              ) : null}
             </span>
             {props.controls}
             {props.jumpHint}

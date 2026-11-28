@@ -591,17 +591,20 @@ html[data-theme-id="clay-post"] [data-sidebar-board-entry][aria-current="page"]:
 }
 
 html[data-theme-id="clay-post"] [data-sidebar-new-chat] {
-  height: 2.75rem;
-  border: 1.5px dashed var(--clay-wash);
-  border-radius: 12px;
-  background: var(--app-theme-surface-raised);
-  color: var(--clay-deep);
+  justify-content: flex-start;
+  height: 1.75rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--clay-rule);
+  border-radius: 6px;
+  background: var(--clay-card-paper, var(--app-theme-surface-raised));
+  color: var(--clay-ink);
+  font-family: var(--clay-list-serif, var(--clay-serif));
   font-weight: 600;
-  box-shadow: none;
+  box-shadow: 0 1px 0 var(--clay-rule);
 }
 
-html[data-theme-id="clay-post"] [data-sidebar-new-chat] svg {
-  color: var(--clay);
+html[data-theme-id="clay-post"] [data-sidebar-new-chat]:hover {
+  background: var(--app-theme-surface-raised);
 }
 
 html[data-theme-id="clay-post"] [data-sidebar-section-label] {

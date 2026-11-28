@@ -13695,5 +13695,15 @@
   "cf7773f1e0298713": "Linhas compactas ocupam uma linha e mostram o resto no cartão flutuante. As clássicas são os cartões de três linhas.",
   "cc5ff2d8fc72165e": "Escolha quais detalhes uma linha compacta mostra, quais ficam no cartão flutuante e quais ficam ocultos.",
   "45dbca7d52f1f0ed": [{ "i": 1, "k": "_gt_value_1", "v": "v" }, " na linha"],
-  "70a3117385ffc8c7": "Onde cada detalhe aparece"
+  "70a3117385ffc8c7": "Onde cada detalhe aparece",
+  "324c0504dbd148d1": "plotter clay post papel quadriculado pontos original tema barra lateral fundo",
+  "15365694b658b527": "Em trânsito",
+  "34b03d6f05710847": "Responder",
+  "79b1754563b32837": "Entregue",
+  "704617d2300dd83b": "Devolvido",
+  "4c5196645ce9f86c": "Todos os quadros estão nesta lista. Ligado, cada chat mostra o ícone do seu projeto.",
+  "12ca1e6f32b22295": "Redefinir o fundo da barra lateral",
+  "ed97cef2ef7a343e": "Papel",
+  "e831414dd1710fe8": "Original",
+  "12589c62cc7bccb2": "Plotter e Clay Post mostram papel quadriculado ou cartolina pontilhada atrás da lista de chats. Original mantém a barra lateral lisa do tema."
 }
