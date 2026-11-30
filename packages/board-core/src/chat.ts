@@ -12,7 +12,12 @@ import {
   createTask,
   findDecision,
   holdingDecisions,
+  KNOWLEDGE_KIND,
+  KNOWLEDGE_ENTRIES,
+  keywordRefusal,
+  knowledgeRefusal,
   moveTask,
+  normalKeyword,
   promoteTask,
   setSessionTask,
   setSlot,
@@ -66,7 +71,7 @@ import {
   mergeOf,
 } from "./store.ts";
 import { BOARD_TOOL_NAMES } from "./tools.ts";
-import { findOnBoard, namedTask, queryWords } from "./search.ts";
+import { findOnBoard, namedTask, queryWords, wholeWord } from "./search.ts";
 import { type DoneCheck, doneEvidence, evidenceLine, verifyDone } from "./verify.ts";
 import { checksForTask } from "./view.ts";
 import {
@@ -130,9 +135,36 @@ const TASK_FILES = 200;
 /** A task's documents kind for what its threads produced; listed with no word from the model. */
 export const OUTPUT_KIND = "Output";
 const TASK_OUTPUTS = 20;
+/** Knowledge is stamped as shown at most this often. */
+const KNOWLEDGE_STAMP_MS = 86_400_000;
+/** Knowledge lines a linked thread starts with: its own item's in full, then its parents'. */
+const KNOWN_LINES = KNOWLEDGE_ENTRIES + 5;
+
+/** The Knowledge entries of a task and its parents, first the task's own, as a block of lines. */
+function knowledgeLines(chain: ReadonlyArray<Task>): string[] {
+  const known = chain.flatMap((owner, index) =>
+    (owner.docs ?? [])
+      .filter((d) => d.kind === KNOWLEDGE_KIND)
+      .map((d) => {
+        const from = index === 0 ? "" : `from ${LEVEL_NAME[levelOf(owner)]} "${owner.title}"`;
+        return `- ${d.title}: ${d.note}${d.ref ? ` · where: ${d.ref}` : ""}${d.workspace ? ` (on ${d.workspace})` : ""}${d.checkedAt ? ` · checked ${stamp(d.checkedAt).slice(0, 10)}` : ""}${from ? ` · ${from}` : ""} (${d.id})`;
+      }),
+  );
+  return known.length > 0
+    ? [
+        "Known here (facts earlier threads saved; check one before relying on it):",
+        ...known.slice(0, KNOWN_LINES),
+      ]
+    : [];
+}
 const OUTPUT_FILE = /\.(?:mdx?|docx?|pdf|xlsx?|csv|pptx?|html?|txt|rtf|odt)$/i;
 const ANSWER_LINK = /\[([^\]\n]{1,120})\]\((https?:\/\/[^\s)]+)\)/g;
 const ANSWER_LINKS = 3;
+/** A message that opens with a yes. */
+const PERSON_YES =
+  /^\s*(yes|yep|yeah|y|ok|okay|sure|confirm(ed)?|go ahead|do it|create it|please do)\b/i;
+/** Refused writes remembered at once, each waiting for its own yes. */
+const PENDING_WRITES = 5;
 
 const reply = (text: string, toast?: string): BoardReply => (toast ? { text, toast } : { text });
 const str = (v: unknown, fallback = ""): string =>
@@ -196,6 +228,7 @@ export class BoardChat {
   private related = "";
   /** The way to save another name for an item is explained at a thread's first missed search. */
   private aliasTold = false;
+  private knowledgeTold = false;
   private readonly told = new Set<T3OnDemandRule>();
   private readonly doneChecks = new Map<
     string,
@@ -435,7 +468,8 @@ export class BoardChat {
         goalId: prev.goalId,
         goalGroup: prev.goalGroup,
         assistant: prev.assistant,
-        pendingWrite: prev.pendingWrite,
+        pendingWrites: prev.pendingWrites,
+        personTurn: prev.personTurn,
         autoLinked: prev.autoLinked,
         turnStartedAt: prev.turnStartedAt ?? 0,
       };
@@ -443,8 +477,11 @@ export class BoardChat {
     await this.rebuildContext();
   }
 
-  /** A turn the person started. Host notices (`<task-notification>` …) aren't the person's words. */
-  async turnStart(text: string): Promise<void> {
+  /**
+   * A turn started. Host notices (`<task-notification>` …) and prompts `fromPerson` is false for
+   * (wakes, agents' messages) are not the person's words and never count as their yes.
+   */
+  async turnStart(text: string, fromPerson = true): Promise<void> {
     if (!this.sess || this.ignored) return;
     this.lastActionSetThisTurn = false;
     const t = text.trim();
@@ -458,12 +495,21 @@ export class BoardChat {
       if (named) this.related = `Possibly related: ${named.id} "${named.title}".`;
     }
     const title = this.sess.title;
+    const at = this.now();
+    // A message of the person's that isn't a yes also withdraws what was waiting for one.
+    const person = fromPerson && !isNotice && t ? { at, agreed: PERSON_YES.test(t) } : undefined;
     await this.save(
       isNotice
-        ? { status: "working", turnStartedAt: this.now(), title: /^</.test(title) ? "" : title }
+        ? { status: "working", turnStartedAt: at, title: /^</.test(title) ? "" : title }
         : {
             status: "working",
-            turnStartedAt: this.now(),
+            turnStartedAt: at,
+            ...(person
+              ? {
+                  personTurn: person,
+                  ...(person.agreed ? {} : { pendingWrites: undefined }),
+                }
+              : {}),
             lastPrompt: clip(t, 500),
             title: (!/^</.test(title) && title) || clip(t.split("\n")[0] ?? "", 90),
           },
@@ -490,9 +536,11 @@ export class BoardChat {
     if (!setsAction && links.length === 0) return;
     const t = await this.loadTask(this.sess.taskId);
     if (!t) return;
+    // A task finished before this turn keeps the last action it ended with: it is also its done note.
+    const sets = setsAction && !(t.status === "done" && (t.doneAt ?? 0) < this.sess.turnStartedAt);
     const listed = t.status !== "done" && this.addOutputs(t, links);
-    if (!setsAction && !listed) return;
-    if (setsAction)
+    if (!sets && !listed) return;
+    if (sets)
       t.lastAction = {
         text: summary,
         sessionId: this.sess.sessionId,
@@ -867,18 +915,25 @@ export class BoardChat {
           `Master plan: not written yet (${this.masterPath(t.id)}). Planning ${"threads"} write it first with board_master_plan, unless the person brings their own.`,
         );
     }
+    // Knowledge comes first, with its facts and its own budget, so listed outputs never push it out.
     const docLines: string[] = [];
-    for (const d of t.docs ?? [])
-      docLines.push(`- [${d.kind}] ${d.title}: ${d.ref}${d.note ? ` — ${clip(d.note, 100)}` : ""}`);
-    for (const a of anc)
-      for (const d of a.docs ?? [])
-        docLines.push(
-          `- [${d.kind}, from ${LEVEL_NAME[levelOf(a)]} "${a.title}"] ${d.title}: ${d.ref}`,
-        );
-    if (docLines.length)
+    const outputs: string[] = [];
+    for (const owner of [t, ...anc])
+      for (const d of owner.docs ?? []) {
+        const from = owner === t ? "" : `from ${LEVEL_NAME[levelOf(owner)]} "${owner.title}"`;
+        if (d.kind !== KNOWLEDGE_KIND)
+          (d.kind === OUTPUT_KIND ? outputs : docLines).push(
+            from
+              ? `- [${d.kind}, ${from}] ${d.title}: ${d.ref}`
+              : `- [${d.kind}] ${d.title}: ${d.ref}${d.note ? ` — ${clip(d.note, 100)}` : ""}`,
+          );
+      }
+    lines.push(...knowledgeLines([t, ...anc]));
+    const listed = [...docLines, ...outputs];
+    if (listed.length)
       lines.push(
         "Docs and references (read one only when the current step needs it):",
-        ...docLines.slice(0, 25),
+        ...listed.slice(0, 25),
       );
     if (anc.length || t.origin?.length) {
       lines.push("Parent context (read a parent's handoff file only when the next step needs it):");
@@ -1006,6 +1061,22 @@ ${this.related}`
   }
 
   /**
+   * Notes that a thread started with these Knowledge entries listed, at most once a day each: an
+   * entry no thread has started with for long is offered to the person for removal.
+   */
+  private async stampShown(chain: ReadonlyArray<Task>): Promise<void> {
+    const now = this.now();
+    for (const owner of chain) {
+      const due = (owner.docs ?? []).filter(
+        (d) => d.kind === KNOWLEDGE_KIND && now - (d.shownAt ?? 0) > KNOWLEDGE_STAMP_MS,
+      );
+      if (due.length === 0) continue;
+      for (const d of due) d.shownAt = now;
+      await this.store.saveTask(this.boardId, owner, false).catch(() => {});
+    }
+  }
+
+  /**
    * A linked T3 thread's resume summary: what the next turn needs to act, with the rest a
    * board_read away. Blockers, binding decisions and the next action lead; the living handoff
    * follows within a fixed budget.
@@ -1014,6 +1085,7 @@ ${this.related}`
     const plan = await this.readPlan(t.id);
     const next = nextStep(plan);
     const anc = await this.store.ancestorsOf(this.boardId, t);
+    await this.stampShown([t, ...anc]);
     const owner = (await this.ownerHolder(t))?.owner;
     const blockers = (
       await Promise.all(
@@ -1071,6 +1143,7 @@ ${this.related}`
       blockers.length > 0 && `Open blockers:\n${blockers.slice(0, 5).join("\n")}`,
       decided.length > 0 && `Binding decisions:\n${decided.join("\n")}`,
       required.length > 0 && `Must-dos:\n${required.join("\n")}`,
+      knowledgeLines([t, ...anc]).join("\n"),
       checks.length > 0 &&
         `Recorded check results:\n${checks
           .map((check) => `- ${check.taskTitle}: ${check.command} exited ${check.exitCode}`)
@@ -1132,24 +1205,25 @@ ${this.related}`
   }
 
   /**
-   * The Assistant's writes wait for the person. One goes through when this turn began with the
-   * person agreeing, or when the same call was refused in an earlier turn and they have written
-   * since; otherwise it is recorded and refused.
+   * A write that steers later threads waits for the person. It goes through when the same call
+   * was refused in an earlier turn and the person has since written a message that opens with a
+   * yes; otherwise it is recorded and refused. Their yes to something else, a wake or an agent's
+   * message never counts.
    */
   private async confirmedByPerson(name: string, args: Record<string, unknown>): Promise<boolean> {
     const s = this.sess;
     if (!s) return false;
     const key = `${name}:${JSON.stringify(Object.entries(args).toSorted(([a], [b]) => a.localeCompare(b)))}`;
-    const pending = s.pendingWrite;
-    const agreed =
-      /^\s*(yes|yep|yeah|y|ok|okay|sure|confirm(ed)?|go ahead|do it|create it|please do)\b/i.test(
-        s.lastPrompt,
-      );
-    if (agreed || (pending?.key === key && s.turnStartedAt > pending.turnAt)) {
-      await this.save({ pendingWrite: undefined });
+    const pending = s.pendingWrites ?? [];
+    const asked = pending.find((write) => write.key === key);
+    if (asked && s.personTurn?.agreed && asked.turnAt < s.personTurn.at) {
+      await this.save({ pendingWrites: pending.filter((write) => write !== asked) });
       return true;
     }
-    await this.save({ pendingWrite: { key, turnAt: s.turnStartedAt } });
+    if (!asked)
+      await this.save({
+        pendingWrites: [...pending, { key, turnAt: s.turnStartedAt }].slice(-PENDING_WRITES),
+      });
     return false;
   }
 
@@ -2002,7 +2076,7 @@ ${this.related}`
     await this.saveTask(t);
     await this.rebuildContext();
     return reply(
-      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}`,
+      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}${!wasDone && t.status === "done" ? `${this.leftoversOf(t)}${this.knowledgeHint()}` : ""}`,
     );
   }
 
@@ -2069,8 +2143,26 @@ ${this.related}`
         living
           ? ` Living handoff rewritten: ${this.livingPath(t.id)}.${repos.length ? `\nRepo state recorded:\n${repos.map((r) => `- ${repoLine(r)}`).join("\n")}` : ""}`
           : " The living handoff was not rewritten and still describes the state before this step: pass handoff next time, or rewrite it now with board_checkpoint."
-      }`,
+      }${this.knowledgeHint()}`,
     );
+  }
+
+  /** Once per thread, where work ends a step: a reusable find is worth keeping for the next. */
+  private knowledgeHint(): string {
+    if (this.knowledgeTold) return "";
+    this.knowledgeTold = true;
+    return `\nIf this work found a reusable fact (where a kit, account or cert lives, what is already live), offer to keep it as Knowledge: board_doc kind "${KNOWLEDGE_KIND}", level 2 for its module.`;
+  }
+
+  /** Files a finished task touched outside every folder of the board: leftovers later work can't find. */
+  private leftoversOf(t: Task): string {
+    const s = this.sess;
+    // The thread's own checkout (a worktree) is the board's folder under another path.
+    const copy = s && !isInside(s.cwd, s.workspace) ? [s.cwd] : [];
+    const roots = [...(this.board?.roots ?? []).map((root) => root.path), ...copy];
+    const outside = (t.files ?? []).filter((file) => !roots.some((root) => isInside(file, root)));
+    if (outside.length === 0) return "";
+    return `\n${outside.length} file(s) it touched are outside the board's folders (${outside.slice(0, 3).join(", ")}${outside.length > 3 ? ", …" : ""}): offer to move them into the kit, or record where they are as Knowledge.`;
   }
 
   async createTask(a: Record<string, unknown>): Promise<BoardReply> {
@@ -2333,6 +2425,7 @@ ${this.related}`
         }
       return reply(`No doc "${str(a.id)}".`);
     }
+    if (a.kind === KNOWLEDGE_KIND) return this.saveKnowledge(cur, chain, a);
     const ref = str(a.ref).trim();
     if (!ref) return reply("ref (a path or URL) is required.");
     const want = Number(a.level ?? levelOf(cur));
@@ -2352,6 +2445,55 @@ ${this.related}`
     await this.rebuildContext();
     return reply(
       `Mapped [${d.kind}] ${title} to ${LEVEL_NAME[levelOf(owner)]} "${owner.title}" (${d.id}).`,
+    );
+  }
+
+  /**
+   * A fact every thread under an item starts with: saved, or rewritten in place by `id` wherever
+   * on the chain it lives, only on the person's yes, since it steers every later thread there.
+   * A rewrite keeps what it leaves out.
+   */
+  private async saveKnowledge(
+    cur: Task,
+    chain: ReadonlyArray<Task>,
+    a: Record<string, unknown>,
+  ): Promise<BoardReply> {
+    const replaces = str(a.id).trim() || undefined;
+    const kept = (task: Task) => (task.docs ?? []).find((d) => d.id === replaces);
+    const found = replaces ? chain.find(kept) : undefined;
+    if (replaces && !found)
+      return reply(`No knowledge entry "${replaces}" on "${cur.title}" or the items above it.`);
+    const old = found && kept(found);
+    const want = Number(a.level ?? levelOf(cur));
+    const owner = found ?? chain.find((x) => levelOf(x) <= want) ?? chain[chain.length - 1] ?? cur;
+    const ref = str(a.ref).trim() || old?.ref || "";
+    const title = str(a.title).trim() || old?.title || ref.split(/[\\/]/).pop() || "";
+    if (!title) return reply("A knowledge entry needs a title, or a ref to name it by.");
+    const note = str(a.note).trim() || old?.note?.trim() || "";
+    const refused = knowledgeRefusal(owner, { note, title, ref, replaces });
+    if (refused) return reply(refused);
+    if (!(await this.confirmedByPerson("board_doc", a)))
+      return reply(
+        `Not saved yet: the person has to agree first. Show them the entry ("${title}": ${note}) and ask whether to keep it on ${LEVEL_NAME[levelOf(owner)]} "${owner.title}", then call board_doc again with the same arguments after they say yes.`,
+      );
+    const entry = {
+      id: replaces ?? this.newId("doc-"),
+      kind: KNOWLEDGE_KIND,
+      title,
+      ref,
+      note,
+      at: this.now(),
+      by: this.sess?.sessionId,
+      workspace: this.sess?.workspaceLabel || undefined,
+      checkedAt: this.now(),
+    };
+    owner.docs = replaces
+      ? (owner.docs ?? []).map((d) => (d.id === replaces ? entry : d))
+      : [...(owner.docs ?? []), entry];
+    await this.saveTask(owner);
+    await this.rebuildContext();
+    return reply(
+      `${replaces ? "Rewrote" : "Saved"} knowledge "${title}" on ${LEVEL_NAME[levelOf(owner)]} "${owner.title}" (${entry.id}); threads under it start with it.`,
     );
   }
 
@@ -2444,12 +2586,43 @@ ${this.related}`
   async findTasks(a: Record<string, unknown>): Promise<BoardReply> {
     if (!this.board) return reply(await this.unassignedHelp());
     const alias = str(a.alias).trim().toLowerCase();
-    if (alias) {
+    const keyword = normalKeyword(str(a.keyword));
+    if (alias || keyword) {
       const item = a.taskId ? await this.loadTask(slug(str(a.taskId))) : null;
-      if (!item) return reply("An alias needs the taskId of the item it names.");
-      item.aliases = [...new Set([...(item.aliases ?? []), alias])];
+      if (!item)
+        return reply(`${alias ? "An alias" : "A keyword"} needs the taskId of the item it names.`);
+      const refused = alias ? null : keywordRefusal(item, keyword);
+      if (refused) return reply(refused);
+      // Words that steer every later search are the person's to choose, not the model's.
+      if (!(await this.confirmedByPerson("board_find", a)))
+        return reply(
+          `Not saved yet: the person has to agree first. Ask them whether "${alias || keyword}" should be ${alias ? "another name" : "a keyword"} for "${item.title}", and call board_find again with the same arguments after they say yes.`,
+        );
+      if (alias) {
+        item.aliases = [...new Set([...(item.aliases ?? []), alias])];
+        await this.saveTask(item);
+        return reply(`Saved "${alias}" as another name for "${item.title}" (${item.id}).`);
+      }
+      item.keywords = [...(item.keywords ?? []), keyword];
       await this.saveTask(item);
-      return reply(`Saved "${alias}" as another name for "${item.title}" (${item.id}).`);
+      const whole = wholeWord(keyword);
+      const others = (await this.listTasks()).filter(
+        (t) =>
+          t.id !== item.id &&
+          [t.title, ...(t.aliases ?? []), ...(t.keywords ?? [])].some((name) =>
+            whole.test(name.toLowerCase()),
+          ),
+      );
+      return reply(
+        `Saved keyword "${keyword}" on "${item.title}" (${item.id}).${
+          others.length >= 2
+            ? ` ${others.length} other items are named by it too (${others
+                .slice(0, 3)
+                .map((t) => t.id)
+                .join(", ")}), so it narrows a search little.`
+            : ""
+        }`,
+      );
     }
     const query = str(a.query);
     const level = a.level === 1 || a.level === 2 || a.level === 3 ? a.level : undefined;

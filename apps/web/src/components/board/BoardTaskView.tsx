@@ -1047,8 +1047,30 @@ function DocRow(props: { readonly doc: BoardTaskDetail["docs"][number] }) {
             </span>
           ) : null}
         </span>
-        <span className="truncate font-mono text-muted-foreground text-xs">{doc.ref}</span>
+        {doc.ref ? (
+          <span className="truncate font-mono text-muted-foreground text-xs">{doc.ref}</span>
+        ) : null}
         {doc.note ? <span className="text-muted-foreground text-xs">{doc.note}</span> : null}
+        {doc.checkedAt ? (
+          <span className="text-muted-foreground text-xs">
+            {doc.workspace
+              ? gt("Checked {date} on {workspace}", {
+                  date: new Date(doc.checkedAt).toLocaleDateString(),
+                  workspace: doc.workspace,
+                })
+              : gt("Checked {date}", { date: new Date(doc.checkedAt).toLocaleDateString() })}
+          </span>
+        ) : null}
+        {doc.unusedDays !== undefined && doc.from === null ? (
+          <span className="text-warning-foreground text-xs">
+            {gt(
+              "No thread has started with this in {days} days. Remove it if it no longer helps.",
+              {
+                days: doc.unusedDays,
+              },
+            )}
+          </span>
+        ) : null}
       </div>
       {url ? (
         <Button
@@ -1059,9 +1081,11 @@ function DocRow(props: { readonly doc: BoardTaskDetail["docs"][number] }) {
           <T>Open ↗</T>
         </Button>
       ) : null}
-      <Button variant="ghost-muted" size="xs" onClick={() => copyToClipboard(doc.ref, undefined)}>
-        {isCopied ? gt("Copied") : gt("Copy")}
-      </Button>
+      {doc.ref ? (
+        <Button variant="ghost-muted" size="xs" onClick={() => copyToClipboard(doc.ref, undefined)}>
+          {isCopied ? gt("Copied") : gt("Copy")}
+        </Button>
+      ) : null}
       {canEdit && doc.from === null ? (
         <Button
           variant="ghost-muted"
@@ -1654,7 +1678,12 @@ function SideColumn(
       <ServicesCard {...props} />
       <MergeCard {...props} />
       <BuildCard {...props} />
-      <OtherNamesCard names={props.detail?.aliases ?? []} />
+      {props.detail !== null ? (
+        <SearchWordsCard
+          keywords={props.detail.keywords ?? []}
+          names={props.detail.aliases ?? []}
+        />
+      ) : null}
       <Card title={gt("Linked tasks")}>
         <LinkedTasks {...props} />
       </Card>
@@ -1957,29 +1986,61 @@ function ServicesCard(props: BoardTaskViewProps) {
   );
 }
 
-/** Other names are learned from missed searches; here they can be seen and dropped. */
-function OtherNamesCard(props: { readonly names: ReadonlyArray<string> }) {
+/**
+ * Words search finds the task by beyond its title: keywords a person types, and other names
+ * learned from missed searches. Both can be dropped here.
+ */
+function SearchWordsCard(props: {
+  readonly keywords: ReadonlyArray<string>;
+  readonly names: ReadonlyArray<string>;
+}) {
   const gt = useGT();
   const { canEdit, edit } = useBoardEdit();
-  if (props.names.length === 0) return null;
+  if (!canEdit && props.keywords.length === 0 && props.names.length === 0) return null;
+  const words = (
+    list: ReadonlyArray<string>,
+    remove: (word: string) => void,
+    label: (word: string) => string,
+  ) => (
+    <div className="flex flex-wrap gap-1">
+      {list.map((word) => (
+        <Badge key={word} variant="outline">
+          {word}
+          {canEdit ? (
+            <button type="button" aria-label={label(word)} onClick={() => remove(word)}>
+              <XIcon className="size-3" />
+            </button>
+          ) : null}
+        </Badge>
+      ))}
+    </div>
+  );
   return (
-    <Card title={gt("Other names")}>
-      <div className="flex flex-wrap gap-1">
-        {props.names.map((name) => (
-          <Badge key={name} variant="outline">
-            {name}
-            {canEdit ? (
-              <button
-                type="button"
-                aria-label={gt("Remove other name {name}", { name })}
-                onClick={() => void edit({ op: "removeAlias", alias: name })}
-              >
-                <XIcon className="size-3" />
-              </button>
-            ) : null}
-          </Badge>
-        ))}
-      </div>
+    <Card title={gt("Search words")}>
+      {props.keywords.length > 0
+        ? words(
+            props.keywords,
+            (keyword) => void edit({ op: "removeKeyword", keyword }),
+            (name) => gt("Remove keyword {name}", { name }),
+          )
+        : null}
+      {canEdit ? (
+        <AddRow
+          button={gt("Add keyword")}
+          placeholder={gt("A word its title lacks, e.g. mtls")}
+          onAdd={(keyword) => edit({ op: "addKeyword", keyword })}
+        />
+      ) : null}
+      {props.names.length > 0 ? (
+        <div className="grid gap-0.5">
+          <h4 className="font-medium text-muted-foreground text-xs">{gt("Other names")}</h4>
+          {words(
+            props.names,
+            (alias) => void edit({ op: "removeAlias", alias }),
+            (name) => gt("Remove other name {name}", { name }),
+          )}
+        </div>
+      ) : null}
     </Card>
   );
 }

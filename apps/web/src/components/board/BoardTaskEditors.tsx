@@ -390,6 +390,7 @@ const DOC_KINDS = [
   "Design",
   "Runbook",
   "Reference",
+  "Knowledge",
   "Other",
 ] as const;
 
@@ -402,12 +403,15 @@ export function DocAdder() {
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
   if (!canEdit) return null;
+  // A fact may have no file to point at; then its title and its note are what it is.
+  const fact = kind === "Knowledge";
+  const ready = fact ? !!note.trim() && !!(title.trim() || ref.trim()) : !!ref.trim();
   return (
     <form
       className="grid gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!ref.trim()) return;
+        if (!ready) return;
         void edit({ op: "addDoc", kind, title, ref, note }).then((ok) => {
           if (!ok) return;
           setTitle("");
@@ -424,27 +428,31 @@ export function DocAdder() {
       />
       <Input
         size="sm"
-        placeholder={gt("Title (optional)")}
-        aria-label={gt("Title (optional)")}
+        placeholder={fact ? gt("Title") : gt("Title (optional)")}
+        aria-label={fact ? gt("Title") : gt("Title (optional)")}
         value={title}
         onChange={(event) => setTitle(event.target.value)}
       />
       <Input
         size="sm"
-        placeholder={gt("File path or URL")}
-        aria-label={gt("File path or URL")}
+        placeholder={fact ? gt("File path or URL (optional)") : gt("File path or URL")}
+        aria-label={fact ? gt("File path or URL (optional)") : gt("File path or URL")}
         spellCheck={false}
         value={ref}
         onChange={(event) => setRef(event.target.value)}
       />
       <Input
         size="sm"
-        placeholder={gt("What it covers / when to read it")}
-        aria-label={gt("What it covers / when to read it")}
+        placeholder={
+          fact ? gt("The fact, in one line (no secrets)") : gt("What it covers / when to read it")
+        }
+        aria-label={
+          fact ? gt("The fact, in one line (no secrets)") : gt("What it covers / when to read it")
+        }
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
-      <Button type="submit" variant="outline" size="xs" disabled={!ref.trim()}>
+      <Button type="submit" variant="outline" size="xs" disabled={!ready}>
         <PlusIcon />
         <T>Add</T>
       </Button>

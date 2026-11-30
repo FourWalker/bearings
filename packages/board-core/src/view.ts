@@ -12,6 +12,7 @@ import {
   planProgress,
   type PlanStep,
 } from "./plan.ts";
+import { KNOWLEDGE_KIND } from "./edit.ts";
 import { goalOpen, listGoals } from "./goal.ts";
 import { evidenceLine } from "./verify.ts";
 import { type BoardStore, decisionType, mergeOf } from "./store.ts";
@@ -455,6 +456,8 @@ export interface BoardTaskDetail {
   readonly handoffCheckpoint: string | null;
   /** Other names search finds the task by. */
   readonly aliases: ReadonlyArray<string>;
+  /** Words a person chose for what the task holds; searched like its title. */
+  readonly keywords: ReadonlyArray<string>;
   readonly checks: ReadonlyArray<CheckResult & { readonly taskTitle: string }>;
   /** Step notes, newest first. */
   readonly stepNotes: ReadonlyArray<{
@@ -465,7 +468,9 @@ export interface BoardTaskDetail {
   }>;
   /** This task's documents (`from` null), then its parents'. */
   readonly docs: ReadonlyArray<
-    Pick<TaskDoc, "id" | "kind" | "title" | "ref" | "note"> & {
+    Pick<TaskDoc, "id" | "kind" | "title" | "ref" | "note" | "workspace" | "checkedAt"> & {
+      /** Knowledge no thread has started with for this long: offered to the person for removal. */
+      readonly unusedDays?: number;
       readonly from: { readonly id: string; readonly title: string; readonly level: Level } | null;
     }
   >;
@@ -694,6 +699,7 @@ export async function readTaskDetail(
     handoff: stripHeader(handoff),
     handoffCheckpoint: checkpointOf(handoff),
     aliases: task.aliases ?? [],
+    keywords: task.keywords ?? [],
     checks: await checksForTask(store, boardId, task, phases),
     stepNotes: stepNotes.map((n) => ({
       ...n,
@@ -701,10 +707,10 @@ export async function readTaskDetail(
       checkpointRef: checkpointOf(n.text),
     })),
     docs: [
-      ...(task.docs ?? []).map((d) => ({ ...docOf(d), from: null })),
+      ...(task.docs ?? []).map((d) => ({ ...docOf(d, store.clock.now()), from: null })),
       ...rootFirst.flatMap((a) =>
         (a.docs ?? []).map((d) => ({
-          ...docOf(d),
+          ...docOf(d, store.clock.now()),
           from: { id: a.id, title: a.title, level: levelOf(a) },
         })),
       ),
@@ -752,10 +758,20 @@ export async function readTaskDetail(
   };
 }
 
-const docOf = (d: TaskDoc) => ({
+/** Days a Knowledge entry may go with no thread starting under it before it is offered for removal. */
+export const KNOWLEDGE_UNUSED_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+const docOf = (d: TaskDoc, now: number) => ({
   id: d.id,
   kind: d.kind,
   title: d.title,
   ref: d.ref,
   note: d.note,
+  ...(d.workspace ? { workspace: d.workspace } : {}),
+  ...(d.checkedAt ? { checkedAt: d.checkedAt } : {}),
+  ...(d.kind === KNOWLEDGE_KIND &&
+  now - (d.shownAt ?? d.checkedAt ?? d.at) > KNOWLEDGE_UNUSED_DAYS * DAY_MS
+    ? { unusedDays: Math.floor((now - (d.shownAt ?? d.checkedAt ?? d.at)) / DAY_MS) }
+    : {}),
 });

@@ -117,6 +117,12 @@ export interface TaskDoc {
   note: string;
   at: number;
   by?: string | undefined;
+  /** Knowledge: the workspace the fact was found on (a path may hold on one machine only). */
+  workspace?: string | undefined;
+  /** Knowledge: when the fact was last written or confirmed. */
+  checkedAt?: number | undefined;
+  /** Knowledge: when a thread last started with this entry listed (stamped at most daily). */
+  shownAt?: number | undefined;
 }
 
 export interface TaskLink {
@@ -218,6 +224,11 @@ export interface Task {
   bug?: boolean | undefined;
   /** Other words people use for this item; search treats them like its title. */
   aliases?: string[] | undefined;
+  /**
+   * Words for what the item holds that its name lacks ("mtls", "certs"); search weighs them like
+   * its title, but unlike aliases they never link a new thread from its first prompt.
+   */
+  keywords?: string[] | undefined;
   /** Features and modules: their own merge mode. Missing means the parent's, then the board's. */
   merge?: MergeMode | undefined;
   /** Features and modules: the open merge request for their work. */
@@ -304,8 +315,10 @@ export interface Session {
   goalId?: string | undefined;
   /** The board's Assistant: answers for the whole board and is never on a task. */
   assistant?: boolean | undefined;
-  /** A write the Assistant asked for, waiting for the person's yes in a later message. */
-  pendingWrite?: { key: string; turnAt: number } | undefined;
+  /** Writes refused for want of the person's yes, each waiting for a later message of theirs. */
+  pendingWrites?: ReadonlyArray<{ key: string; turnAt: number }> | undefined;
+  /** The person's latest own message: when it began, and whether it opened with a yes. */
+  personTurn?: { at: number; agreed: boolean } | undefined;
   /** Set with `goalId` on a Goal's worker: the group it was given. */
   goalGroup?: string | undefined;
   /** Linked by creating the item, not at the person's ask: moves to the next item it creates, until work starts. */

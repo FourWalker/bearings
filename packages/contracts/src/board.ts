@@ -289,6 +289,8 @@ export const BoardTaskDetail = Schema.Struct({
   handoffCheckpoint: Schema.optional(Schema.NullOr(Schema.String)),
   /** Other names search finds the task by; absent from servers made before they were listed. */
   aliases: Schema.optional(Schema.Array(Schema.String)),
+  /** Words a person chose for what the task holds; absent from servers made before keywords. */
+  keywords: Schema.optional(Schema.Array(Schema.String)),
   checks: Schema.optional(
     Schema.Array(
       Schema.Struct({
@@ -317,6 +319,10 @@ export const BoardTaskDetail = Schema.Struct({
       title: Schema.String,
       ref: Schema.String,
       note: Schema.String,
+      /** Knowledge: the workspace the fact was found on, and when it was last confirmed. */
+      workspace: Schema.optional(Schema.String),
+      checkedAt: Schema.optional(Schema.Number),
+      unusedDays: Schema.optional(Schema.Number),
       from: Schema.NullOr(Schema.Struct({ id: Schema.String, title: Schema.String, level: Level })),
     }),
   ),
@@ -447,6 +453,8 @@ export const BoardTaskEdit = Schema.Union([
   }),
   Schema.Struct({ op: Schema.Literal("removeDoc"), docId: Schema.String }),
   Schema.Struct({ op: Schema.Literal("removeAlias"), alias: Schema.String }),
+  Schema.Struct({ op: Schema.Literal("addKeyword"), keyword: Schema.String }),
+  Schema.Struct({ op: Schema.Literal("removeKeyword"), keyword: Schema.String }),
   Schema.Struct({
     op: Schema.Literal("addLink"),
     to: Schema.String,

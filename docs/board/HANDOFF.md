@@ -277,7 +277,9 @@ Windows; new keys were taken from `vp run i18n:generate` output and added to all
 - Auto mode settles decisions as "settled by the model"; a person's decision always wins.
 - The avatar's timing lives in CSS (`steps()`, run counts, `animationend`), not in timers or
   effects: sleep after four idle loops on the closed pill, hold still after a minute of sleep.
-- No authored tags: other names only, saved after a missed search and the person's yes.
+- Keywords (owner, 2026-11-30, reversing "no authored tags"): up to 8 per item, searched like the
+  title but never used to link a thread; other names are still learned from missed searches. An
+  agent saves either only on the person's yes, checked in code (`confirmedByPerson`).
 - Assistant writes need the person's yes in that turn; it starts supervised.
 - Decision skip reuses the dropped status, and Pause and End reuse the `editBoard` RPC: no new
   status, RPC or permission to carry through server, web and mobile.

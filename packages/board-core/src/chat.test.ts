@@ -258,6 +258,227 @@ describe("BoardChat", () => {
     ]);
   });
 
+  it("keeps knowledge on the module on the person's yes, and threads under it start with it", async () => {
+    const store = await seedBoard();
+    const chat = await openChat(store, "t1", ws);
+    await chat.createTask({ title: "Marketplace", topLevel: true });
+    await chat.createTask({ title: "Payouts", parentId: "marketplace" });
+    await chat.createTask({ title: "Partner certs", parentId: "payouts" });
+    await chat.linkTask({ taskId: "partner-certs" });
+    const task = (await store.loadTask("nefx", "partner-certs")) as Task;
+    const output = (i: number) => ({
+      id: `o${i}`,
+      kind: "Output",
+      title: `out${i}.md`,
+      ref: `${ws}/out${i}.md`,
+      note: "",
+      at: 0,
+    });
+    await store.saveTask("nefx", {
+      ...task,
+      docs: Array.from({ length: 30 }, (_, i) => output(i)),
+    });
+
+    const entry = {
+      action: "add",
+      kind: "Knowledge",
+      level: 2,
+      title: "Round-2 certs",
+      ref: "C:/kit/certs/round-2",
+      note: "Client certs for the sandbox partners, valid to March",
+    };
+    await chat.turnStart("we found the certs");
+    expect((await chat.runTool("board_doc", entry))?.text).toMatch(
+      /^Not saved yet: the person has to agree/,
+    );
+    await chat.turnStart("yes");
+    expect((await chat.runTool("board_doc", entry))?.text).toMatch(
+      /^Saved knowledge "Round-2 certs" on module "Payouts" \(doc-/,
+    );
+    expect(
+      (await chat.runTool("board_doc", { ...entry, note: "-----BEGIN PRIVATE KEY----- abc" }))
+        ?.text,
+    ).toMatch(/looks like a secret value/);
+
+    // It comes before the documents, with its fact, however many outputs the task lists.
+    const start = await chat.describeTask(
+      (await store.loadTask("nefx", "partner-certs")) as Task,
+      true,
+    );
+    expect(start).toMatch(
+      /Known here \(.*\):\n- Round-2 certs: Client certs for the sandbox partners, valid to March · where: C:\/kit\/certs\/round-2.* · checked \d{4}-\d{2}-\d{2} · from module "Payouts" \(doc-\w+\)\nDocs and references/,
+    );
+
+    // A full module takes a rewrite, not an eleventh entry.
+    const module = (await store.loadTask("nefx", "payouts")) as Task;
+    const saved = module.docs?.[0];
+    const fact = (i: number) => ({
+      id: `k${i}`,
+      kind: "Knowledge",
+      title: `Fact ${i}`,
+      ref: "x",
+      note: "y",
+      at: 0,
+    });
+    await store.saveTask("nefx", {
+      ...module,
+      docs: [saved!, ...Array.from({ length: 9 }, (_, i) => fact(i))],
+    });
+    await chat.turnStart("yes");
+    expect((await chat.runTool("board_doc", { ...entry, title: "Another" }))?.text).toMatch(
+      /already holds 10 knowledge entries/,
+    );
+    // A rewrite from the level-3 thread finds the module's entry by id and keeps what it omits.
+    const rewrite = { action: "add", kind: "Knowledge", id: saved!.id, note: "Renewed to June" };
+    await chat.turnStart("renew the certs entry");
+    expect((await chat.runTool("board_doc", rewrite))?.text).toMatch(/^Not saved yet/);
+    await chat.turnStart("yes");
+    expect((await chat.runTool("board_doc", rewrite))?.text).toMatch(
+      /^Rewrote knowledge "Round-2 certs"/,
+    );
+    expect((await store.loadTask("nefx", "payouts"))?.docs?.[0]).toMatchObject({
+      note: "Renewed to June",
+      title: "Round-2 certs",
+      ref: "C:/kit/certs/round-2",
+    });
+    // Each part is one line, or a note could add lines to the list a thread starts with.
+    expect(
+      (await chat.runTool("board_doc", { ...entry, id: saved!.id, note: "a\nb" }))?.text,
+    ).toMatch(/one line/);
+    // A fact with no file needs no ref, only a title.
+    expect(
+      (await chat.runTool("board_doc", { ...entry, title: "Live", ref: "", note: "On prod" }))
+        ?.text,
+    ).toMatch(/already holds 10/);
+
+    // The person adds one from the task page under the same limits.
+    await expect(
+      editTask(
+        store,
+        "nefx",
+        "payouts",
+        { op: "addDoc", kind: "Knowledge", title: "t", ref: "r", note: "n" },
+        { by: "me" },
+      ),
+    ).rejects.toThrow(/already holds 10/);
+
+    // Finishing the task points at what it left outside the board's folders, and asks once.
+    const now = (await store.loadTask("nefx", "partner-certs")) as Task;
+    await store.saveTask("nefx", {
+      ...now,
+      files: ["/elsewhere/kit/client.pem", `${ws}/api/x.ts`],
+    });
+    const done = (await chat.updateTask({ status: "done" })).text;
+    expect(done).toContain(
+      "1 file(s) it touched are outside the board's folders (/elsewhere/kit/client.pem)",
+    );
+    expect(done).toContain('offer to keep it as Knowledge: board_doc kind "Knowledge"');
+  });
+
+  it("lets a save through only on the person's own yes to that save", async () => {
+    const store = await seedBoard();
+    const chat = await openChat(store, "t1", ws);
+    await chat.createTask({ title: "Marketplace", topLevel: true });
+    const mtls = { keyword: "mtls", taskId: "marketplace" };
+    const sandbox = { keyword: "sandbox", taskId: "marketplace" };
+    const ledger = { keyword: "ledger", taskId: "marketplace" };
+    const saved = async (args: Record<string, unknown>) =>
+      (await chat.findTasks(args)).text.startsWith("Saved");
+
+    await chat.turnStart("what about mtls?");
+    expect([await saved(mtls), await saved(sandbox)]).toEqual([false, false]);
+    // Nothing the person didn't write turns the proposal into a yes: a wake, a host notice, an
+    // agent's "ok".
+    await chat.turnStart("", false);
+    expect(await saved(mtls)).toBe(false);
+    await chat.turnStart("<task-notification>build finished</task-notification>");
+    expect(await saved(mtls)).toBe(false);
+    await chat.turnStart("ok, go ahead", false);
+    expect(await saved(mtls)).toBe(false);
+    // A "no" withdraws what was waiting; asking again in that turn is not agreement.
+    await chat.turnStart("no, don't save that");
+    expect([await saved(mtls), await saved(sandbox)]).toEqual([false, false]);
+    // A yes to something else saves nothing that was never proposed.
+    await chat.turnStart("yes, mark it done");
+    expect(await saved(ledger)).toBe(false);
+    // Several proposals can wait at once, each saved by the yes that follows it.
+    await chat.turnStart("yes to both");
+    expect([await saved(mtls), await saved(sandbox)]).toEqual([true, true]);
+    expect((await store.loadTask("nefx", "marketplace"))?.keywords).toEqual(["mtls", "sandbox"]);
+  });
+
+  it("starts a linked thread with its Knowledge, stamps it as shown, and offers the unused for removal", async () => {
+    const store = await seedBoard();
+    const chat = await openChat(store, "t1", ws);
+    await chat.createTask({ title: "Marketplace", topLevel: true });
+    await chat.createTask({ title: "Payouts", parentId: "marketplace" });
+    await chat.createTask({ title: "Partner certs", parentId: "payouts" });
+    const module = (await store.loadTask("nefx", "payouts")) as Task;
+    const entry = (id: string, extra: object) => ({
+      id,
+      kind: "Knowledge",
+      title: `Fact ${id}`,
+      ref: "",
+      note: "Live on prod",
+      at: 0,
+      ...extra,
+    });
+    await store.saveTask("nefx", {
+      ...module,
+      docs: [entry("k-old", {}), entry("k-new", { shownAt: 4_000_000_000_000 })],
+    });
+    // Its own detail flags the entry nothing has started with, not the one shown lately.
+    const flagged = (await readTaskDetail(store, "nefx", "payouts"))?.docs.map(
+      (d) => d.unusedDays !== undefined,
+    );
+    expect(flagged).toEqual([true, false]);
+
+    const later = await openChat(store, "t6", ws);
+    await later.linkTask({ taskId: "partner-certs" });
+    expect(later.context).toContain("Known here");
+    expect(later.context).toContain('- Fact k-old: Live on prod · from module "Payouts" (k-old)');
+    const stamped = (await store.loadTask("nefx", "payouts")) as Task;
+    expect(stamped.docs?.[0]?.shownAt).toBeGreaterThan(0);
+    // The stamp is bookkeeping: it doesn't make the module look worked on.
+    const aged = { ...stamped, docs: stamped.docs?.map((d) => ({ ...d, shownAt: 1 })) };
+    await store.saveTask("nefx", aged, false);
+    await later.rebuildContext();
+    const again = (await store.loadTask("nefx", "payouts")) as Task;
+    expect(again.docs?.[0]?.shownAt).toBeGreaterThan(1);
+    expect(again.updatedAt).toBe(stamped.updatedAt);
+    expect((await readTaskDetail(store, "nefx", "payouts"))?.docs[0]?.unusedDays).toBeUndefined();
+  });
+
+  it("counts a worktree copy as inside the board's folders when a task is done", async () => {
+    const store = await seedBoard();
+    const chat = new BoardChat(store, noGit);
+    await chat.open({ sessionId: "t2", cwd: `${ws}-worktrees/retry`, projectRoot: ws });
+    await chat.createTask({ title: "Retries", topLevel: true });
+    await chat.linkTask({ taskId: "retries" });
+    await chat.filesChanged(["src/retry.ts", "/elsewhere/kit/client.pem"]);
+    const done = (await chat.updateTask({ status: "done" })).text;
+    expect(done).toContain("1 file(s) it touched are outside the board's folders");
+    expect(done).toContain("/elsewhere/kit/client.pem");
+    expect(done).not.toContain("retry.ts");
+  });
+
+  it("keeps a finished task's last action when a later chat answers about it", async () => {
+    const store = await seedBoard();
+    const chat = await openChat(store, "t1", ws);
+    await chat.createTask({ title: "Retries", topLevel: true });
+    await chat.linkTask({ taskId: "retries" });
+    await chat.turnStart("finish it");
+    await chat.updateTask({ status: "done", lastAction: "Retries ship with backoff" });
+    await chat.turnComplete("Done.\n\nAnything else?");
+    const later = await openChat(store, "t5", ws);
+    await later.linkTask({ taskId: "retries" });
+    await later.turnStart("what did we do here?");
+    await later.turnComplete("We added backoff.");
+    expect((await store.loadTask("nefx", "retries"))?.lastAction?.text).toBe(
+      "Retries ship with backoff",
+    );
+  });
+
   it("finishes a step and its living handoff in one call, and a delegated subtask ticks its parent step", async () => {
     const store = await seedBoard();
     const chat = await openChat(store, "t1", ws);
@@ -530,7 +751,11 @@ describe("BoardChat", () => {
     expect((await chat.findTasks({ query: "storefront" })).text).toMatch(
       /^No matching tasks\. If the person points at the item/,
     );
-    expect((await chat.findTasks({ alias: "Storefront", taskId: "marketplace" })).text).toBe(
+    const alias = { alias: "Storefront", taskId: "marketplace" };
+    // The model agreeing with itself is not the person's yes.
+    expect((await chat.findTasks(alias)).text).toMatch(/^Not saved yet: the person has to agree/);
+    await chat.turnStart("yes, save it");
+    expect((await chat.findTasks(alias)).text).toBe(
       'Saved "storefront" as another name for "Marketplace" (marketplace).',
     );
     expect((await chat.findTasks({ query: "storefront" })).text).toBe(
@@ -560,6 +785,69 @@ describe("BoardChat", () => {
     expect((await chat.findTasks({ query: "which task touched `src/refund.ts`?" })).text).toBe(
       "- refund-api [L3, active] Marketplace › Catalog › Refund api · touched refund.ts",
     );
+
+    // Folder and file names of what a task touched, its done note and its services are words a
+    // question can find it by; common folder names are not.
+    const report = (await store.loadTask("nefx", "refund-report")) as Task;
+    await store.saveTask("nefx", {
+      ...report,
+      files: [`${ws}/kit/secrets/round-2-certs/client.pem`],
+      status: "done",
+      lastAction: {
+        text: "Partner Acme certified on sandbox",
+        sessionId: "t1",
+        workspaceLabel: "main",
+        at: 0,
+      },
+      services: ["payments"],
+    });
+    expect((await chat.findTasks({ query: "where are the round-2 certs?" })).text).toBe(
+      "- refund-report [L3, done: reference only] Marketplace › Catalog › Refund report · services: payments · touched client.pem",
+    );
+    expect((await chat.findTasks({ query: "is acme certified", level: 3 })).text).toContain(
+      "- refund-report [L3, done",
+    );
+    expect((await chat.findTasks({ query: "payments", level: 3 })).text).toContain("refund-report");
+    expect((await chat.findTasks({ query: "src", level: 3 })).text).toBe("No matching tasks.");
+    // A duplicate check compares what a task is, not where its work went.
+    expect((await chat.createTask({ title: "Client certs", parentId: "catalog" })).text).toMatch(
+      /^Created Level 3/,
+    );
+    await store.saveTask("nefx", report);
+
+    // Keywords weigh like the title, but a thread's first prompt never links on them.
+    const keyword = { keyword: "mTLS", taskId: "catalog" };
+    await chat.turnStart("what about mtls?");
+    expect((await chat.findTasks(keyword)).text).toMatch(/^Not saved yet/);
+    await chat.turnStart("Yes");
+    expect((await chat.findTasks(keyword)).text).toBe(
+      'Saved keyword "mtls" on "Catalog" (catalog).',
+    );
+    await chat.turnStart("yes");
+    expect((await chat.findTasks({ keyword: "catalog", taskId: "catalog" })).text).toMatch(
+      /already in the name of "Catalog"/,
+    );
+    expect((await chat.findTasks({ query: "mtls", level: 2 })).text).toBe(
+      "- catalog [L2, active] Marketplace › Catalog",
+    );
+    const fresh = await openChat(store, "t4", ws);
+    await fresh.turnStart("set up mtls for the partner");
+    expect(fresh.context).not.toContain("Possibly related");
+    await editTask(
+      store,
+      "nefx",
+      "catalog",
+      { op: "addKeyword", keyword: "Certs" },
+      { by: "t3-app" },
+    );
+    await editTask(
+      store,
+      "nefx",
+      "catalog",
+      { op: "removeKeyword", keyword: "mtls" },
+      { by: "t3-app" },
+    );
+    expect((await store.loadTask("nefx", "catalog"))?.keywords).toEqual(["certs"]);
 
     // A superseded task is answered with the task that replaced it.
     await chat.runTool("board_link_task", {

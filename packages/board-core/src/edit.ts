@@ -42,6 +42,90 @@ export interface EditActor {
 /** A change that can't be made; its message says why, for the person or the agent. */
 export class BoardEditError extends Error {}
 
+/** A fact threads under an item share: what (title), where (ref) and the fact itself (note). */
+export const KNOWLEDGE_KIND = "Knowledge";
+/** Knowledge entries per item, so what a linked thread starts with stays short. */
+export const KNOWLEDGE_ENTRIES = 10;
+const KNOWLEDGE_NOTE = 200;
+/** Credentials by what they begin with or how they are said. */
+const SECRET_SHAPES = new RegExp(
+  [
+    "-----BEGIN",
+    String.raw`\b[sr]k_(?:live|test)_\w{8,}`,
+    String.raw`\bgh[pousr]_\w{20,}`,
+    String.raw`\bxox[abprs]-[\w-]{10,}`,
+    String.raw`\bAKIA[0-9A-Z]{12,}`,
+    String.raw`\beyJ[\w-]+\.[\w-]+\.[\w-]+`,
+    String.raw`\b(?:pass(?:word|wd)?|pwd|secret|token|api[ _-]?key)\b\s*(?:is|=|:)\s*(?=\S*[\d!@#$%^&*_])\S{6,}`,
+  ].join("|"),
+  "i",
+);
+/** A long unbroken run of key-like characters. */
+const LONG_RUN = /(?<![\w/.-])[A-Za-z0-9+/_=-]{40,}(?![\w/.-])/g;
+const GIT_SHA = /^[0-9a-f]{40}$/i;
+const SLUG = /^[a-z0-9]+(?:[-_][a-z0-9]+)+$/;
+
+/** Whether text carries a credential's value; a path (`ref`) is checked by shape only. */
+export function looksSecret(text: string, isPath = false): boolean {
+  if (SECRET_SHAPES.test(text)) return true;
+  return (
+    !isPath && [...text.matchAll(LONG_RUN)].some(([run]) => !GIT_SHA.test(run) && !SLUG.test(run))
+  );
+}
+
+/** Why this knowledge entry can't be saved on the item, or null when it can. */
+export function knowledgeRefusal(
+  task: Task,
+  entry: {
+    readonly note: string;
+    readonly title?: string | undefined;
+    readonly ref?: string | undefined;
+    readonly replaces?: string | undefined;
+  },
+): string | null {
+  const note = entry.note.trim();
+  if (!note) return "A knowledge entry needs its fact in the note.";
+  if (note.length > KNOWLEDGE_NOTE)
+    return `Keep the fact to one line (${KNOWLEDGE_NOTE} characters); detail belongs in the file it points at.`;
+  // Each part is one line: the list a thread starts with shows one entry per line.
+  if ([note, entry.title, entry.ref].some((part) => /[\r\n]/.test(part ?? "")))
+    return "Keep the title, where and fact each to one line.";
+  if (looksSecret(note) || looksSecret(entry.title ?? "") || looksSecret(entry.ref ?? "", true))
+    return "That looks like a secret value. Save where it is kept, never the value itself.";
+  const entries = (task.docs ?? []).filter((d) => d.kind === KNOWLEDGE_KIND);
+  if (entry.replaces)
+    return entries.some((d) => d.id === entry.replaces)
+      ? null
+      : `No knowledge entry "${entry.replaces}" on "${task.title}".`;
+  if (entries.length >= KNOWLEDGE_ENTRIES)
+    return `"${task.title}" already holds ${KNOWLEDGE_ENTRIES} knowledge entries: rewrite one in place (with its id) or merge two, so the list stays short.`;
+  return null;
+}
+
+/** Keywords kept per item: enough to name what it holds, few enough that each one narrows. */
+export const KEYWORDS = 8;
+
+export const normalKeyword = (keyword: string): string =>
+  keyword.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** Why this keyword can't be added to the item, or null when it can. */
+export function keywordRefusal(task: Task, keyword: string): string | null {
+  const word = normalKeyword(keyword);
+  if (!word) return "A keyword needs a word.";
+  if (word.length > 40) return "A keyword is a word or two, not a sentence.";
+  const had = task.keywords ?? [];
+  if (had.includes(word)) return `"${word}" is already a keyword of "${task.title}".`;
+  if (
+    [task.title, ...(task.aliases ?? [])].some((name) =>
+      ` ${name.toLowerCase()} `.includes(` ${word} `),
+    )
+  )
+    return `"${word}" is already in the name of "${task.title}"; keywords add words its name lacks.`;
+  if (had.length >= KEYWORDS)
+    return `"${task.title}" already has ${KEYWORDS} keywords (${had.join(", ")}); remove one first.`;
+  return null;
+}
+
 export type TaskEdit =
   | {
       readonly op: "update";
@@ -69,6 +153,8 @@ export type TaskEdit =
     }
   | { readonly op: "removeDoc"; readonly docId: string }
   | { readonly op: "removeAlias"; readonly alias: string }
+  | { readonly op: "addKeyword"; readonly keyword: string }
+  | { readonly op: "removeKeyword"; readonly keyword: string }
   | {
       readonly op: "addLink";
       readonly to: string;
@@ -893,15 +979,21 @@ export async function editTask(
     }
     case "addDoc": {
       const ref = edit.ref.trim();
-      if (!ref) throw new BoardEditError("A path or URL is required.");
+      const knowledge = edit.kind === KNOWLEDGE_KIND;
+      // A fact may have no file to point at ("what is already live"); then it needs a title.
+      const title = edit.title.trim() || ref.split(/[\\/]/).pop() || ref;
+      if (!ref && !(knowledge && title)) throw new BoardEditError("A path or URL is required.");
+      const refused = knowledge ? knowledgeRefusal(task, { note: edit.note, title, ref }) : null;
+      if (refused) throw new BoardEditError(refused);
       const doc: TaskDoc = {
         id: newId(store, "doc-"),
         kind: edit.kind || "Reference",
-        title: edit.title.trim() || ref.split(/[\\/]/).pop() || ref,
+        title,
         ref,
-        note: edit.note,
+        note: knowledge ? edit.note.trim() : edit.note,
         at: now,
         by: actor.by,
+        ...(knowledge ? { checkedAt: now } : {}),
       };
       task.docs = [...(task.docs ?? []), doc];
       await store.saveTask(boardId, task);
@@ -923,6 +1015,19 @@ export async function editTask(
       task.aliases = task.aliases.filter((alias) => alias !== edit.alias);
       await store.saveTask(boardId, task);
       return { message: "Other name removed." };
+    case "addKeyword": {
+      const refused = keywordRefusal(task, edit.keyword);
+      if (refused) throw new BoardEditError(refused);
+      task.keywords = [...(task.keywords ?? []), normalKeyword(edit.keyword)];
+      await store.saveTask(boardId, task);
+      return { message: "Keyword added." };
+    }
+    case "removeKeyword":
+      if (!task.keywords?.includes(edit.keyword))
+        throw new BoardEditError("No such keyword on this task.");
+      task.keywords = task.keywords.filter((keyword) => keyword !== edit.keyword);
+      await store.saveTask(boardId, task);
+      return { message: "Keyword removed." };
     case "addLink":
     case "removeLink":
       await setTaskLink(

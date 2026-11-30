@@ -13712,5 +13712,14 @@
   "12ca1e6f32b22295": "Återställ sidofältets bakgrund",
   "ed97cef2ef7a343e": "Papper",
   "e831414dd1710fe8": "Original",
-  "12589c62cc7bccb2": "Plotter och Clay Post visar rutpapper eller prickig kartong bakom chattlistan. Original behåller temats enkla sidofält."
+  "12589c62cc7bccb2": "Plotter och Clay Post visar rutpapper eller prickig kartong bakom chattlistan. Original behåller temats enkla sidofält.",
+  "48a53c7c622ee00e": "Sökord",
+  "851ede989f7abed1": "Ta bort nyckelordet {name}",
+  "b8f096b206b37f63": "Lägg till nyckelord",
+  "be8f4136a6db14a1": "Ett ord som saknas i titeln, t.ex. mtls",
+  "f1a43750f9d6827e": "Kontrollerad {date} på {workspace}",
+  "d925e1fce2735ebd": "Kontrollerad {date}",
+  "0bd49df651a50613": "Filsökväg eller URL (valfritt)",
+  "75bb9e92844fe9e5": "Fakta på en rad (inga hemligheter)",
+  "9f69df88c04b9161": "Ingen tråd har startat med detta på {days} dagar. Ta bort den om den inte längre hjälper."
 }

@@ -164,10 +164,12 @@ export const make = Effect.gen(function* () {
             const prompt = prompts.get(run.userMessageId);
             const chat = yield* chatOf(run.threadId);
             // Wakes (the server's, a provider's buffered one) aren't the work's brief; people,
-            // the CLI and delegating agents' are.
+            // the CLI and delegating agents' are. Only a person's words can say yes to a save.
             const wake =
               prompt?.creationSource === "server" || prompt?.creationSource === "provider";
-            yield* Effect.promise(() => chat.turnStart(wake ? "" : (prompt?.text ?? "")));
+            yield* Effect.promise(() =>
+              chat.turnStart(wake ? "" : (prompt?.text ?? ""), prompt?.createdBy === "user"),
+            );
             yield* mirrorToThread(run.threadId, chat);
             return;
           }

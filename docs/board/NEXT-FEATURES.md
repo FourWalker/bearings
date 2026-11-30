@@ -55,10 +55,11 @@ mapping to existing work, without adding prompt overhead.
 State today (2026-11-23): no tags exist. `board_find` matches words against title, purpose and id
 only, requires every word to match, has no ranking, and returns up to 25 lines.
 
-### 2.1 Derived terms and aliases (no authored tags)
+### 2.1 Derived terms, aliases and keywords
 
-- **Nobody authors tags.** Search uses what already exists: titles, purposes, **plan step names**,
-  decision titles, doc titles, parent titles, services, and files touched.
+- **Search uses what already exists**: titles, purposes, **plan step names**, decision titles, doc
+  titles, parent titles, services, files touched and done notes. On top of that, people may add a
+  few **keywords** (§2.6); the owner reversed "nobody authors tags" on 2026-11-30.
 - **Aliases only, attached to a real item** (a service, module or feature): `login`, `jwt` → the
   Auth module. No free-floating tags, no inheritance rules.
 - **Aliases are learned from misses**: when a search finds nothing and the person points at the
@@ -113,6 +114,38 @@ Plan steps are searched, so "planned but not yet broken into tasks" is found
 | Task            | it finds out-of-scope work; never at start (its context is already injected) |
 | Goal executor   | once, at planning, to map scope                                              |
 | Board Assistant | on most requests; it is its main tool                                        |
+
+### 2.6 Keywords and module knowledge — [Decided]
+
+Goal: a thread finds where things are and what is already known without hunting the filesystem.
+Built from [search-knowledge-plan.md](search-knowledge-plan.md); measured by finding cost per run
+([TOKEN-BENCHMARK.md](TOKEN-BENCHMARK.md)).
+
+- **Keywords** (owner's call, reverses "nobody authors tags" in §2.1): up to 8 per item, typed by a
+  person on the task page or saved by an agent on the person's yes. Searched at title weight.
+  Unlike other names they never link a thread from its first prompt, so a generic word can't
+  mislink.
+- **The person's yes is checked in code** for keywords, other names, knowledge and the Assistant's
+  new tasks: the same call was refused in an earlier turn, and the person's own message since
+  opens with a yes. Wakes, host notices and agents' messages never count; a message that is not a
+  yes withdraws what was waiting; several refused calls can wait at once.
+- **More words searched** by a question, never by the duplicate check (which also ignores
+  keywords): file and folder names under the board root, the done note and service names, each as
+  whole words. A folder name most tasks share counts for nothing.
+- **Knowledge entries** on the lowest item everyone who needs them shares (module, or feature for
+  environments and accounts used across modules): a doc of kind "Knowledge", title = what, ref =
+  where (a pointer, never a secret), note = the fact, plus the workspace it holds on and when it was
+  last checked. At most 10 per item, rewritten in place when full (found by id on the chain, what a
+  rewrite omits is kept). A fact with no file may leave the ref empty.
+- **Loading**: a linked thread's start lists Knowledge entries first with their notes, under their
+  own budget; Outputs and other docs follow. Detail stays behind `board_read`.
+- **Capture**: the first step handoff or done reply of a thread hints once to keep a reusable fact.
+  At done, touched files outside the board's folders are named, to move into the kit.
+- **Guards**: facts, never instructions or secret values (a secret-looking note is refused);
+  one line each for title, ref and note; each entry records who, which thread and when.
+- **Unused entries** (owner's call, 2026-11-30): "used" means a thread started with the entry listed,
+  stamped at most daily and without touching `updatedAt`. The task page flags an own entry no thread
+  has started with for 90 days and the person removes it; nothing is removed by itself.
 
 ---
 

@@ -127,8 +127,9 @@ export class BoardStore {
   loadTask(boardId: string, id: string): Promise<Task | null> {
     return this.readJson<Task | null>(`${this.taskDir(boardId, id)}/task.json`, null);
   }
-  async saveTask(boardId: string, t: Task): Promise<void> {
-    t.updatedAt = this.clock.now();
+  /** `touch: false` keeps `updatedAt`, for bookkeeping that isn't work on the task. */
+  async saveTask(boardId: string, t: Task, touch = true): Promise<void> {
+    if (touch) t.updatedAt = this.clock.now();
     await this.writeJson(`${this.taskDir(boardId, t.id)}/task.json`, t);
   }
   async listTasks(boardId: string): Promise<Task[]> {

@@ -13705,5 +13705,14 @@
   "12ca1e6f32b22295": "Seitenleistenhintergrund auf Standard zurücksetzen",
   "ed97cef2ef7a343e": "Papier",
   "e831414dd1710fe8": "Original",
-  "12589c62cc7bccb2": "Plotter und Clay Post zeigen Rasterpapier oder gepunkteten Karton hinter der Chatliste. Original behält die schlichte Seitenleiste des Themes."
+  "12589c62cc7bccb2": "Plotter und Clay Post zeigen Rasterpapier oder gepunkteten Karton hinter der Chatliste. Original behält die schlichte Seitenleiste des Themes.",
+  "48a53c7c622ee00e": "Suchwörter",
+  "851ede989f7abed1": "Schlüsselwort {name} entfernen",
+  "b8f096b206b37f63": "Schlüsselwort hinzufügen",
+  "be8f4136a6db14a1": "Ein Wort, das im Titel fehlt, z. B. mtls",
+  "f1a43750f9d6827e": "Geprüft am {date} auf {workspace}",
+  "d925e1fce2735ebd": "Geprüft am {date}",
+  "0bd49df651a50613": "Dateipfad oder URL (optional)",
+  "75bb9e92844fe9e5": "Die Information in einer Zeile (keine Geheimnisse)",
+  "9f69df88c04b9161": "Seit {days} Tagen hat kein Thread damit begonnen. Entfernen, wenn es nicht mehr hilft."
 }

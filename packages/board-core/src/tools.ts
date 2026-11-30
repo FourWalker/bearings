@@ -166,17 +166,40 @@ export const SCHEMA = {
       action: { type: "string", enum: ["add", "remove"] },
       kind: {
         type: "string",
-        enum: ["Tech spec", "HLD", "LLD", "API spec", "Design", "Runbook", "Reference", "Other"],
+        enum: [
+          "Tech spec",
+          "HLD",
+          "LLD",
+          "API spec",
+          "Design",
+          "Runbook",
+          "Reference",
+          "Knowledge",
+          "Other",
+        ],
+        description:
+          "Knowledge: a reusable fact (where a kit, account or cert lives, what is already live), saved after the person agrees; threads under the item start with it.",
       },
       title: { type: "string" },
-      ref: { type: "string", description: "Absolute file path or URL." },
-      note: { type: "string", description: "One line: what it covers / when to read it." },
+      ref: {
+        type: "string",
+        description:
+          "Absolute file path or URL. Knowledge: where it lives; leave it out for a fact with no file.",
+      },
+      note: {
+        type: "string",
+        description: "One line: what it covers / when to read it. Knowledge: the fact, no secrets.",
+      },
       level: {
         type: "number",
         enum: [1, 2, 3],
         description: "The level it covers (defaults to the linked task's level).",
       },
-      id: { type: "string", description: "remove: the doc id." },
+      id: {
+        type: "string",
+        description:
+          "remove: the doc id. Knowledge add: the entry to rewrite in place; what you leave out is kept.",
+      },
       taskId: { type: "string", description: "Defaults to the linked task." },
     },
     required: ["action"],
@@ -302,7 +325,12 @@ export const SCHEMA = {
         description:
           "With taskId: save this word as another name for that item, after the person confirmed it.",
       },
-      taskId: { type: "string", description: "The item an alias is for." },
+      keyword: {
+        type: "string",
+        description:
+          'With taskId: save a word for what that item holds that its name lacks (e.g. "mtls"), after the person confirmed it.',
+      },
+      taskId: { type: "string", description: "The item an alias or keyword is for." },
       service: { type: "string", description: "Only tasks tagged with this service id." },
       includeDone: { type: "boolean" },
     },

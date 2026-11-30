@@ -20,10 +20,47 @@ const STOP = new Set(
 /** Matching tasks under one parent, from this many up, come back as the parent. */
 const ROLL_UP = 3;
 
+/** A board with fewer tasks than this has no folder name common enough to ignore. */
+const COMMON_NAME_MIN = 4;
+
 export interface SearchDoc {
   readonly task: Task;
   readonly plan: string;
+  /** Ids and names of the task's services. */
+  readonly services?: ReadonlyArray<string>;
 }
+
+// Folder and file names too common to tell one task from another.
+const NAME_NOISE = new Set(
+  "src lib app apps packages dist build out main java com org test tests __tests__ components utils index".split(
+    " ",
+  ),
+);
+
+/**
+ * A file's name and its two folders, lower-cased: ".../secrets/round-2-certs/client.pem". Folders
+ * above the board root it lies in are not the file's own names.
+ */
+export function fileNames(file: string, roots: ReadonlyArray<string> = []): string {
+  const slashed = (path: string) => path.toLowerCase().replace(/\\/g, "/");
+  const path = slashed(file);
+  const root = roots
+    .map((candidate) => slashed(candidate).replace(/\/+$/, ""))
+    .find((candidate) => candidate && path.startsWith(`${candidate}/`));
+  return (root ? path.slice(root.length) : path)
+    .split("/")
+    .filter(Boolean)
+    .slice(-3)
+    .filter((part) => !NAME_NOISE.has(part))
+    .join(" ");
+}
+
+/** Matches a word only whole: "certs" and "round-2" in "round-2-certs", not "cert" in "certs". */
+export const wholeWord = (word: string) =>
+  new RegExp(
+    `(?:^|[^\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^\\p{L}\\p{N}])`,
+    "u",
+  );
 
 export interface SearchHit {
   readonly task: Task;
@@ -86,6 +123,7 @@ export function searchTasks(
   query: string,
   level?: Level,
   every = false,
+  roots: ReadonlyArray<string> = [],
 ): SearchHit[] {
   const paths = queryPaths(query);
   const pathWords = new Set(paths.flatMap((path) => queryWords(path)));
@@ -97,10 +135,31 @@ export function searchTasks(
   const need = every ? terms : Math.ceil(terms / 2);
   const byId = new Map(docs.map((doc) => [doc.task.id, doc.task]));
   const hits = new Map<string, SearchHit>();
-  for (const { task, plan } of docs) {
+  const wholes = new Map(words.map((word) => [word, wholeWord(word)]));
+  // A question may name where the work went; a duplicate check compares only what it is.
+  const asked = !every;
+  const namesOf = new Map(
+    docs.map(({ task }) => [
+      task.id,
+      asked ? filesOf(task).map((file) => ({ file, names: fileNames(file, roots) })) : [],
+    ]),
+  );
+  // A folder name most tasks share ("board" in a repo of board work) tells none of them apart.
+  const common = new Set<string>();
+  if (docs.length >= COMMON_NAME_MIN)
+    for (const [word, whole] of wholes) {
+      let tasks = 0;
+      for (const named of namesOf.values())
+        if (named.some(({ names }) => whole.test(names))) tasks += 1;
+      if (tasks * 2 > docs.length) common.add(word);
+    }
+  for (const { task, plan, services } of docs) {
     if (level !== undefined && levelOf(task) !== level) continue;
-    const title = `${task.title} ${task.id} ${(task.aliases ?? []).join(" ")}`.toLowerCase();
+    // A duplicate check compares what a task is called, not the words saved to find it by.
+    const title =
+      `${task.title} ${task.id} ${(task.aliases ?? []).join(" ")} ${every ? "" : (task.keywords ?? []).join(" ")}`.toLowerCase();
     const steps = planPhases(plan).flatMap((phase) => phase.steps);
+    const files = filesOf(task);
     const notes = [
       ...(task.decisions ?? []).map((decision) => decision.title),
       ...(task.docs ?? []).map((doc) => doc.title),
@@ -108,25 +167,40 @@ export function searchTasks(
     ]
       .join(" ")
       .toLowerCase();
+    // A finished task's done note and its service names match as whole words: "port" is not
+    // "support". Its last action is the done note when it was finished outside a Goal.
+    const said = asked
+      ? [
+          task.doneNote ?? (task.status === "done" ? (task.lastAction?.text ?? "") : ""),
+          ...(services ?? []),
+        ]
+          .join(" ")
+          .toLowerCase()
+      : "";
+    const named = namesOf.get(task.id) ?? [];
     let score = 0;
     let matched = 0;
     const stepHits = new Map<string, { readonly id: string; readonly text: string }>();
+    const fileHits = new Set<string>();
     for (const word of words) {
       const inSteps = steps.filter((step) => step.text.toLowerCase().includes(word));
+      const whole = wholes.get(word);
+      const inNames = common.has(word)
+        ? []
+        : named.filter(({ names }) => whole?.test(names)).map(({ file }) => file);
       const weight = title.includes(word)
         ? 3
         : inSteps.length > 0
           ? 2
-          : notes.includes(word)
+          : notes.includes(word) || whole?.test(said) || inNames.length > 0
             ? 1
             : 0;
       if (weight === 0) continue;
       matched += 1;
       score += weight;
       if (weight === 2) for (const step of inSteps) stepHits.set(step.id, step);
+      if (weight === 1) for (const file of inNames) fileHits.add(file);
     }
-    const files = filesOf(task);
-    const fileHits = new Set<string>();
     for (const path of paths) {
       const found = files.filter((file) => {
         const lower = file.toLowerCase();
@@ -253,16 +327,25 @@ export async function findOnBoard(
     (x) => !service || (x.services ?? []).includes(service) || x.mainService === service,
   );
   if (queryWords(query).length === 0) return { lines: inService.map((x) => line(x)), all };
+  const board = (await store.loadRegistry()).boards.find((b) => b.id === boardId);
+  const serviceName = new Map((board?.services ?? []).map((s) => [s.id, s.name]));
   const docs = await Promise.all(
     inService.map(async (task) => ({
       task,
       plan: await store.readText(store.planPath(boardId, task.id)),
+      services: [...(task.services ?? []), ...(task.mainService ? [task.mainService] : [])].flatMap(
+        (id) => [id, serviceName.get(id) ?? ""],
+      ),
     })),
   );
   return {
-    lines: searchTasks(docs, query, options.level, options.every).map((hit) =>
-      line(hit.task, hit.steps, hit),
-    ),
+    lines: searchTasks(
+      docs,
+      query,
+      options.level,
+      options.every,
+      (board?.roots ?? []).map((root) => root.path),
+    ).map((hit) => line(hit.task, hit.steps, hit)),
     all,
   };
 }

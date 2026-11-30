@@ -12,6 +12,7 @@ import {
   createTask,
   editBoard,
   editTask,
+  looksSecret,
   setSlot,
 } from "./edit.ts";
 import { noGit } from "./io.ts";
@@ -565,5 +566,30 @@ describe("setSlot", () => {
     await editBoard(store, "nefx", { op: "removeSlot", id: "frozen" });
     const slots = (await store.loadRegistry()).boards[0]?.slots;
     expect(slots).toMatchObject([{ id: "next", version: "1.1", repo: "nfx", ref: "mid" }]);
+  });
+
+  it("tells a credential's value from an ordinary long fact", () => {
+    // Stripe's documented example key, joined here so push protection does not take it for a real one.
+    const stripeKey = ["sk", "live", "4eC39HqLyjWDarjtT1zdp7dc"].join("_");
+    for (const fact of [
+      "live on prod at 1b2d73a9e4c05f6a7b8c9d0e1f2a3b4c5d6e7f80",
+      "decision-types-blocker-mandatory-but-skippable-o",
+      "the password is kept in the vault",
+    ])
+      expect(looksSecret(fact)).toBe(false);
+    for (const secret of [
+      `key ${stripeKey}`,
+      "token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc123def",
+      "ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ0123",
+      "the password is Hunter2!",
+      "AKIAIOSFODNN7EXAMPLE",
+      "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    ])
+      expect(looksSecret(secret)).toBe(true);
+    // A long path is a path; only its shape is checked.
+    expect(looksSecret("C:/Claude-Works/t3code-board/docs/board/handoffs-and-notes.md", true)).toBe(
+      false,
+    );
+    expect(looksSecret(`https://x.test/?k=${stripeKey}`, true)).toBe(true);
   });
 });
