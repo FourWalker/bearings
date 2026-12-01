@@ -12,7 +12,7 @@ import {
   planProgress,
   type PlanStep,
 } from "./plan.ts";
-import { KNOWLEDGE_KIND } from "./edit.ts";
+import { KNOWLEDGE_KIND, moveUpRefusal, moveUpTarget } from "./edit.ts";
 import { goalOpen, listGoals } from "./goal.ts";
 import { evidenceLine } from "./verify.ts";
 import { type BoardStore, decisionType, mergeOf } from "./store.ts";
@@ -471,6 +471,8 @@ export interface BoardTaskDetail {
     Pick<TaskDoc, "id" | "kind" | "title" | "ref" | "note" | "workspace" | "checkedAt"> & {
       /** Knowledge no thread has started with for this long: offered to the person for removal. */
       readonly unusedDays?: number;
+      /** Found under two other branches of this parent; `full`: it must replace one of its entries. */
+      readonly moveUp?: { readonly id: string; readonly title: string; readonly full: boolean };
       readonly from: { readonly id: string; readonly title: string; readonly level: Level } | null;
     }
   >;
@@ -691,6 +693,11 @@ export async function readTaskDetail(
       filedOn: { id: owner.id, title: owner.title },
     });
   const phases = planPhases(plan);
+  // Only an entry that two items looked up can move; most tasks skip the full listing.
+  const finders = (task.docs ?? []).some((d) => (d.foundBy?.length ?? 0) > 1);
+  const byId = finders
+    ? new Map((all.length ? all : await store.listTasks(boardId)).map((t) => [t.id, t]))
+    : null;
   return {
     masterPlan,
     masterTaskId: master.id,
@@ -707,7 +714,16 @@ export async function readTaskDetail(
       checkpointRef: checkpointOf(n.text),
     })),
     docs: [
-      ...(task.docs ?? []).map((d) => ({ ...docOf(d, store.clock.now()), from: null })),
+      ...(task.docs ?? []).map((d) => {
+        const up = byId && moveUpTarget(d, task, byId);
+        return {
+          ...docOf(d, store.clock.now()),
+          ...(up
+            ? { moveUp: { id: up.id, title: up.title, full: moveUpRefusal(up) !== null } }
+            : {}),
+          from: null,
+        };
+      }),
       ...rootFirst.flatMap((a) =>
         (a.docs ?? []).map((d) => ({
           ...docOf(d, store.clock.now()),

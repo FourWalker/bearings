@@ -102,6 +102,91 @@ export function knowledgeRefusal(
   return null;
 }
 
+/** Items an entry remembers finding it from: enough to see siblings share it. */
+export const FOUND_BY = 5;
+const FOUND_BY_MS = 86_400_000;
+
+/** Notes that a search showed `entry` to a thread under `itemId`, at most daily; true if it changed. */
+export function noteFoundBy(entry: TaskDoc, itemId: string, now: number): boolean {
+  const had = entry.foundBy?.find((f) => f.id === itemId);
+  if (had && now - had.at < FOUND_BY_MS) return false;
+  entry.foundBy = [
+    { id: itemId, at: now },
+    ...(entry.foundBy ?? []).filter((f) => f.id !== itemId),
+  ].slice(0, FOUND_BY);
+  return true;
+}
+
+/** Facts spread one level at a time: found under two other branches of its parent, it belongs there. */
+const MOVE_UP_BRANCHES = 2;
+
+/** The parent an entry of `owner` should move up to, or null while too few siblings looked it up. */
+export function moveUpTarget(
+  entry: TaskDoc,
+  owner: Task,
+  byId: ReadonlyMap<string, Task>,
+): Task | null {
+  const parent = owner.parentId ? byId.get(owner.parentId) : undefined;
+  if (!parent || (entry.foundBy?.length ?? 0) < MOVE_UP_BRANCHES) return null;
+  const branches = new Set<string>();
+  for (const { id } of entry.foundBy ?? []) {
+    // Walk up to the parent; the child of the parent on the way is the finder's branch.
+    let branch: Task | undefined = byId.get(id);
+    while (branch && branch.parentId !== parent.id)
+      branch = branch.parentId ? byId.get(branch.parentId) : undefined;
+    if (branch && branch.id !== owner.id) branches.add(branch.id);
+  }
+  return branches.size >= MOVE_UP_BRANCHES ? parent : null;
+}
+
+/** Why the parent can't take one more entry without `replace`, or null when it can. */
+export function moveUpRefusal(parent: Task, replace?: string): string | null {
+  const held = (parent.docs ?? []).filter((d) => d.kind === KNOWLEDGE_KIND);
+  if (replace)
+    return held.some((d) => d.id === replace)
+      ? null
+      : `No knowledge entry "${replace}" on "${parent.title}".`;
+  return held.length >= KNOWLEDGE_ENTRIES
+    ? `"${parent.title}" already holds ${KNOWLEDGE_ENTRIES} knowledge entries (${held.map((d) => `${d.id} "${d.title}"`).join(", ")}): name the one it replaces with replace, and pass note with the two facts merged to keep both.`
+    : null;
+}
+
+/**
+ * Moves a Knowledge entry from `owner` up to its parent, where every thread under the parent
+ * starts with it; `replace` takes a full parent's slot, `note` rewrites the fact (a merge).
+ */
+export async function moveKnowledgeUp(
+  store: BoardStore,
+  boardId: string,
+  owner: Task,
+  docId: string,
+  options: { readonly replace?: string | undefined; readonly note?: string | undefined } = {},
+): Promise<{ readonly entry: TaskDoc; readonly parent: Task }> {
+  const entry = (owner.docs ?? []).find((d) => d.id === docId && d.kind === KNOWLEDGE_KIND);
+  if (!entry) throw new BoardEditError(`No knowledge entry "${docId}" on "${owner.title}".`);
+  const parent = owner.parentId ? await store.loadTask(boardId, owner.parentId) : null;
+  if (!parent) throw new BoardEditError(`"${owner.title}" has no parent to move it to.`);
+  const capped = moveUpRefusal(parent, options.replace);
+  if (capped) throw new BoardEditError(capped);
+  const note = options.note?.trim() || entry.note;
+  // The cap was checked above; this checks the fact itself (one line, no secret).
+  const refused = knowledgeRefusal({ ...parent, docs: [] }, { ...entry, note });
+  if (refused) throw new BoardEditError(refused);
+  const { foundBy: _foundBy, ...rest } = entry;
+  const moved: TaskDoc = {
+    ...rest,
+    note,
+    ...(note !== entry.note ? { checkedAt: store.clock.now() } : {}),
+  };
+  parent.docs = options.replace
+    ? (parent.docs ?? []).map((d) => (d.id === options.replace ? moved : d))
+    : [...(parent.docs ?? []), moved];
+  owner.docs = (owner.docs ?? []).filter((d) => d.id !== docId);
+  await store.saveTask(boardId, parent);
+  await store.saveTask(boardId, owner);
+  return { entry: moved, parent };
+}
+
 /** Keywords kept per item: enough to name what it holds, few enough that each one narrows. */
 export const KEYWORDS = 8;
 
@@ -152,6 +237,12 @@ export type TaskEdit =
       readonly note: string;
     }
   | { readonly op: "removeDoc"; readonly docId: string }
+  | {
+      readonly op: "moveDocUp";
+      readonly docId: string;
+      readonly replace?: string | undefined;
+      readonly note?: string | undefined;
+    }
   | { readonly op: "removeAlias"; readonly alias: string }
   | { readonly op: "addKeyword"; readonly keyword: string }
   | { readonly op: "removeKeyword"; readonly keyword: string }
@@ -1014,6 +1105,10 @@ export async function editTask(
       task.docs = (task.docs ?? []).filter((d) => d.id !== edit.docId);
       await store.saveTask(boardId, task);
       return { message: "Document removed." };
+    case "moveDocUp": {
+      const { entry, parent } = await moveKnowledgeUp(store, boardId, task, edit.docId, edit);
+      return { message: `Moved "${entry.title}" up to "${parent.title}".` };
+    }
     case "removeAlias":
       if (!task.aliases?.includes(edit.alias))
         throw new BoardEditError("No such other name on this task.");

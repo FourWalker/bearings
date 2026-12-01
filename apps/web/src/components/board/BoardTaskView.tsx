@@ -1021,7 +1021,15 @@ function PlanTab(
             <T>None mapped yet.</T>
           </Muted>
         ) : (
-          detail.docs.map((doc) => <DocRow key={`${doc.from?.id ?? ""}:${doc.id}`} doc={doc} />)
+          detail.docs.map((doc) => (
+            <DocRow
+              key={`${doc.from?.id ?? ""}:${doc.id}`}
+              doc={doc}
+              parentFacts={detail.docs.filter(
+                (d) => d.kind === "Knowledge" && d.from !== null && d.from.id === doc.moveUp?.id,
+              )}
+            />
+          ))
         )}
         <DocAdder />
       </Card>
@@ -1029,7 +1037,11 @@ function PlanTab(
   );
 }
 
-function DocRow(props: { readonly doc: BoardTaskDetail["docs"][number] }) {
+function DocRow(props: {
+  readonly doc: BoardTaskDetail["docs"][number];
+  /** The Knowledge of the parent it may move up to: one is replaced when that parent is full. */
+  readonly parentFacts: BoardTaskDetail["docs"];
+}) {
   const gt = useGT();
   const { doc } = props;
   const { copyToClipboard, isCopied } = useCopyToClipboard();
@@ -1071,7 +1083,41 @@ function DocRow(props: { readonly doc: BoardTaskDetail["docs"][number] }) {
             )}
           </span>
         ) : null}
+        {doc.moveUp && doc.from === null ? (
+          <span className="text-muted-foreground text-xs">
+            {gt("Threads under other items keep finding this. Move it up to {task}?", {
+              task: doc.moveUp.title,
+            })}
+          </span>
+        ) : null}
       </div>
+      {canEdit && doc.moveUp && doc.from === null ? (
+        doc.moveUp.full ? (
+          <Menu>
+            <MenuTrigger render={<Button variant="outline" size="xs" />}>
+              <T>Move up</T>
+            </MenuTrigger>
+            <MenuPopup align="end">
+              {props.parentFacts.map((fact) => (
+                <MenuItem
+                  key={fact.id}
+                  onClick={() => void edit({ op: "moveDocUp", docId: doc.id, replace: fact.id })}
+                >
+                  {gt("Replace {fact}", { fact: fact.title })}
+                </MenuItem>
+              ))}
+            </MenuPopup>
+          </Menu>
+        ) : (
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={() => void edit({ op: "moveDocUp", docId: doc.id })}
+          >
+            <T>Move up</T>
+          </Button>
+        )
+      ) : null}
       {url ? (
         <Button
           variant="ghost-muted"

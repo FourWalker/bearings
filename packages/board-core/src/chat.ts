@@ -16,6 +16,10 @@ import {
   KNOWLEDGE_ENTRIES,
   keywordRefusal,
   knowledgeRefusal,
+  moveKnowledgeUp,
+  moveUpRefusal,
+  moveUpTarget,
+  noteFoundBy,
   moveTask,
   normalKeyword,
   promoteTask,
@@ -71,7 +75,7 @@ import {
   mergeOf,
 } from "./store.ts";
 import { BOARD_TOOL_NAMES } from "./tools.ts";
-import { findOnBoard, namedTask, queryWords, wholeWord } from "./search.ts";
+import { findOnBoard, namedTask, queryWords, type SearchHit, wholeWord } from "./search.ts";
 import { type DoneCheck, doneEvidence, evidenceLine, verifyDone } from "./verify.ts";
 import { checksForTask } from "./view.ts";
 import {
@@ -928,7 +932,7 @@ export class BoardChat {
               : `- [${d.kind}] ${d.title}: ${d.ref}${d.note ? ` — ${clip(d.note, 100)}` : ""}`,
           );
       }
-    lines.push(...knowledgeLines([t, ...anc]));
+    lines.push(...knowledgeLines([t, ...anc]), ...(await this.moveUpLines(t)));
     const listed = [...docLines, ...outputs];
     if (listed.length)
       lines.push(
@@ -2076,7 +2080,7 @@ ${this.related}`
     await this.saveTask(t);
     await this.rebuildContext();
     return reply(
-      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}${!wasDone && t.status === "done" ? `${this.leftoversOf(t)}${this.knowledgeHint()}` : ""}`,
+      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}${!wasDone && t.status === "done" ? `${this.leftoversOf(t)}${await this.moveUpAtDone(t)}${this.knowledgeHint()}` : ""}`,
     );
   }
 
@@ -2145,6 +2149,16 @@ ${this.related}`
           : " The living handoff was not rewritten and still describes the state before this step: pass handoff next time, or rewrite it now with board_checkpoint."
       }${this.knowledgeHint()}`,
     );
+  }
+
+  /** At done, the item's own facts help no thread unless they move up to where work goes on. */
+  private async moveUpAtDone(t: Task): Promise<string> {
+    const own = (t.docs ?? []).filter((d) => d.kind === KNOWLEDGE_KIND);
+    const parent = own.length && t.parentId ? await this.loadTask(t.parentId) : null;
+    if (!parent) return "";
+    const full = moveUpRefusal(parent);
+    return `
+Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no thread once it is done: ask the person which, if any, to move up to ${LEVEL_NAME[levelOf(parent)]} "${parent.title}" (board_doc action "move", id).${full ? ` ${full}` : ""}`;
   }
 
   /** Once per thread, where work ends a step: a reusable find is worth keeping for the next. */
@@ -2411,7 +2425,57 @@ ${this.related}`
     );
   }
 
+  /** Offers to move up this item's entries that other branches of its parent keep looking up. */
+  private async moveUpLines(t: Task): Promise<string[]> {
+    const own = (t.docs ?? []).filter(
+      (d) => d.kind === KNOWLEDGE_KIND && (d.foundBy?.length ?? 0) > 1,
+    );
+    if (own.length === 0) return [];
+    const byId = new Map((await this.listTasks()).map((x) => [x.id, x]));
+    return own.flatMap((d) => {
+      const parent = moveUpTarget(d, t, byId);
+      if (!parent) return [];
+      const full = moveUpRefusal(parent);
+      return [
+        `Move up? Threads under ${d.foundBy?.length} other items found "${d.title}" (${d.id}) by search: offer the person to move it to ${LEVEL_NAME[levelOf(parent)]} "${parent.title}", where they all start with it (board_doc action "move", id ${d.id}).${full ? ` ${full}` : ""}`,
+      ];
+    });
+  }
+
+  /** Moves a Knowledge entry, wherever on the board it is, up to its item's parent, on the person's yes. */
+  private async moveKnowledge(a: Record<string, unknown>): Promise<BoardReply> {
+    const id = str(a.id).trim();
+    const owner = (await this.listTasks()).find((t) =>
+      (t.docs ?? []).some((d) => d.id === id && d.kind === KNOWLEDGE_KIND),
+    );
+    if (!owner) return reply(`No knowledge entry "${id}". board_read shows an item's entries.`);
+    const parent = owner.parentId ? await this.loadTask(owner.parentId) : null;
+    if (!parent) return reply(`"${owner.title}" is a top item: there is no parent to move it to.`);
+    const replace = str(a.replace).trim() || undefined;
+    const capped = moveUpRefusal(parent, replace);
+    if (capped) return reply(capped);
+    const title = (owner.docs ?? []).find((d) => d.id === id)?.title ?? id;
+    if (!(await this.confirmedByPerson("board_doc", a)))
+      return reply(
+        `Not moved yet: the person has to agree first. Ask them whether to move "${title}" from "${owner.title}" up to ${LEVEL_NAME[levelOf(parent)]} "${parent.title}"${replace ? `, replacing ${replace}` : ""}, then call board_doc again with the same arguments after they say yes.`,
+      );
+    try {
+      await moveKnowledgeUp(this.store, this.boardId, owner, id, {
+        replace,
+        note: str(a.note).trim() || undefined,
+      });
+    } catch (error) {
+      if (error instanceof BoardEditError) return reply(error.message);
+      throw error;
+    }
+    await this.rebuildContext();
+    return reply(
+      `Moved knowledge "${title}" up to ${LEVEL_NAME[levelOf(parent)]} "${parent.title}"${replace ? ` in place of ${replace}` : ""}; every thread under it starts with it.`,
+    );
+  }
+
   async mapDoc(a: Record<string, unknown>): Promise<BoardReply> {
+    if (a.action === "move") return this.moveKnowledge(a);
     const cur = await this.requireTask(a);
     if (typeof cur === "string") return reply(cur);
     const chain = [cur, ...(await this.store.ancestorsOf(this.boardId, cur))];
@@ -2579,8 +2643,29 @@ ${this.related}`
     query: string,
     service = "",
     level?: Level,
-  ): Promise<{ lines: string[]; all: Task[] }> {
+  ): Promise<{ lines: string[]; all: Task[]; hits: SearchHit[] }> {
     return findOnBoard(this.store, this.boardId, query, { service, level });
+  }
+
+  /**
+   * Records which item's thread a search showed a Knowledge entry to, when that item is outside
+   * the entry's own (whose threads start with it): the evidence that moves a fact up.
+   */
+  private async noteFound(shown: ReadonlyArray<SearchHit>, all: ReadonlyArray<Task>) {
+    const here = this.sess?.taskId;
+    if (!here) return;
+    const byId = new Map(all.map((t) => [t.id, t]));
+    const now = this.now();
+    for (const hit of shown) {
+      // The hit line names its first matched entry only; the rest go unseen.
+      const [entry] = hit.entries;
+      const owner = entry && all.find((t) => t.docs?.includes(entry));
+      if (!entry || !owner) continue;
+      let up = byId.get(here);
+      while (up && up.id !== owner.id) up = up.parentId ? byId.get(up.parentId) : undefined;
+      if (up || !noteFoundBy(entry, here, now)) continue;
+      await this.store.saveTask(this.boardId, owner, false).catch(() => {});
+    }
   }
 
   async findTasks(a: Record<string, unknown>): Promise<BoardReply> {
@@ -2626,11 +2711,12 @@ ${this.related}`
     }
     const query = str(a.query);
     const level = a.level === 1 || a.level === 2 || a.level === 3 ? a.level : undefined;
-    const { lines } = await this.searchBoard(
+    const { lines, all, hits } = await this.searchBoard(
       query,
       a.service ? str(a.service).toLowerCase() : "",
       level,
     );
+    await this.noteFound(hits.slice(0, SEARCH_HITS), all);
     // A listing keeps to open work unless asked; a search shows finished work as reference.
     const listing = queryWords(query).length === 0;
     const shown = listing && !a.includeDone ? lines.filter((l) => !l.includes(", done: ")) : lines;

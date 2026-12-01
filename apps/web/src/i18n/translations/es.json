@@ -13772,5 +13772,7 @@
   "1c1bad6bbc010a62": "Tack could not send that",
   "7451974d32654015": "No workspace of this board can start a thread on this task.",
   "4ca50b6878d722ab": "Continue · {task}",
-  "9f69df88c04b9161": "Ningún hilo ha empezado con esto en {days} días. Quítalo si ya no ayuda."
+  "9f69df88c04b9161": "Ningún hilo ha empezado con esto en {days} días. Quítalo si ya no ayuda.",
+  "7957cd0d5f1dc6e4": "Los hilos de otros elementos siguen encontrando esto. ¿Moverlo a {task}?",
+  "47a3100eb71a7a28": "Reemplazar {fact}"
 }

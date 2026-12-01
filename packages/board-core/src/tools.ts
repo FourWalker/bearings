@@ -163,7 +163,11 @@ export const SCHEMA = {
   doc: {
     type: "object",
     properties: {
-      action: { type: "string", enum: ["add", "remove"] },
+      action: {
+        type: "string",
+        enum: ["add", "remove", "move"],
+        description: "move: a Knowledge entry up to its item's parent, after the person agrees.",
+      },
       kind: {
         type: "string",
         enum: [
@@ -198,7 +202,12 @@ export const SCHEMA = {
       id: {
         type: "string",
         description:
-          "remove: the doc id. Knowledge add: the entry to rewrite in place; what you leave out is kept.",
+          "remove, move: the doc id. Knowledge add: the entry to rewrite in place; what you leave out is kept.",
+      },
+      replace: {
+        type: "string",
+        description:
+          "move into a full parent: the parent's entry it takes the place of; pass note with both facts to merge them.",
       },
       taskId: { type: "string", description: "Defaults to the linked task." },
     },
@@ -551,7 +560,7 @@ export const BOARD_TOOLS: ReadonlyArray<BoardToolDefinition> = [
   {
     name: "board_doc",
     description:
-      "Map a document (tech spec, HLD, LLD, API spec, design, runbook, reference) to a board task by path or URL, or remove one.",
+      "Map a document (tech spec, HLD, LLD, API spec, design, runbook, reference) to a board task by path or URL, remove one, or move a Knowledge entry up to its parent.",
     inputSchema: SCHEMA.doc,
   },
   {

@@ -352,7 +352,7 @@ export async function findOnBoard(
     readonly level?: Level | undefined;
     readonly every?: boolean | undefined;
   } = {},
-): Promise<{ lines: string[]; all: Task[] }> {
+): Promise<{ lines: string[]; all: Task[]; hits: SearchHit[] }> {
   const all = await store.listTasks(boardId);
   const byId = new Map(all.map((x) => [x.id, x]));
   const pathOf = (x: Task) => {
@@ -374,7 +374,8 @@ export async function findOnBoard(
   const inService = all.filter(
     (x) => !service || (x.services ?? []).includes(service) || x.mainService === service,
   );
-  if (queryWords(query).length === 0) return { lines: inService.map((x) => line(x)), all };
+  if (queryWords(query).length === 0)
+    return { lines: inService.map((x) => line(x)), all, hits: [] };
   const board = (await store.loadRegistry()).boards.find((b) => b.id === boardId);
   const serviceName = new Map((board?.services ?? []).map((s) => [s.id, s.name]));
   const docs = await Promise.all(
@@ -386,14 +387,12 @@ export async function findOnBoard(
       ),
     })),
   );
-  return {
-    lines: searchTasks(
-      docs,
-      query,
-      options.level,
-      options.every,
-      (board?.roots ?? []).map((root) => root.path),
-    ).map((hit) => line(hit.task, hit.steps, hit)),
-    all,
-  };
+  const hits = searchTasks(
+    docs,
+    query,
+    options.level,
+    options.every,
+    (board?.roots ?? []).map((root) => root.path),
+  );
+  return { lines: hits.map((hit) => line(hit.task, hit.steps, hit)), all, hits };
 }

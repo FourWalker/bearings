@@ -454,6 +454,118 @@ describe("BoardChat", () => {
     expect((await readTaskDetail(store, "nefx", "payouts"))?.docs[0]?.unusedDays).toBeUndefined();
   });
 
+  it("records which sibling items found a fact by search and moves it up on the person's yes", async () => {
+    const store = await seedBoard();
+    const chat = await openChat(store, "t1", ws);
+    await chat.createTask({ title: "Marketplace", topLevel: true });
+    for (const title of ["Payouts", "Refunds", "Ledger"])
+      await chat.createTask({ title, parentId: "marketplace" });
+    await chat.createTask({ title: "Partner certs", parentId: "payouts" });
+    const payouts = (await store.loadTask("nefx", "payouts")) as Task;
+    const fact = {
+      id: "k-vault",
+      kind: "Knowledge",
+      title: "Sandbox cert",
+      ref: "",
+      note: "The partner sandbox cert lives in the vault folder kestrel",
+      at: 0,
+    };
+    await store.saveTask("nefx", { ...payouts, docs: [fact] });
+    const foundBy = async () =>
+      (await store.loadTask("nefx", "payouts"))?.docs?.[0]?.foundBy?.map((f) => f.id);
+
+    // A thread under the entry's own item starts with it: its search is not evidence.
+    const own = await openChat(store, "t2", ws);
+    await own.linkTask({ taskId: "partner-certs" });
+    const refunds = await openChat(store, "t3", ws);
+    await refunds.linkTask({ taskId: "refunds" });
+    const ledger = await openChat(store, "t4", ws);
+    await ledger.linkTask({ taskId: "ledger" });
+    const before = (await store.loadTask("nefx", "payouts"))?.updatedAt;
+    expect((await own.findTasks({ query: "kestrel" })).text).toContain('knows "Sandbox cert"');
+    expect(await foundBy()).toBeUndefined();
+
+    await refunds.findTasks({ query: "kestrel" });
+    await refunds.findTasks({ query: "kestrel" });
+    expect(await foundBy()).toEqual(["refunds"]);
+    // One branch is not yet a shared need.
+    expect((await chat.readTask({ taskId: "payouts" })).text).not.toContain("Move up?");
+
+    await ledger.findTasks({ query: "kestrel" });
+    expect(await foundBy()).toEqual(["ledger", "refunds"]);
+    expect((await store.loadTask("nefx", "payouts"))?.updatedAt).toBe(before);
+    expect((await chat.readTask({ taskId: "payouts" })).text).toContain(
+      'Move up? Threads under 2 other items found "Sandbox cert" (k-vault) by search: offer the person to move it to master task "Marketplace"',
+    );
+    expect(
+      (await readTaskDetail(store, "nefx", "payouts"))?.docs.find((d) => d.id === "k-vault")
+        ?.moveUp,
+    ).toEqual({ id: "marketplace", title: "Marketplace", full: false });
+
+    const move = { action: "move", id: "k-vault" };
+    expect((await ledger.mapDoc(move)).text).toContain("Not moved yet");
+    await ledger.turnStart("yes, move it up");
+    expect((await ledger.mapDoc(move)).text).toContain(
+      'Moved knowledge "Sandbox cert" up to master task "Marketplace"',
+    );
+    expect((await store.loadTask("nefx", "payouts"))?.docs ?? []).toEqual([]);
+    const moved = (await store.loadTask("nefx", "marketplace"))?.docs?.[0];
+    expect(moved?.id).toBe("k-vault");
+    expect(moved?.foundBy).toBeUndefined();
+    await ledger.rebuildContext();
+    expect(ledger.context).toContain(
+      'Sandbox cert: The partner sandbox cert lives in the vault folder kestrel · from master task "Marketplace"',
+    );
+  });
+
+  it("moves a fact into a full parent only in place of one of its entries", async () => {
+    const store = await seedBoard();
+    const chat = await openChat(store, "t1", ws);
+    await chat.createTask({ title: "Marketplace", topLevel: true });
+    await chat.createTask({ title: "Payouts", parentId: "marketplace" });
+    const entry = (id: string) => ({
+      id,
+      kind: "Knowledge",
+      title: `Fact ${id}`,
+      ref: "",
+      note: `Fact ${id} holds`,
+      at: 0,
+    });
+    const top = (await store.loadTask("nefx", "marketplace")) as Task;
+    await store.saveTask("nefx", {
+      ...top,
+      docs: Array.from({ length: 10 }, (_, i) => entry(`k${i}`)),
+    });
+    const payouts = (await store.loadTask("nefx", "payouts")) as Task;
+    await store.saveTask("nefx", { ...payouts, docs: [entry("k-child")] });
+
+    await expect(
+      editTask(store, "nefx", "payouts", { op: "moveDocUp", docId: "k-child" }, { by: "me" }),
+    ).rejects.toThrow(/already holds 10 knowledge entries .*name the one it replaces/);
+    await editTask(
+      store,
+      "nefx",
+      "payouts",
+      { op: "moveDocUp", docId: "k-child", replace: "k3", note: "Facts k3 and k-child both hold" },
+      { by: "me" },
+    );
+    const docs = (await store.loadTask("nefx", "marketplace"))?.docs ?? [];
+    expect(docs).toHaveLength(10);
+    expect(docs[3]).toMatchObject({ id: "k-child", note: "Facts k3 and k-child both hold" });
+
+    // At done, an item's remaining facts are offered up, since no thread starts under it any more.
+    await store.saveTask("nefx", {
+      ...((await store.loadTask("nefx", "payouts")) as Task),
+      docs: [entry("k-last")],
+    });
+    await chat.linkTask({ taskId: "payouts" });
+    const done = (await chat.updateTask({ status: "done" })).text;
+    expect(done).toContain(
+      'Its Knowledge (k-last "Fact k-last") reaches no thread once it is done: ask the person which, if any, to move up to master task "Marketplace"',
+    );
+    expect(done).toContain("already holds 10 knowledge entries");
+  });
+
   it("counts a worktree copy as inside the board's folders when a task is done", async () => {
     const store = await seedBoard();
     const chat = new BoardChat(store, noGit);

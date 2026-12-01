@@ -13785,5 +13785,7 @@
   "1c1bad6bbc010a62": "Tack could not send that",
   "7451974d32654015": "No workspace of this board can start a thread on this task.",
   "4ca50b6878d722ab": "Continue · {task}",
-  "9f69df88c04b9161": "No thread has started with this in {days} days. Remove it if it no longer helps."
+  "9f69df88c04b9161": "No thread has started with this in {days} days. Remove it if it no longer helps.",
+  "7957cd0d5f1dc6e4": "Threads under other items keep finding this. Move it up to {task}?",
+  "47a3100eb71a7a28": "Replace {fact}"
 }

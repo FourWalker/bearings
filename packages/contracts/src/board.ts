@@ -323,6 +323,10 @@ export const BoardTaskDetail = Schema.Struct({
       workspace: Schema.optional(Schema.String),
       checkedAt: Schema.optional(Schema.Number),
       unusedDays: Schema.optional(Schema.Number),
+      /** Knowledge: found by search under two other branches of this parent, so offered up to it. */
+      moveUp: Schema.optional(
+        Schema.Struct({ id: Schema.String, title: Schema.String, full: Schema.Boolean }),
+      ),
       from: Schema.NullOr(Schema.Struct({ id: Schema.String, title: Schema.String, level: Level })),
     }),
   ),
@@ -452,6 +456,12 @@ export const BoardTaskEdit = Schema.Union([
     note: Schema.String,
   }),
   Schema.Struct({ op: Schema.Literal("removeDoc"), docId: Schema.String }),
+  Schema.Struct({
+    op: Schema.Literal("moveDocUp"),
+    docId: Schema.String,
+    replace: Schema.optional(Schema.String),
+    note: Schema.optional(Schema.String),
+  }),
   Schema.Struct({ op: Schema.Literal("removeAlias"), alias: Schema.String }),
   Schema.Struct({ op: Schema.Literal("addKeyword"), keyword: Schema.String }),
   Schema.Struct({ op: Schema.Literal("removeKeyword"), keyword: Schema.String }),

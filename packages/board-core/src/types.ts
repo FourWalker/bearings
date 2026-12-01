@@ -123,6 +123,8 @@ export interface TaskDoc {
   checkedAt?: number | undefined;
   /** Knowledge: when a thread last started with this entry listed (stamped at most daily). */
   shownAt?: number | undefined;
+  /** Knowledge: items whose threads a search showed this entry to, newest first. */
+  foundBy?: Array<{ id: string; at: number }> | undefined;
 }
 
 export interface TaskLink {

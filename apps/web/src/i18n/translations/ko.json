@@ -13710,5 +13710,7 @@
   "1c1bad6bbc010a62": "Tack could not send that",
   "7451974d32654015": "No workspace of this board can start a thread on this task.",
   "4ca50b6878d722ab": "Continue · {task}",
-  "9f69df88c04b9161": "{days}일 동안 이 항목으로 시작한 스레드가 없습니다. 더 이상 도움이 되지 않으면 삭제하세요."
+  "9f69df88c04b9161": "{days}일 동안 이 항목으로 시작한 스레드가 없습니다. 더 이상 도움이 되지 않으면 삭제하세요.",
+  "7957cd0d5f1dc6e4": "다른 항목의 스레드가 이것을 계속 찾고 있습니다. {task}(으)로 옮길까요?",
+  "47a3100eb71a7a28": "{fact} 바꾸기"
 }
