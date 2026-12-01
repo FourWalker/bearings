@@ -9,7 +9,10 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  claudeProMultiple,
   poolSources,
+  resolveProBaseline,
+  summarizeThreadTokens,
   resolveThreadDetailsLimits,
   resolveThreadHttpQuotas,
 } from "./ThreadDetailsUsage.logic";
@@ -174,5 +177,92 @@ describe("resolveThreadHttpQuotas", () => {
       resolveThreadHttpQuotas(instanceId, [source]).map((quota) => quota.accountLabel),
     ).toEqual(["Work plan"]);
     expect(resolveThreadHttpQuotas(null, [source])).toEqual([]);
+  });
+});
+
+describe("summarizeThreadTokens", () => {
+  it("adds every turn's own ledger and keeps the last prompt's", () => {
+    const summary = summarizeThreadTokens([
+      {
+        turnTokenUsage: {
+          usageScope: "main_agent",
+          usageStatus: "complete",
+          hasSubagents: true,
+          inputTokens: 1000,
+          outputTokens: 200,
+          cachedInputTokens: 800,
+          otherUsage: { inputTokens: 50, outputTokens: 10 },
+        },
+      },
+      {},
+      {
+        turnTokenUsage: {
+          usageScope: "main_agent",
+          usageStatus: "complete",
+          hasSubagents: false,
+          localCommand: true,
+          inputTokens: 9,
+          outputTokens: 9,
+        },
+      },
+      {
+        turnTokenUsage: {
+          usageScope: "main_agent",
+          usageStatus: "partial",
+          hasSubagents: false,
+          inputTokens: 300,
+        },
+      },
+    ]);
+    expect(summary).toEqual({
+      chat: { input: 1350, output: 210, cachedInput: 800 },
+      lastPrompt: { input: 300, output: 0, cachedInput: 0 },
+      incompleteTurns: 1,
+    });
+  });
+
+  it("has nothing to say before any turn reports", () => {
+    expect(summarizeThreadTokens([{}])).toBeNull();
+  });
+});
+
+describe("resolveProBaseline", () => {
+  const day = 24 * 60 * 60_000;
+
+  it("reads Max 5x and 20x plans, and nothing else", () => {
+    const at = (type: string, driver = claude) =>
+      claudeProMultiple({ driver, auth: { status: "authenticated", type } });
+    expect(at("max")).toBe(5);
+    expect(at("claude_max_20x_subscription")).toBe(20);
+    expect(at("pro")).toBeNull();
+    expect(at("max", codex)).toBeNull();
+  });
+
+  it("scales each window to a Pro plan and splits the Pro week into daily shares", () => {
+    // Day 3 of the weekly window: three daily shares (3/7 of a Pro week) are available so far.
+    const resetsAt = new Date(now + 4 * day + 60_000).toISOString();
+    const baseline = resolveProBaseline(
+      [
+        { id: "five_hour", usedPercent: 12, resetsAt: checkedAt },
+        { id: "seven_day", usedPercent: 6, resetsAt },
+      ],
+      5,
+      now,
+    );
+    expect(baseline?.session?.left).toBe(40);
+    expect(baseline?.weekly?.left).toBe(70);
+    // 30% of a Pro week used against 3 shares of 100/7: (300/7 - 30) / (100/7) = 0.9 of a share.
+    expect(baseline?.today).toEqual({ left: 90, day: 3, endsAt: Date.parse(resetsAt) - 4 * day });
+  });
+
+  it("floors an exhausted Pro window and an overspent day at zero", () => {
+    const baseline = resolveProBaseline(
+      [{ id: "seven_day", usedPercent: 30, resetsAt: new Date(now + 6 * day).toISOString() }],
+      5,
+      now,
+    );
+    expect(baseline?.session).toBeNull();
+    expect(baseline?.weekly?.left).toBe(0);
+    expect(baseline?.today?.left).toBe(0);
   });
 });

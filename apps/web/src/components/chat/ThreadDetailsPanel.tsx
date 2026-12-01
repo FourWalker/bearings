@@ -31,6 +31,8 @@ import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
 import {
   ThreadDetailsContext,
+  ThreadDetailsProBaseline,
+  ThreadDetailsTokens,
   ThreadDetailsUsage,
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
@@ -332,6 +334,12 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               ) : null}
 
               {visible.usage ? <ThreadDetailsUsage {...props.usage} /> : null}
+
+              {visible.proBaseline ? <ThreadDetailsProBaseline {...props.usage} /> : null}
+
+              {visible.tokens && props.usage.threadTokens ? (
+                <ThreadDetailsTokens summary={props.usage.threadTokens} />
+              ) : null}
 
               {visible.context && props.usage.contextWindow ? (
                 <ThreadDetailsContext usage={props.usage.contextWindow} />

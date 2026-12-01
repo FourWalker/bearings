@@ -27,10 +27,14 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
+  claudeProMultiple,
   nextPoolReset,
   poolSources,
+  resolveProBaseline,
   resolveThreadDetailsLimits,
   resolveThreadHttpQuotas,
+  type ThreadTokenSummary,
+  type TokenTotals,
 } from "./ThreadDetailsUsage.logic";
 
 const PACE_LABEL: Record<LimitPace, string> = {
@@ -45,6 +49,7 @@ export interface ThreadDetailsUsageInput {
   readonly providers: readonly ServerProvider[];
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
+  readonly threadTokens: ThreadTokenSummary | null;
 }
 
 type UsageTone = "error" | "warning" | null;
@@ -61,7 +66,7 @@ export function ThreadDetailsUsage({
   model,
   providers,
   sources,
-}: Omit<ThreadDetailsUsageInput, "contextWindow">) {
+}: Pick<ThreadDetailsUsageInput, "providerInstanceId" | "model" | "providers" | "sources">) {
   const gt = useGT();
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
@@ -113,6 +118,169 @@ function InstanceRows({
     );
   }
   return limits.windows.map((window) => <LimitRow key={window.id} window={window} now={now} />);
+}
+
+/** A Max plan's limits read as a Pro plan: 5-hour and weekly windows, and today's share of the week. */
+export function ThreadDetailsProBaseline({
+  providerInstanceId,
+  model,
+  providers,
+  sources,
+}: Pick<ThreadDetailsUsageInput, "providerInstanceId" | "model" | "providers" | "sources">) {
+  const gt = useGT();
+  const m = useMessages();
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const nowMinute = useNowMinute();
+  const now = Date.parse(`${nowMinute}:00Z`);
+  const multiple = claudeProMultiple(
+    providers.find((entry) => entry.instanceId === providerInstanceId),
+  );
+  if (multiple === null) return null;
+  const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
+  if (resolved?.kind !== "instance" || limitsNotice(resolved.limits) !== null) return null;
+  const windows = resolved.limits.windows;
+  const baseline = resolveProBaseline(windows, multiple, now);
+  if (baseline === null) return null;
+  const resetLine = (at: number | null) =>
+    at !== null && at > now ? (
+      <span className="text-muted-foreground">
+        {gt("Resets in {duration} · {time}", {
+          duration: formatDuration(at - now, m),
+          time: formatUpcomingTimestamp(
+            new Date(at).toISOString(),
+            timestampFormat,
+            now,
+            undefined,
+            m,
+          ),
+        })}
+      </span>
+    ) : null;
+  const basis = (
+    <span className="text-muted-foreground">
+      {gt("One Pro plan is 1/{multiple} of your Max limits", { multiple })}
+    </span>
+  );
+  const proRow = (id: string, label: string, entry: NonNullable<typeof baseline.session>) => {
+    const source = windows.find((window) => window.id === id);
+    return (
+      <UsageRow
+        key={id}
+        label={label}
+        fill={entry.left}
+        tone={limitTone(entry.left)}
+        tick={source ? paceRemainingPercent(source, now) : null}
+        value={`${entry.left}%`}
+        ariaValue={gt("{left}% left", { left: entry.left })}
+        opensUsage
+        tooltip={
+          <>
+            <span className="text-foreground">
+              {gt("{label}: {left}% of a Pro plan left", { label, left: entry.left })}
+            </span>
+            {basis}
+            {resetLine(entry.resetsAt)}
+          </>
+        }
+      />
+    );
+  };
+  const today = baseline.today;
+  return (
+    <ThreadDetailsSection
+      headingId="thread-details-pro-baseline-heading"
+      title={gt("Claude as Pro")}
+      showHeading={false}
+    >
+      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+        {baseline.session ? proRow("five_hour", gt("5h as Pro"), baseline.session) : null}
+        {baseline.weekly ? proRow("seven_day", gt("Week as Pro"), baseline.weekly) : null}
+        {today ? (
+          <UsageRow
+            label={gt("Today as Pro")}
+            fill={Math.min(100, today.left)}
+            tone={limitTone(today.left)}
+            value={`${today.left}%`}
+            ariaValue={gt("{left}% of today's share left", { left: today.left })}
+            opensUsage
+            tooltip={
+              <>
+                <span className="text-foreground">
+                  {gt("Day {day} of 7: {left}% of today's Pro share left", {
+                    day: today.day,
+                    left: today.left,
+                  })}
+                </span>
+                <span className="text-muted-foreground">
+                  {gt("A day's share is 1/7 of a Pro week; unused share carries over")}
+                </span>
+                {basis}
+                {resetLine(today.endsAt)}
+              </>
+            }
+          />
+        ) : null}
+      </div>
+    </ThreadDetailsSection>
+  );
+}
+
+/** Tokens this chat has spent in total and on its last prompt, as the provider counted them. */
+export function ThreadDetailsTokens({ summary }: { readonly summary: ThreadTokenSummary }) {
+  const gt = useGT();
+  const locale = useLocale();
+  const row = (label: string, totals: TokenTotals) => {
+    const value = gt("{input} in · {output} out", {
+      input: formatContextWindowTokens(totals.input),
+      output: formatContextWindowTokens(totals.output),
+    });
+    return (
+      <UsageRow
+        label={label}
+        fill={null}
+        tone={null}
+        value={value}
+        tooltip={
+          <>
+            <span className="text-foreground">
+              {gt("{label}: {total} tokens", {
+                label,
+                total: (totals.input + totals.output).toLocaleString(locale),
+              })}
+            </span>
+            <span className="text-muted-foreground">
+              {gt("Input {input}, of which {cached} cache reads", {
+                input: totals.input.toLocaleString(locale),
+                cached: totals.cachedInput.toLocaleString(locale),
+              })}
+            </span>
+            <span className="text-muted-foreground">
+              {gt("Output {output}", { output: totals.output.toLocaleString(locale) })}
+            </span>
+            {summary.incompleteTurns > 0 ? (
+              <span className="text-muted-foreground">
+                {gt("{count} turns reported partial counts", { count: summary.incompleteTurns })}
+              </span>
+            ) : null}
+          </>
+        }
+      />
+    );
+  };
+  return (
+    <ThreadDetailsSection
+      headingId="thread-details-tokens-heading"
+      title={gt("Tokens")}
+      showHeading={false}
+    >
+      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+        {row(gt("Chat", { $context: "tokens row label: whole thread" }), summary.chat)}
+        {summary.lastPrompt
+          ? row(gt("Last prompt", { $context: "tokens row label" }), summary.lastPrompt)
+          : null}
+      </div>
+    </ThreadDetailsSection>
+  );
 }
 
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */

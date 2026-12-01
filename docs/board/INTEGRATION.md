@@ -97,7 +97,9 @@ through Claude-only APIs. Here, each job maps onto a T3 piece that already serve
 - Board Mode's protocol (resume from the handoff, checkpoint at phase ends, file decisions at the
   right level, out-of-scope handling, no secrets) moves from the mod's prompt into the context that
   T3 adds to threads linked to a board task.
-- Plus each board's ⚙ project rules.
+- Plus each board's ⚙ project rules, then the person's standing instructions on the thread's
+  feature and module (a module's win over its feature's). Only the person writes those, on the web
+  task page: no board tool or CLI flag sets them, so an agent can't steer later threads with them.
 
 ### 6. UI (web first, then desktop shell and mobile)
 
