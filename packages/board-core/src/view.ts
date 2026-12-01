@@ -458,6 +458,8 @@ export interface BoardTaskDetail {
   readonly aliases: ReadonlyArray<string>;
   /** Words a person chose for what the task holds; searched like its title. */
   readonly keywords: ReadonlyArray<string>;
+  /** The person's standing instructions on this feature or module; null when none. */
+  readonly instructions: string | null;
   readonly checks: ReadonlyArray<CheckResult & { readonly taskTitle: string }>;
   /** Step notes, newest first. */
   readonly stepNotes: ReadonlyArray<{
@@ -707,6 +709,7 @@ export async function readTaskDetail(
     handoffCheckpoint: checkpointOf(handoff),
     aliases: task.aliases ?? [],
     keywords: task.keywords ?? [],
+    instructions: task.instructions ?? null,
     checks: await checksForTask(store, boardId, task, phases),
     stepNotes: stepNotes.map((n) => ({
       ...n,

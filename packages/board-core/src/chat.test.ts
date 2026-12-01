@@ -869,6 +869,12 @@ describe("BoardChat", () => {
     expect(chat.rules).toMatch(
       /### Feature "Billing"\nAsk before touching the ledger\.\n### Module "Refunds"\nRun the refund suite first\.$/,
     );
+    expect((await chat.readTask({ taskId: "retry" })).text).toContain(
+      '### Module "Refunds"\nRun the refund suite first.',
+    );
+    expect((await readTaskDetail(store, "nefx", "refunds"))?.instructions).toBe(
+      "Run the refund suite first.",
+    );
     // A change reaches the thread with its next rules; a cleared one leaves the block out.
     await save("refunds", "");
     await save("billing", "");

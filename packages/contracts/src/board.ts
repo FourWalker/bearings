@@ -291,6 +291,8 @@ export const BoardTaskDetail = Schema.Struct({
   aliases: Schema.optional(Schema.Array(Schema.String)),
   /** Words a person chose for what the task holds; absent from servers made before keywords. */
   keywords: Schema.optional(Schema.Array(Schema.String)),
+  /** The person's standing instructions on a feature or module; absent from older servers. */
+  instructions: Schema.optional(Schema.NullOr(Schema.String)),
   checks: Schema.optional(
     Schema.Array(
       Schema.Struct({
@@ -528,6 +530,7 @@ export const BoardTaskEdit = Schema.Union([
   Schema.Struct({ op: Schema.Literal("setMerge"), merge: Schema.NullOr(BoardMergeMode) }),
   /** The open merge request for a feature's or module's work; "" clears it. */
   Schema.Struct({ op: Schema.Literal("setMergeRequest"), url: Schema.String }),
+  Schema.Struct({ op: Schema.Literal("saveInstructions"), text: Schema.String }),
   /** The build the work landed in, and for a bug the build it was found in; "" clears one. */
   Schema.Struct({
     op: Schema.Literal("setBuild"),

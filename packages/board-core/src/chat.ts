@@ -862,6 +862,8 @@ export class BoardChat {
         "Decisions bearing on this task (decided ones are binding; open ones are not settled):",
         ...decs.slice(0, 20),
       );
+    const instructions = instructionsBlock([[t, ...anc]]).trim();
+    if (instructions) lines.push(instructions);
     if (lv === 1)
       lines.push(
         `Kind: ${t.kind === "backlog" ? "service backlog (a service's own bugs and gaps)" : "feature"}${t.mainService ? ` · main service: ${this.svcName(t.mainService)}` : ""}`,

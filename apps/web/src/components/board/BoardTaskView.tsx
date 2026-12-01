@@ -20,6 +20,7 @@ import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { Skeleton } from "~/components/ui/skeleton";
+import { Textarea } from "~/components/ui/textarea";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
@@ -1724,6 +1725,12 @@ function SideColumn(
       <ServicesCard {...props} />
       <MergeCard {...props} />
       <BuildCard {...props} />
+      {props.detail !== null && task.level < 3 ? (
+        <InstructionsCard
+          key={props.detail.instructions ?? ""}
+          instructions={props.detail.instructions ?? ""}
+        />
+      ) : null}
       {props.detail !== null ? (
         <SearchWordsCard
           keywords={props.detail.keywords ?? []}
@@ -2028,6 +2035,54 @@ function ServicesCard(props: BoardTaskViewProps) {
           </MenuPopup>
         </Menu>
       ) : null}
+    </Card>
+  );
+}
+
+/** Mirrors board-core's cap: every thread under the item carries them each turn. */
+const INSTRUCTIONS_CHARS = 800;
+
+/** The person's standing instructions on a feature or module; only the person writes them. */
+function InstructionsCard(props: { readonly instructions: string }) {
+  const gt = useGT();
+  const { canEdit, edit } = useBoardEdit();
+  const [text, setText] = useState(props.instructions);
+  if (!canEdit && props.instructions === "") return null;
+  const length = text.trim().length;
+  return (
+    <Card title={gt("Instructions")}>
+      {canEdit ? (
+        <>
+          <p className="text-muted-foreground text-xs">
+            <T>Every thread under this item follows these, each turn, with Board Mode on.</T>
+          </p>
+          <Textarea
+            aria-label={gt("Instructions")}
+            className="min-h-24"
+            maxLength={INSTRUCTIONS_CHARS}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <div className="flex items-center gap-2">
+            <Button
+              size="xs"
+              disabled={text.trim() === props.instructions}
+              onClick={() => void edit({ op: "saveInstructions", text })}
+            >
+              <T>Save instructions</T>
+            </Button>
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {gt("{count} / {max} characters · about {tokens} tokens a turn", {
+                count: length,
+                max: INSTRUCTIONS_CHARS,
+                tokens: Math.ceil(length / 4),
+              })}
+            </span>
+          </div>
+        </>
+      ) : (
+        <p className="text-sm whitespace-pre-wrap">{props.instructions}</p>
+      )}
     </Card>
   );
 }
