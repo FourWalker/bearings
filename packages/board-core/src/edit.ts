@@ -211,6 +211,20 @@ export function keywordRefusal(task: Task, keyword: string): string | null {
   return null;
 }
 
+/** A feature's or module's standing instructions: every thread under it carries them each turn. */
+export const INSTRUCTIONS_CHARS = 800;
+
+/** Why these instructions can't be saved on the item, or null when they can ("" clears). */
+export function instructionsRefusal(task: Task, text: string): string | null {
+  if (levelOf(task) === 3)
+    return "Instructions are kept on a feature or module; its tasks carry them.";
+  if (text.length > INSTRUCTIONS_CHARS)
+    return `Keep instructions to ${INSTRUCTIONS_CHARS} characters: every thread under "${task.title}" carries them each turn.`;
+  if (looksSecret(text))
+    return "That looks like a secret value. Say where it is kept, never the value itself.";
+  return null;
+}
+
 export type TaskEdit =
   | {
       readonly op: "update";
@@ -316,6 +330,7 @@ export type TaskEdit =
   | { readonly op: "setMerge"; readonly merge: MergeMode | null }
   /** The open merge request for a feature's or module's work; "" clears it. */
   | { readonly op: "setMergeRequest"; readonly url: string }
+  | { readonly op: "saveInstructions"; readonly text: string }
   /** The build the work landed in, and for a bug the build it was found in; "" clears one. */
   | {
       readonly op: "setBuild";
@@ -1028,6 +1043,15 @@ export async function editTask(
       }
       await store.saveTask(boardId, task);
       return { message: "Saved." };
+    }
+    case "saveInstructions": {
+      const text = edit.text.trim();
+      const refusal = instructionsRefusal(task, text);
+      if (refusal) throw new BoardEditError(refusal);
+      if (text) task.instructions = text;
+      else delete task.instructions;
+      await store.saveTask(boardId, task);
+      return { message: text ? "Instructions saved." : "Instructions cleared." };
     }
     case "setMergeRequest": {
       if (levelOf(task) === 3)

@@ -233,6 +233,8 @@ export interface Task {
   keywords?: string[] | undefined;
   /** Features and modules: their own merge mode. Missing means the parent's, then the board's. */
   merge?: MergeMode | undefined;
+  /** Features and modules: the person's standing instructions for every thread under the item. */
+  instructions?: string | undefined;
   /** Features and modules: the open merge request for their work. */
   mergeRequest?: string | undefined;
   /** The first build whose commit held this task's finished work. */

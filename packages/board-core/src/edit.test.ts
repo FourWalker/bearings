@@ -124,6 +124,29 @@ describe("editTask", () => {
       ),
     ).rejects.toThrow("R7 is already");
   });
+  it("keeps a feature's or module's instructions within the cap, never a secret, and clears on empty", async () => {
+    await createTask(store, "nefx", { title: "Billing" }, actor);
+    await createTask(store, "nefx", { title: "Refunds", parentId: "billing" }, actor);
+    await createTask(store, "nefx", { title: "Sync", parentId: "refunds" }, actor);
+    await edit("refunds", { op: "saveInstructions", text: "  Run the ledger tests first.  " });
+    expect((await task("refunds")).instructions).toBe("Run the ledger tests first.");
+    await expect(edit("sync", { op: "saveInstructions", text: "x" })).rejects.toThrow(
+      "feature or module",
+    );
+    await expect(
+      edit("billing", { op: "saveInstructions", text: "a".repeat(801) }),
+    ).rejects.toThrow("800 characters");
+    await expect(
+      edit("billing", {
+        op: "saveInstructions",
+        text: "Use ghp_abcdefghijklmnopqrstuvwxyz0123456789AB",
+      }),
+    ).rejects.toThrow("secret");
+    expect((await task("billing")).instructions).toBeUndefined();
+    await edit("refunds", { op: "saveInstructions", text: " " });
+    expect((await task("refunds")).instructions).toBeUndefined();
+  });
+
   it("edits a task's fields, items, plan, handoff and master plan", async () => {
     await createTask(store, "nefx", { title: "Billing" }, actor);
     const { createdId } = await edit("billing", { op: "createChild", title: "Retries" });
