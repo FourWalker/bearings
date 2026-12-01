@@ -309,6 +309,11 @@ describe("BoardChat", () => {
       /Known here \(.*\):\n- Round-2 certs: Client certs for the sandbox partners, valid to March · where: C:\/kit\/certs\/round-2.* · checked \d{4}-\d{2}-\d{2} · from module "Payouts" \(doc-\w+\)\nDocs and references/,
     );
 
+    // A search by what the fact says answers with the fact and where it lives.
+    expect((await chat.findTasks({ query: "sandbox partners" })).text).toMatch(
+      /^- payouts .*Payouts · knows "Round-2 certs": Client certs for the sandbox partners, valid to March · where: C:\/kit\/certs\/round-2.* · checked \d{4}-\d{2}-\d{2} \(doc-\w+\)$/m,
+    );
+
     // A full module takes a rewrite, not an eleventh entry.
     const module = (await store.loadTask("nefx", "payouts")) as Task;
     const saved = module.docs?.[0];

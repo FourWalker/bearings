@@ -5,10 +5,11 @@
  *
  * @module board-core/search
  */
+import { KNOWLEDGE_KIND } from "./edit.ts";
 import { planPhases } from "./plan.ts";
 import { type BoardStore, levelOf } from "./store.ts";
-import { base, clip } from "./text.ts";
-import type { Level, Task } from "./types.ts";
+import { base, clip, stamp } from "./text.ts";
+import type { Level, Task, TaskDoc } from "./types.ts";
 
 // Words of the question itself, not of what it asks about.
 const STOP = new Set(
@@ -71,6 +72,8 @@ export interface SearchHit {
   readonly steps: ReadonlyArray<{ readonly id: string; readonly text: string }>;
   /** Files of the task that matched a path in the query. */
   readonly files: ReadonlyArray<string>;
+  /** Knowledge entries of the task that matched: the answer may be one of them. */
+  readonly entries: ReadonlyArray<TaskDoc>;
   /** Superseded tasks that matched; this task replaced them. */
   readonly replaces: ReadonlyArray<string>;
   /** Matching tasks below this one, when they were rolled up into it. */
@@ -105,6 +108,11 @@ export function queryPaths(query: string): string[] {
   ];
 }
 
+interface Row extends Pick<SearchHit, "task" | "matched" | "steps" | "files" | "entries"> {
+  /** Each term's weight here: 3 title, 2 plan step, 1 elsewhere, 0 no match. */
+  readonly weights: ReadonlyArray<number>;
+}
+
 const filesOf = (task: Task): string[] => [
   ...new Set([...(task.files ?? []), ...(task.doneEvidence?.files ?? [])]),
 ];
@@ -134,7 +142,6 @@ export function searchTasks(
   if (terms === 0) return [];
   const need = every ? terms : Math.ceil(terms / 2);
   const byId = new Map(docs.map((doc) => [doc.task.id, doc.task]));
-  const hits = new Map<string, SearchHit>();
   const wholes = new Map(words.map((word) => [word, wholeWord(word)]));
   // A question may name where the work went; a duplicate check compares only what it is.
   const asked = !every;
@@ -153,6 +160,7 @@ export function searchTasks(
         if (named.some(({ names }) => whole.test(names))) tasks += 1;
       if (tasks * 2 > docs.length) common.add(word);
     }
+  const rows: Row[] = [];
   for (const { task, plan, services } of docs) {
     if (level !== undefined && levelOf(task) !== level) continue;
     // A duplicate check compares what a task is called, not the words saved to find it by.
@@ -177,42 +185,74 @@ export function searchTasks(
           .join(" ")
           .toLowerCase()
       : "";
+    // A saved fact is found by what it says and where it points, not only by its title.
+    const entries = asked
+      ? (task.docs ?? [])
+          .filter((d) => d.kind === KNOWLEDGE_KIND)
+          .map((entry) => ({
+            entry,
+            title: entry.title.toLowerCase(),
+            said: `${entry.note} ${fileNames(entry.ref, roots)}`.toLowerCase(),
+            ref: entry.ref.toLowerCase().replace(/\\/g, "/"),
+          }))
+      : [];
     const named = namesOf.get(task.id) ?? [];
-    let score = 0;
-    let matched = 0;
+    const weights: number[] = [];
     const stepHits = new Map<string, { readonly id: string; readonly text: string }>();
     const fileHits = new Set<string>();
+    const entryHits = new Set<TaskDoc>();
     for (const word of words) {
       const inSteps = steps.filter((step) => step.text.toLowerCase().includes(word));
-      const whole = wholes.get(word);
+      const whole = wholes.get(word) ?? wholeWord(word);
       const inNames = common.has(word)
         ? []
-        : named.filter(({ names }) => whole?.test(names)).map(({ file }) => file);
+        : named.filter(({ names }) => whole.test(names)).map(({ file }) => file);
+      const inEntries = entries.filter(
+        (known) => known.title.includes(word) || whole.test(known.said),
+      );
       const weight = title.includes(word)
         ? 3
         : inSteps.length > 0
           ? 2
-          : notes.includes(word) || whole?.test(said) || inNames.length > 0
+          : notes.includes(word) || whole.test(said) || inNames.length > 0 || inEntries.length > 0
             ? 1
             : 0;
+      weights.push(weight);
       if (weight === 0) continue;
-      matched += 1;
-      score += weight;
       if (weight === 2) for (const step of inSteps) stepHits.set(step.id, step);
       if (weight === 1) for (const file of inNames) fileHits.add(file);
+      for (const known of inEntries) entryHits.add(known.entry);
     }
     for (const path of paths) {
-      const found = files.filter((file) => {
-        const lower = file.toLowerCase();
-        return lower === path || lower.endsWith(`/${path}`);
-      });
-      if (found.length === 0) continue;
-      matched += 1;
-      score += 3;
+      const ends = (lower: string) => lower === path || lower.endsWith(`/${path}`);
+      const found = files.filter((file) => ends(file.toLowerCase()));
+      const known = entries.filter((entry) => ends(entry.ref));
+      weights.push(found.length > 0 || known.length > 0 ? 3 : 0);
       for (const file of found) fileHits.add(file);
+      for (const entry of known) entryHits.add(entry.entry);
     }
+    const matched = weights.filter((weight) => weight > 0).length;
     if (matched < need) continue;
-    const hit = { task, score, matched, steps: [...stepHits.values()], files: [...fileHits] };
+    rows.push({
+      task,
+      weights,
+      matched,
+      steps: [...stepHits.values()],
+      files: [...fileHits],
+      entries: [...entryHits],
+    });
+  }
+  // A word few tasks match tells more than one most do: "Run-Cp6Postman" outweighs "script".
+  const rarity = Array.from({ length: terms }, (_, index) => {
+    const tasks = rows.filter((row) => (row.weights[index] ?? 0) > 0).length;
+    // The floor keeps a title match above a note match when every task has the word.
+    return tasks === 0 ? 0 : Math.log(docs.length / tasks) + 0.1;
+  });
+  const hits = new Map<string, SearchHit>();
+  for (const { weights, ...row } of rows) {
+    const score = weights.reduce((sum, weight, index) => sum + weight * (rarity[index] ?? 0), 0);
+    const hit = { ...row, score };
+    const { task } = row;
     const replacement = byId.get(replacementOf(task) ?? "");
     if (!replacement) {
       const had = hits.get(task.id);
@@ -221,7 +261,7 @@ export function searchTasks(
     }
     const had = hits.get(replacement.id);
     hits.set(replacement.id, {
-      ...(had ?? { ...hit, task: replacement, steps: [], files: [] }),
+      ...(had ?? { ...hit, task: replacement, steps: [], files: [], entries: [] }),
       replaces: [...(had?.replaces ?? []), task.id],
       below: [],
     });
@@ -255,6 +295,7 @@ function rollUp(hits: ReadonlyArray<SearchHit>, byId: ReadonlyMap<string, Task>)
       matched: Math.max(own?.matched ?? 0, ...group.map((hit) => hit.matched)),
       steps: own?.steps ?? [],
       files: own?.files ?? [],
+      entries: own?.entries ?? [],
       replaces: own?.replaces ?? [],
       below: group.map((hit) => hit.task.id),
     });
@@ -291,6 +332,13 @@ export function namedTask(tasks: ReadonlyArray<Task>, prompt: string): Task | nu
   return best?.task ?? null;
 }
 
+/** The fact a hit was found by, on the hit's own line: a search answers where it holds and when. */
+function knownOf(entries: ReadonlyArray<TaskDoc>): string {
+  const [entry] = entries;
+  if (!entry) return "";
+  return ` · knows "${entry.title}": ${clip(entry.note.replace(/\s+/g, " "), 120)}${entry.ref ? ` · where: ${entry.ref}` : ""}${entry.workspace ? ` (on ${entry.workspace})` : ""}${entry.checkedAt ? ` · checked ${stamp(entry.checkedAt).slice(0, 10)}` : ""} (${entry.id})${entries.length > 1 ? ` · ${entries.length - 1} more known: board_read` : ""}`;
+}
+
 /**
  * A board search as lines for a person or an agent to read: one per match, best first. With no
  * words in the query it lists the board, or one service's tasks.
@@ -319,9 +367,9 @@ export async function findOnBoard(
   const line = (
     x: Task,
     steps: ReadonlyArray<{ id: string; text: string }> = [],
-    more: Partial<Pick<SearchHit, "files" | "replaces" | "below">> = {},
+    more: Partial<Pick<SearchHit, "files" | "replaces" | "below" | "entries">> = {},
   ) =>
-    `- ${x.id} [L${levelOf(x)}${levelOf(x) === 1 ? ` ${x.kind ?? "feature"}` : ""}, ${x.status === "done" ? "done: reference only" : x.status}] ${pathOf(x)}${x.services?.length ? ` · services: ${x.services.join(", ")}` : ""}${steps.length ? ` · planned as ${steps.map((step) => `${step.id} – ${clip(step.text, 60)}`).join("; ")}` : ""}${more.files?.length ? ` · touched ${more.files.slice(0, 3).map(base).join(", ")}` : ""}${more.replaces?.length ? ` · replaces ${more.replaces.join(", ")} (superseded)` : ""}${more.below?.length ? ` · ${more.below.length} matching tasks below: ${more.below.slice(0, 5).join(", ")}` : ""}`;
+    `- ${x.id} [L${levelOf(x)}${levelOf(x) === 1 ? ` ${x.kind ?? "feature"}` : ""}, ${x.status === "done" ? "done: reference only" : x.status}] ${pathOf(x)}${x.services?.length ? ` · services: ${x.services.join(", ")}` : ""}${steps.length ? ` · planned as ${steps.map((step) => `${step.id} – ${clip(step.text, 60)}`).join("; ")}` : ""}${more.files?.length ? ` · touched ${more.files.slice(0, 3).map(base).join(", ")}` : ""}${more.replaces?.length ? ` · replaces ${more.replaces.join(", ")} (superseded)` : ""}${more.below?.length ? ` · ${more.below.length} matching tasks below: ${more.below.slice(0, 5).join(", ")}` : ""}${knownOf(more.entries ?? [])}`;
   const service = options.service ?? "";
   const inService = all.filter(
     (x) => !service || (x.services ?? []).includes(service) || x.mainService === service,

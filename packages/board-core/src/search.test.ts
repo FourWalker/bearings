@@ -64,4 +64,34 @@ describe("search", () => {
     expect(ids(searchTasks(docs, "mtls"))).toEqual(["catalog"]);
     expect(searchTasks(docs, "mtls", undefined, true)).toEqual([]);
   });
+
+  it("weighs a word few tasks match above one most do", () => {
+    const docs = [
+      doc(task("cp6-run", { files: ["C:/w/kit/Run-Cp6Postman.ps1"] })),
+      ...["a", "b", "c", "d"].map((x) => doc(task(`${x}-script`))),
+    ];
+    expect(ids(searchTasks(docs, "Run-Cp6Postman.ps1 script"))[0]).toBe("cp6-run");
+    expect(ids(searchTasks(docs, "Run-Cp6Postman script"))[0]).toBe("cp6-run");
+  });
+
+  it("finds a Knowledge entry by its note and ref words, never in a duplicate check", () => {
+    const entry = {
+      id: "doc-1",
+      kind: "Knowledge",
+      title: "Signing certificates",
+      ref: "D:/kit/round-2/certs/client.pem",
+      note: "Rotated by the vault job every Monday",
+      at: 0,
+    };
+    const docs = [
+      doc(task("uat-round", { docs: [entry, { ...entry, id: "doc-2", kind: "HLD" }] })),
+      doc(task("payments")),
+    ];
+    for (const query of ["vault rotation", "where is client.pem", "round-2 certs"]) {
+      const [hit] = searchTasks(docs, query);
+      expect(hit?.task.id).toBe("uat-round");
+      expect(hit?.entries.map((known) => known.id)).toEqual(["doc-1"]);
+    }
+    expect(searchTasks(docs, "vault job", undefined, true)).toEqual([]);
+  });
 });

@@ -985,6 +985,10 @@ export async function editTask(
       if (!ref && !(knowledge && title)) throw new BoardEditError("A path or URL is required.");
       const refused = knowledge ? knowledgeRefusal(task, { note: edit.note, title, ref }) : null;
       if (refused) throw new BoardEditError(refused);
+      // The person adds it from the web, outside any thread: it holds on the owning workspace.
+      const workspace = knowledge
+        ? (await ownerNodeOf(store, boardId, task)).owner?.label || undefined
+        : undefined;
       const doc: TaskDoc = {
         id: newId(store, "doc-"),
         kind: edit.kind || "Reference",
@@ -994,6 +998,7 @@ export async function editTask(
         at: now,
         by: actor.by,
         ...(knowledge ? { checkedAt: now } : {}),
+        ...(workspace ? { workspace } : {}),
       };
       task.docs = [...(task.docs ?? []), doc];
       await store.saveTask(boardId, task);

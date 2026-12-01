@@ -266,6 +266,20 @@ describe("editTask", () => {
     await edit("retries", { op: "removeDoc", docId: doc!.id });
     expect((await task("retries")).docs).toEqual([]);
 
+    // Knowledge the person adds holds on the workspace that owns the module.
+    const knowledge = {
+      op: "addDoc" as const,
+      kind: "Knowledge",
+      title: "Keys",
+      ref: "",
+      note: "in vault",
+    };
+    await edit("retries", knowledge);
+    expect((await task("retries")).docs?.[0]?.workspace).toBeUndefined();
+    await edit("retries", { op: "setOwner", root: tmp });
+    await edit("retries", { ...knowledge, title: "Certs" });
+    expect((await task("retries")).docs?.[1]).toMatchObject({ title: "Certs", workspace: "main" });
+
     // "blocks" is stored on the other task as blocked_by.
     await edit("invoice-contract", { op: "addLink", to: "retries", type: "blocks", note: "key" });
     expect((await task("retries")).links).toMatchObject([
