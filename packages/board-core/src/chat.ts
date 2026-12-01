@@ -161,6 +161,37 @@ function knowledgeLines(chain: ReadonlyArray<Task>): string[] {
       ]
     : [];
 }
+/** Items whose instructions one thread carries; a Goal spanning more names the rest. */
+const INSTRUCTED_ITEMS = 4;
+
+/**
+ * The person's standing instructions on the features and modules above the given tasks,
+ * features first so the module's come last and read as the narrower word.
+ */
+function instructionsBlock(chains: ReadonlyArray<ReadonlyArray<Task>>): string {
+  const seen = new Map<string, Task>();
+  for (const chain of chains)
+    for (const item of chain)
+      if (item.instructions?.trim() && levelOf(item) <= 2) seen.set(item.id, item);
+  if (seen.size === 0) return "";
+  const items = [...seen.values()].toSorted((a, b) => levelOf(a) - levelOf(b));
+  const shown = items.slice(0, INSTRUCTED_ITEMS);
+  const name = (item: Task) =>
+    levelOf(item) === 2 ? "Module" : item.kind === "backlog" ? "Backlog" : "Feature";
+  return [
+    "\n\n## Standing instructions from the person",
+    "Code gates and the person's words this turn come first. Where these disagree, a module's instructions win over its feature's, and a feature's over the board's Project rules.",
+    ...shown.map((item) => `### ${name(item)} "${item.title}"\n${item.instructions!.trim()}`),
+    items.length > shown.length &&
+      `Instructions on ${items.length - shown.length} more item(s) (${items
+        .slice(shown.length)
+        .map((item) => item.id)
+        .join(", ")}): board_read the one you start on.`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 const OUTPUT_FILE = /\.(?:mdx?|docx?|pdf|xlsx?|csv|pptx?|html?|txt|rtf|odt)$/i;
 const ANSWER_LINK = /\[([^\]\n]{1,120})\]\((https?:\/\/[^\s)]+)\)/g;
 const ANSWER_LINKS = 3;
@@ -1169,6 +1200,9 @@ ${this.related}`
     const b = this.board;
     if (this.context && this.sess?.pickupNote)
       this.context += `\n\n### Pickup point\n${this.sess.pickupNote}`;
+    const chainsOf = async (tasks: ReadonlyArray<Task>) =>
+      Promise.all(tasks.map(async (x) => [x, ...(await this.store.ancestorsOf(this.boardId, x))]));
+    let instructions = "";
     const extras = () => {
       if (!b) return "";
       const services = b.services?.length
@@ -1180,11 +1214,14 @@ ${this.related}`
       const registers = b.registers?.length
         ? `\nExisting registers: ${b.registers.map((r) => `${r.topic} → ${r.url}`).join("; ")}`
         : "";
-      return `${services}${rules}${registers}`;
+      return `${services}${rules}${registers}${instructions}`;
     };
     const t = this.sess?.taskId && b ? await this.loadTask(this.sess.taskId) : null;
     const goal = await this.myGoal();
     if (goal && this.context) {
+      instructions = instructionsBlock(
+        await chainsOf(scopeTasks(await this.listTasks(), goal.scope)),
+      );
       this.rules = `${t3GoalRules(goal.mode)}${extras()}`;
       return;
     }
@@ -1192,10 +1229,14 @@ ${this.related}`
       this.rules = t3AssistantRules();
       return;
     }
-    if ((await this.myWork()) && this.context) {
+    const work = await this.myWork();
+    if (work && this.context) {
+      const tasks = await Promise.all(work.group.taskIds.map((id) => this.loadTask(id)));
+      instructions = instructionsBlock(await chainsOf(tasks.filter((x) => x !== null)));
       this.rules = `${t3GoalWorkerRules()}${extras()}`;
       return;
     }
+    if (t) instructions = instructionsBlock(await chainsOf([t]));
     this.rules = this.context
       ? `${t3Rules({ linked: !!t, boardMode: this.boardModeOn, planning: !!t && levelOf(t) <= 2 })}${this.boardModeOn ? extras() : ""}`
       : "";

@@ -852,6 +852,35 @@ describe("BoardChat", () => {
       expect(t3OnDemandRule(rule)).not.toMatch(/\bchats?\b/);
   });
 
+  it("carries the person's feature and module instructions in a linked thread's rules", async () => {
+    const store = await seedBoard({ boardMode: true, rules: "Use pnpm." });
+    const chat = await openChat(store, "t1", ws);
+    await chat.createTask({ title: "Billing", topLevel: true });
+    await chat.createTask({ title: "Refunds", parentId: "billing" });
+    await chat.createTask({ title: "Retry", parentId: "refunds" });
+    const save = (id: string, text: string) =>
+      editTask(store, "nefx", id, { op: "saveInstructions", text }, { by: "t3-app" });
+    await save("billing", "Ask before touching the ledger.");
+    await save("refunds", "Run the refund suite first.");
+    await chat.runTool("board_link", { taskId: "retry" });
+    expect(chat.rules).toContain(
+      "Use pnpm.\n\n## Standing instructions from the person\nCode gates and the person's words this turn come first.",
+    );
+    expect(chat.rules).toMatch(
+      /### Feature "Billing"\nAsk before touching the ledger\.\n### Module "Refunds"\nRun the refund suite first\.$/,
+    );
+    // A change reaches the thread with its next rules; a cleared one leaves the block out.
+    await save("refunds", "");
+    await save("billing", "");
+    await chat.rebuildContext();
+    expect(chat.rules).not.toContain("Standing instructions");
+    // Board Mode off keeps them out, as it does the Project rules.
+    await save("refunds", "Run the refund suite first.");
+    await chat.save({ boardModeOff: true });
+    await chat.rebuildContext();
+    expect(chat.rules).not.toContain("Run the refund suite");
+  });
+
   it("finds work by a question's words, in plan steps too, and stops a duplicate task", async () => {
     const store = await seedBoard();
     const chat = await openChat(store, "t1", ws);
@@ -1361,7 +1390,30 @@ describe("BoardChat", () => {
         createAnyway: true,
       });
     }
+    await editTask(
+      store,
+      "nefx",
+      "feature",
+      { op: "saveInstructions", text: "Feature rule." },
+      { by: "t3-app" },
+    );
+    await editTask(
+      store,
+      "nefx",
+      "api",
+      { op: "saveInstructions", text: "Api rule." },
+      { by: "t3-app" },
+    );
+    await editTask(
+      store,
+      "nefx",
+      "web",
+      { op: "saveInstructions", text: "Web rule." },
+      { by: "t3-app" },
+    );
     await exec.goalTool({ action: "start", scope: ["feature"], title: "Ship" });
+    // The executor carries the instructions of every item its Goal spans, features first.
+    expect(exec.rules).toMatch(/Feature rule\.[\s\S]*Api rule\.[\s\S]*Web rule\./);
     // A Goal's executor is still its executor when the server opens its record again.
     expect((await openChat(store, "t1", ws)).rules).toContain("## Goal Mode");
     const brief = (await exec.goalTool({ action: "delegate", group: "web" })).text;
@@ -1375,6 +1427,10 @@ describe("BoardChat", () => {
     expect(started).toContain("## Goal worker");
     expect(started).toContain('Next task: web-one "Web one"');
     expect(child.rules).not.toContain("## Goal Mode");
+    // A worker carries only its own group's chain.
+    expect(child.rules).toContain('### Module "Web"\nWeb rule.');
+    expect(child.rules).toContain("Feature rule.");
+    expect(child.rules).not.toContain("Api rule.");
     // A worker stays inside its group and decides nothing for the Goal.
     expect((await child.goalTool({ action: "task", taskId: "api-one" })).text).toContain(
       "is not in this Goal",
