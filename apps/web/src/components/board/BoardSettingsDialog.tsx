@@ -122,6 +122,23 @@ function SettingsBody(props: {
           </span>
         </label>
       </Section>
+      <Section title={gt("Tack briefing")}>
+        <label className="flex items-center gap-3 text-sm">
+          <Switch
+            checked={settings.dailyBriefing !== false}
+            aria-label={gt("Generate the Tack briefing once a day")}
+            onCheckedChange={(checked) =>
+              void save({ op: "setDailyBriefing", on: Boolean(checked) })
+            }
+          />
+          <span className="text-muted-foreground">
+            <T>
+              Generate the Tack briefing once a day, the first time the board opens. Off, it is
+              written only when you press Refresh briefing.
+            </T>
+          </span>
+        </label>
+      </Section>
       <Section title={gt("Merging finished work")}>
         <MergeModeForm
           value={settings.merge ?? null}

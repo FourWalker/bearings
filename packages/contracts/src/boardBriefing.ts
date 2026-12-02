@@ -22,5 +22,7 @@ export const BoardBriefing = Schema.Struct({
   changes: Schema.Number,
   /** A run is writing a new briefing now. */
   running: Schema.Boolean,
+  /** The day's first open writes one; false when only Refresh does. Absent from older servers. */
+  daily: Schema.optional(Schema.Boolean),
 });
 export type BoardBriefing = typeof BoardBriefing.Type;

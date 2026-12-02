@@ -126,9 +126,13 @@ export function BoardBriefingCard(props: {
         </p>
       ) : null}
       <p className="text-muted-foreground text-xs">
-        {gt(
-          "Written once a day when the board first opens. The rest of this page is live and does not wait for it.",
-        )}
+        {data?.daily === false
+          ? gt(
+              "Written only when you refresh it; the daily run is off in Board Settings. The rest of this page is live and does not wait for it.",
+            )
+          : gt(
+              "Written once a day when the board first opens. The rest of this page is live and does not wait for it.",
+            )}
       </p>
     </Card>
   );

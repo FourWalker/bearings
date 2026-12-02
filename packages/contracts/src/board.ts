@@ -820,6 +820,8 @@ export const BoardSettingsEdit = Schema.Union([
   }),
   Schema.Struct({ op: Schema.Literal("saveRules"), rules: Schema.String }),
   Schema.Struct({ op: Schema.Literal("setBoardMode"), on: Schema.Boolean }),
+  /** Off: Tack's briefing is written only on Refresh, never on the day's first open. */
+  Schema.Struct({ op: Schema.Literal("setDailyBriefing"), on: Schema.Boolean }),
   Schema.Struct({ op: Schema.Literal("setMerge"), merge: Schema.NullOr(BoardMergeMode) }),
   /** Puts a build in a slot (a new name makes the slot); `ref` is looked up in the workspaces. */
   Schema.Struct({
@@ -871,6 +873,8 @@ export const BoardSettings = Schema.Struct({
   ),
   rules: Schema.String,
   boardMode: Schema.Boolean,
+  /** Tack's briefing runs on the day's first open; absent from older servers, meaning on. */
+  dailyBriefing: Schema.optional(Schema.Boolean),
   merge: Schema.optional(Schema.NullOr(BoardMergeMode)),
   slots: Schema.optional(Schema.Array(BoardSlot)),
   registers: Schema.Array(

@@ -1,5 +1,12 @@
+import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
+import { pickModelSelection } from "@t3tools/shared/model";
 import { useGT } from "gt-react";
 import type { ReactNode } from "react";
+
+import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "~/hooks/useSettings";
+import { getTextGenerationModelOptionsByInstance } from "~/modelSelection";
+import { useTextGenerationTargets } from "~/textGenerators";
+import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 
 import { TACK_SKINS, type TackMotion, type TackSkin } from "~/components/board/tackAvatar.logic";
 import { TackAvatar, useTackLook, useTackPen } from "~/components/board/TackAvatar";
@@ -19,7 +26,13 @@ import { useEnvironmentProviders, useEnvironments } from "~/state/environments";
 
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SettingResetButton,
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
 
 const SEPARATOR = "\u0001";
 const DEFAULT_MODEL = "default";
@@ -56,9 +69,69 @@ function Choice<Value extends string>(props: {
   );
 }
 
+/** The briefing runs on the server, so its model is a server setting every device shares. */
+function BriefingModelRow(props: {
+  readonly environmentId: EnvironmentId;
+  readonly providers: ReadonlyArray<ServerProvider>;
+}) {
+  const gt = useGT();
+  const settings = useEnvironmentSettings(props.environmentId);
+  const updateSettings = useUpdateEnvironmentSettings(props.environmentId);
+  const own = settings.boardBriefingModelSelection;
+  const selection = own ?? settings.textGenerationModelSelection;
+  const targets = useTextGenerationTargets({
+    environmentId: props.environmentId,
+    settings,
+    providers: props.providers.filter((provider) => provider.supportsTextGeneration !== false),
+    projectId: null,
+    selections: [selection],
+  });
+  return (
+    <SettingsRow
+      title={gt("Daily board briefing")}
+      description={
+        own === null
+          ? gt(
+              "The model that writes Tack's briefing on the Dashboard. Follows the text generation model; a small, cheap model is enough.",
+            )
+          : gt("The model that writes Tack's briefing on the Dashboard, on every device.")
+      }
+      resetAction={
+        own === null ? null : (
+          <SettingResetButton
+            ariaLabel={gt("Follow the text generation model")}
+            onClick={() => updateSettings({ boardBriefingModelSelection: null })}
+          />
+        )
+      }
+      control={
+        <ProviderModelPicker
+          environmentId={props.environmentId}
+          activeInstanceId={selection.instanceId}
+          model={selection.model}
+          lockedProvider={null}
+          instanceEntries={targets.entries}
+          modelOptionsByInstance={getTextGenerationModelOptionsByInstance(
+            settings,
+            targets.providers,
+            selection.instanceId,
+            selection.model,
+          )}
+          triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+          onInstanceModelChange={(instanceId, model) =>
+            updateSettings({
+              boardBriefingModelSelection: pickModelSelection(selection, instanceId, model),
+            })
+          }
+        />
+      }
+    />
+  );
+}
+
 /**
- * Project Board fork: everything about Tack in one place. All of it is kept on this device; the
- * board's own menus change the same values.
+ * Project Board fork: everything about Tack in one place. Most of it is kept on this device; the
+ * board's own menus change the same values. The briefing model is the server's.
  */
 export function TackSettingsPanel() {
   const gt = useGT();
@@ -379,6 +452,10 @@ export function TackSettingsPanel() {
                 options={options}
               />,
             )}
+            <BriefingModelRow
+              environmentId={environment.environmentId}
+              providers={providersByEnvironment.get(environment.environmentId) ?? []}
+            />
           </SettingsSection>
         );
       })}

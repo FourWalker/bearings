@@ -342,6 +342,8 @@ export interface Board {
   roots: Root[];
   createdAt: number;
   boardMode?: boolean | undefined;
+  /** Set when Tack's briefing is written only on Refresh, not on the day's first open. */
+  dailyBriefingOff?: boolean | undefined;
   services?: Service[] | undefined;
   registers?: { id: string; topic: string; url: string }[] | undefined;
   rules?: string | undefined;

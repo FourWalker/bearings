@@ -822,6 +822,10 @@ describe("editBoard", () => {
     });
     await editBoard(store, "nefx", { op: "saveRules", rules: "Use the invoice key." });
     await editBoard(store, "nefx", { op: "setBoardMode", on: true });
+    await editBoard(store, "nefx", { op: "setDailyBriefing", on: false });
+    expect(await board()).toMatchObject({ dailyBriefingOff: true });
+    await editBoard(store, "nefx", { op: "setDailyBriefing", on: true });
+    expect(await board()).not.toHaveProperty("dailyBriefingOff");
     await editBoard(store, "nefx", {
       op: "saveRegisters",
       registers: [

@@ -1602,6 +1602,7 @@ export type BoardSettingsEdit =
     }
   | { readonly op: "saveRules"; readonly rules: string }
   | { readonly op: "setBoardMode"; readonly on: boolean }
+  | { readonly op: "setDailyBriefing"; readonly on: boolean }
   /** The board's merge mode, which features and modules follow unless they set their own. */
   | { readonly op: "setMerge"; readonly merge: MergeMode | null }
   | ({ readonly op: "setSlot" } & Omit<SlotBuild, "dir">)
@@ -1847,6 +1848,10 @@ export async function editBoard(
       break;
     case "setBoardMode":
       board.boardMode = edit.on;
+      break;
+    case "setDailyBriefing":
+      if (edit.on) delete board.dailyBriefingOff;
+      else board.dailyBriefingOff = true;
       break;
     case "setMerge":
       if (edit.merge === null) delete board.merge;

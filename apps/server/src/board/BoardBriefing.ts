@@ -149,7 +149,17 @@ export const make = Effect.fn("BoardBriefing.make")(function* (store: BoardStore
       );
     });
 
-  const row = Effect.fn("BoardBriefing.row")(function* (boardId: string, briefing: StoredBriefing) {
+  /** The board's registry record, or null when the board is gone. */
+  const boardOf = (boardId: string) =>
+    Effect.tryPromise({ try: () => store.loadRegistry(), catch: failed }).pipe(
+      Effect.map((reg) => reg.boards.find((b) => b.id === boardId) ?? null),
+    );
+
+  const row = Effect.fn("BoardBriefing.row")(function* (
+    boardId: string,
+    briefing: StoredBriefing,
+    daily: boolean,
+  ) {
     const changes = yield* Effect.tryPromise({
       try: () => briefingChanges(store, boardId, briefing.at),
       catch: failed,
@@ -161,23 +171,25 @@ export const make = Effect.fn("BoardBriefing.make")(function* (store: BoardStore
       failed: briefing.failed,
       changes,
       running: runs.has(boardId),
+      daily,
     } satisfies BoardBriefingRow;
   });
 
   const read = Effect.fn("BoardBriefing.read")(function* (input: BoardBriefingReadInput) {
     const briefing = yield* stored(input.boardId);
+    const board = yield* boardOf(input.boardId);
+    const daily = board !== null && !board.dailyBriefingOff;
     const today = localDay(yield* Clock.currentTimeMillis);
-    if (input.seen && briefing.day !== today && !runs.has(input.boardId)) {
-      const reg = yield* Effect.tryPromise({ try: () => store.loadRegistry(), catch: failed });
-      if (reg.boards.some((b) => b.id === input.boardId)) yield* start(input.boardId, true);
-    }
-    return yield* row(input.boardId, briefing);
+    if (input.seen && daily && briefing.day !== today && !runs.has(input.boardId))
+      yield* start(input.boardId, true);
+    return yield* row(input.boardId, briefing, daily);
   });
 
   const refresh = Effect.fn("BoardBriefing.refresh")(function* (input: BoardBriefingInput) {
     const run = yield* start(input.boardId, false);
     const briefing = yield* Deferred.await(run);
-    return yield* row(input.boardId, briefing);
+    const board = yield* boardOf(input.boardId);
+    return yield* row(input.boardId, briefing, board !== null && !board.dailyBriefingOff);
   });
 
   return BoardBriefing.of({ read, refresh });
