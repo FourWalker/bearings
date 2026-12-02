@@ -14,7 +14,8 @@ import {
 } from "./plan.ts";
 import { KNOWLEDGE_KIND, moveUpRefusal, moveUpTarget } from "./edit.ts";
 import { goalOpen, listGoals } from "./goal.ts";
-import { flowOf } from "./phase.ts";
+import { branchDropped } from "./branch.ts";
+import { activePhases, flowOf } from "./phase.ts";
 import { evidenceLine } from "./verify.ts";
 import { type BoardStore, decisionType, mergeOf } from "./store.ts";
 import { norm } from "./text.ts";
@@ -564,6 +565,12 @@ export interface RepoGroup {
   /** Push and clean state at the newest checkpoint; null when only done evidence names the branch. */
   readonly state: RepoStanding | null;
   readonly at: number;
+  /** The item's phases (ids, in phase order) whose tasks used the branch. */
+  readonly phases: ReadonlyArray<string>;
+  /** "person" when someone linked it by hand; else recorded from threads' checkpoints. */
+  readonly by: "thread" | "person";
+  /** The workspace copy that last reported it, when known. */
+  readonly workspace: string | null;
   readonly tasks: ReadonlyArray<{
     readonly id: string;
     readonly title: string;
@@ -575,18 +582,33 @@ export interface RepoGroup {
   }>;
 }
 
-/** Groups tasks by the repo and branch each was last recorded on, the newest record first. */
-export function repoTreeOf(tasks: ReadonlyArray<Task>): RepoGroup[] {
+/**
+ * Groups tasks by the repo and branch each was recorded or linked on, the newest record first:
+ * each branch once, with every task and (under a Phases `item`) every phase that used it.
+ */
+export function repoTreeOf(tasks: ReadonlyArray<Task>, item?: Task): RepoGroup[] {
   const groups = new Map<string, { -readonly [K in keyof RepoGroup]: RepoGroup[K] }>();
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const phases = item ? activePhases(item) : [];
+  const phaseOfTask = (task: Task): string | undefined => {
+    let at: Task | undefined = task;
+    while (at && at.parentId !== item?.id) at = at.parentId ? byId.get(at.parentId) : undefined;
+    return phases.some((p) => p.id === at?.phaseId) ? at?.phaseId : undefined;
+  };
   for (const task of tasks) {
-    const recorded = task.repoState?.length
-      ? task.repoState.map((r) => ({ ...r, state: r }))
+    const fromState = task.repoState?.length
+      ? task.repoState.filter((r) => !branchDropped(task, r)).map((r) => ({ ...r, state: r }))
       : (task.doneEvidence?.repos ?? []).map((r) => ({
           ...r,
           at: task.doneEvidence?.at ?? 0,
           state: null,
         }));
-    for (const r of recorded) {
+    const linksOnly = (task.branches ?? [])
+      .filter((l) => !fromState.some((r) => r.name === l.name && r.branch === l.branch))
+      .map((l) => ({ name: l.name, branch: l.branch, head: "", at: l.lastAt, state: null }));
+    const phase = phaseOfTask(task);
+    for (const r of [...fromState, ...linksOnly]) {
+      const link = task.branches?.find((l) => l.name === r.name && l.branch === r.branch);
       const key = `${r.name}
 ${r.branch}`;
       const entry = {
@@ -606,11 +628,17 @@ ${r.branch}`;
           head: r.head,
           state,
           at: r.at,
+          phases: phase ? [phase] : [],
+          by: link?.by ?? "thread",
+          workspace: link?.workspace ?? null,
           tasks: [entry],
         });
         continue;
       }
       group.tasks = [...group.tasks, entry];
+      if (phase && !group.phases.includes(phase)) group.phases = [...group.phases, phase];
+      if (link?.by === "person") group.by = "person";
+      if (link?.workspace && r.at >= group.at) group.workspace = link.workspace;
       if (r.at > group.at) {
         group.head = r.head;
         group.at = r.at;
@@ -619,8 +647,13 @@ ${r.branch}`;
       if (state && (r.at >= group.at || !group.state)) group.state = state;
     }
   }
+  const order = (id: string) => phases.findIndex((p) => p.id === id);
   return [...groups.values()]
-    .map((group) => ({ ...group, tasks: group.tasks.toSorted((a, b) => b.at - a.at) }))
+    .map((group) => ({
+      ...group,
+      phases: group.phases.toSorted((a, b) => order(a) - order(b)),
+      tasks: group.tasks.toSorted((a, b) => b.at - a.at),
+    }))
     .toSorted((a, b) => b.at - a.at);
 }
 
@@ -767,7 +800,15 @@ export async function readTaskDetail(
       at: r.at,
       ...standingOf(r),
     })),
-    repoTree: repoTreeOf(all.filter((x) => x.id !== task.id && tree.has(x.id))),
+    // The item's own links count; its own checkpoints show in its repo state card.
+    repoTree: repoTreeOf(
+      all
+        .filter((x) => tree.has(x.id))
+        .map((x) =>
+          x.id === task.id ? { ...x, repoState: undefined, doneEvidence: undefined } : x,
+        ),
+      task,
+    ),
     parents: rootFirst.map((a, i) => ({
       id: a.id,
       title: a.title,

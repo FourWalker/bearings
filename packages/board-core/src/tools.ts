@@ -459,6 +459,17 @@ export const SCHEMA = {
         type: "string",
         description: 'Link of the merge request opened for this module\'s work; "" clears it.',
       },
+      branch: {
+        type: "object",
+        description:
+          "Link a repository branch to the task by hand (remove: true unlinks); checkpoints record the branches a thread works on.",
+        properties: {
+          repo: { type: "string" },
+          branch: { type: "string" },
+          remove: { type: "boolean" },
+        },
+        required: ["repo", "branch"],
+      },
       proposePhase: {
         type: "object",
         description:

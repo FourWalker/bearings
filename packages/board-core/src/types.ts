@@ -181,6 +181,20 @@ export interface Phase {
   closedAt?: number | undefined;
 }
 
+/** A repository branch the task's work went to. */
+export interface BranchLink {
+  /** The repository's name, as repo state records it. */
+  name: string;
+  branch: string;
+  /** "thread": recorded from a thread's checkpoint; "person": linked by hand. */
+  by: "thread" | "person";
+  firstAt: number;
+  lastAt: number;
+  /** The workspace copy that last reported it. */
+  workspace?: string | undefined;
+  service?: string | undefined;
+}
+
 /** A phase a thread suggested; the person adds it to the phases or dismisses it. */
 export interface ProposedPhase {
   id: string;
@@ -266,6 +280,10 @@ export interface Task {
   phases?: Phase[] | undefined;
   /** The parent's phase this item belongs to. */
   phaseId?: string | undefined;
+  /** Branches its work went to, recorded at checkpoints or linked by hand. */
+  branches?: BranchLink[] | undefined;
+  /** "repo\nbranch" keys unlinked by hand: checkpoints don't record them again. */
+  branchesDropped?: string[] | undefined;
   /** Features and modules: phases threads proposed, waiting for the person. */
   proposedPhases?: ProposedPhase[] | undefined;
   /** The first build whose commit held this task's finished work. */

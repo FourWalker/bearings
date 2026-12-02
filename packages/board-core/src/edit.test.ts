@@ -15,6 +15,7 @@ import {
   looksSecret,
   setSlot,
 } from "./edit.ts";
+import { noteBranches } from "./branch.ts";
 import { noGit } from "./io.ts";
 import { currentPhase, phaseProgress } from "./phase.ts";
 import { nodeIO } from "./nodeIO.ts";
@@ -22,7 +23,7 @@ import { nextStep } from "./plan.ts";
 import { BoardStore } from "./store.ts";
 import { norm } from "./text.ts";
 import type { Task } from "./types.ts";
-import { readBoardView } from "./view.ts";
+import { readBoardView, readTaskDetail } from "./view.ts";
 
 let tmp: string;
 let store: BoardStore;
@@ -340,6 +341,64 @@ describe("editTask", () => {
     await edit("billing", { op: "setFlow", flow: "standard" });
     expect(currentPhase(await task("billing"))).toBeNull();
     expect(await progress()).toEqual([]);
+  });
+
+  it("rolls branch links up by repository and branch, with the tasks and phases that used them", async () => {
+    await createTask(store, "nefx", { title: "Billing" }, actor);
+    for (const name of ["Schema", "Consumers"]) await edit("billing", { op: "addPhase", name });
+    await edit("billing", { op: "setFlow", flow: "phases" });
+    const [schema, consumers] = (await task("billing")).phases ?? [];
+    await edit("billing", { op: "createChild", title: "Fields", phaseId: schema?.id });
+    await edit("billing", { op: "createChild", title: "Retry", phaseId: consumers?.id });
+    await createTask(store, "nefx", { title: "Backoff", parentId: "retry" }, actor);
+    const repo = (branch: string, head: string) => ({
+      repo: "/r/api",
+      name: "api",
+      branch,
+      head,
+      upstream: `origin/${branch}`,
+      ahead: 1,
+      behind: 0,
+      dirty: 0,
+      lastCommitAt: 1,
+      at: 5,
+    });
+    // Checkpoints on two tasks, in two phases, on one branch.
+    for (const [id, head] of [
+      ["fields", "aaa"],
+      ["backoff", "bbb"],
+    ] as const) {
+      const t = await task(id);
+      t.repoState = [repo("feat/retry", head)];
+      noteBranches(t, t.repoState, "main", 5);
+      await store.saveTask("nefx", t);
+    }
+    await edit("billing", { op: "linkBranch", repo: "web", branch: "feat/retry-ui" });
+    const tree = async () =>
+      (await readTaskDetail(store, "nefx", "billing", 0))?.repoTree?.map((g) => ({
+        key: `${g.name} ${g.branch}`,
+        tasks: g.tasks.map((t) => t.id).toSorted(),
+        phases: g.phases,
+        by: g.by,
+      }));
+    expect(await tree()).toEqual([
+      { key: "web feat/retry-ui", tasks: ["billing"], phases: [], by: "person" },
+      {
+        key: "api feat/retry",
+        tasks: ["backoff", "fields"],
+        phases: [schema?.id, consumers?.id],
+        by: "thread",
+      },
+    ]);
+
+    // Unlinked by hand: gone, and a later checkpoint doesn't record it again.
+    await edit("backoff", { op: "unlinkBranch", repo: "api", branch: "feat/retry" });
+    const backoff = await task("backoff");
+    expect(noteBranches(backoff, [repo("feat/retry", "ccc")], "main", 9)).toBe(false);
+    expect((await tree())?.find((g) => g.key === "api feat/retry")?.tasks).toEqual(["fields"]);
+    await expect(
+      edit("fields", { op: "unlinkBranch", repo: "api", branch: "nope" }),
+    ).rejects.toThrow("not linked here");
   });
 
   it("edits a task's fields, items, plan, handoff and master plan", async () => {

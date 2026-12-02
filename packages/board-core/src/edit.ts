@@ -15,6 +15,7 @@ import {
   setStepDone,
   stepDone,
 } from "./plan.ts";
+import { setBranchLink } from "./branch.ts";
 import {
   activePhases,
   currentPhase,
@@ -371,6 +372,12 @@ export type TaskEdit =
   /** The owner's call: nothing else closes a phase, and a closed one can be reopened. */
   | { readonly op: "closePhase"; readonly phaseId: string }
   | { readonly op: "reopenPhase"; readonly phaseId: string }
+  /** Links a repository branch to the item by hand, or unlinks one. */
+  | {
+      readonly op: "linkBranch" | "unlinkBranch";
+      readonly repo: string;
+      readonly branch: string;
+    }
   /** A thread's proposed phase: added at the end of the phases, or dismissed. */
   | { readonly op: "acceptProposedPhase"; readonly proposalId: string }
   | { readonly op: "dismissProposedPhase"; readonly proposalId: string }
@@ -1264,6 +1271,19 @@ export async function editTask(
     case "acceptProposedPhase":
     case "dismissProposedPhase":
       return editPhases(store, boardId, task, edit);
+    case "linkBranch":
+    case "unlinkBranch": {
+      const done = setBranchLink(
+        task,
+        edit.repo,
+        edit.branch,
+        edit.op === "linkBranch",
+        store.clock.now(),
+      );
+      if (typeof done === "string") throw new BoardEditError(done);
+      await store.saveTask(boardId, task);
+      return done;
+    }
     case "setPhase": {
       const parent = task.parentId ? await store.loadTask(boardId, task.parentId) : null;
       if (!edit.phaseId) {

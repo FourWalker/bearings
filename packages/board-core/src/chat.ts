@@ -33,6 +33,7 @@ import {
   syncDelegatedSteps,
 } from "./edit.ts";
 import type { BoardGit } from "./io.ts";
+import { noteBranches, setBranchLink } from "./branch.ts";
 import { PHASE_NAME_CHARS, PHASE_TEXT_CHARS, flowOf, phaseLine } from "./phase.ts";
 import {
   type Goal,
@@ -2080,6 +2081,13 @@ ${this.related}`
       if (a.foundIn.trim()) t.foundIn = a.foundIn.trim();
       else delete t.foundIn;
     }
+    let linked = "";
+    if (typeof a.branch === "object" && a.branch !== null) {
+      const b = a.branch as Record<string, unknown>;
+      const done = setBranchLink(t, str(b.repo), str(b.branch), b.remove !== true, this.now());
+      if (typeof done === "string") return reply(done);
+      linked = ` ${done.message}`;
+    }
     let proposed = "";
     if (typeof a.proposePhase === "object" && a.proposePhase !== null) {
       const p = a.proposePhase as Record<string, unknown>;
@@ -2155,7 +2163,7 @@ ${this.related}`
     await this.saveTask(t);
     await this.rebuildContext();
     return reply(
-      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${proposed}${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}${!wasDone && t.status === "done" ? `${this.leftoversOf(t)}${await this.moveUpAtDone(t)}${this.knowledgeHint()}` : ""}`,
+      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${linked}${proposed}${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}${!wasDone && t.status === "done" ? `${this.leftoversOf(t)}${await this.moveUpAtDone(t)}${this.knowledgeHint()}` : ""}`,
     );
   }
 
@@ -2362,6 +2370,7 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
     await this.store.io.write(this.livingPath(t.id), header + md + "\n");
     const repos = await this.reposFor(t).catch(() => [] as RepoState[]);
     if (repos.length) t.repoState = repos;
+    noteBranches(t, repos, this.sess?.workspaceLabel, this.now());
     if (this.sess?.pickupNote) await this.save({ pickupNote: undefined });
     return repos;
   }

@@ -408,6 +408,11 @@ export const BoardTaskDetail = Schema.Struct({
         /** Null when only a finished task's evidence names the branch: its push state is unknown. */
         state: Schema.NullOr(Schema.Struct(RepoStanding)),
         at: Schema.Number,
+        /** The item's phases (ids, in phase order) whose tasks used the branch. */
+        phases: Schema.optional(Schema.Array(Schema.String)),
+        /** "person": linked by hand; else recorded from threads' checkpoints. */
+        by: Schema.optional(Schema.Literals(["thread", "person"])),
+        workspace: Schema.optional(Schema.NullOr(Schema.String)),
         tasks: Schema.Array(
           Schema.Struct({
             id: Schema.String,
@@ -581,6 +586,12 @@ export const BoardTaskEdit = Schema.Union([
   /** The owner's call: nothing else closes a phase, and a closed one can be reopened. */
   Schema.Struct({ op: Schema.Literal("closePhase"), phaseId: Schema.String }),
   Schema.Struct({ op: Schema.Literal("reopenPhase"), phaseId: Schema.String }),
+  /** Links a repository branch to the item by hand, or unlinks one. */
+  Schema.Struct({
+    op: Schema.Literals(["linkBranch", "unlinkBranch"]),
+    repo: Schema.String,
+    branch: Schema.String,
+  }),
   /** A thread's proposed phase: added at the end of the phases, or dismissed. */
   Schema.Struct({ op: Schema.Literal("acceptProposedPhase"), proposalId: Schema.String }),
   Schema.Struct({ op: Schema.Literal("dismissProposedPhase"), proposalId: Schema.String }),
