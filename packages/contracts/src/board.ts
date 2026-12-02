@@ -491,6 +491,8 @@ export const BoardTaskDetail = Schema.Struct({
           done: Schema.Boolean,
           /** The subtask that took the step over. */
           childId: Schema.NullOr(Schema.String),
+          /** When the step was ticked; null when unticked or ticked before times were kept. */
+          doneAt: Schema.optional(Schema.NullOr(Schema.Number)),
         }),
       ),
     }),

@@ -244,6 +244,8 @@ export interface Task {
   lastActionAt?: number | undefined;
   /** When the last plan step was ticked or the status set to done, whichever came first. */
   doneAt?: number | undefined;
+  /** When each ticked plan step was ticked, by step id; steps ticked before this was kept have none. */
+  stepDoneAt?: Record<string, number> | undefined;
   /** Set while a person keeps the item starred. */
   starredAt?: number | undefined;
   items: Item[];
@@ -397,10 +399,8 @@ export interface Session {
   goalId?: string | undefined;
   /** The board's Assistant: answers for the whole board and is never on a task. */
   assistant?: boolean | undefined;
-  /** Writes refused for want of the person's yes, each waiting for a later message of theirs. */
-  pendingWrites?: ReadonlyArray<{ key: string; turnAt: number }> | undefined;
-  /** The person's latest own message: when it began, and whether it opened with a yes. */
-  personTurn?: { at: number; agreed: boolean } | undefined;
+  /** Writes refused for want of the person's yes; `agreed` once they said yes after the refusal. */
+  pendingWrites?: ReadonlyArray<{ key: string; agreed?: boolean | undefined }> | undefined;
   /** Set with `goalId` on a Goal's worker: the group it was given. */
   goalGroup?: string | undefined;
   /** Linked by creating the item, not at the person's ask: moves to the next item it creates, until work starts. */

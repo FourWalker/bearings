@@ -193,6 +193,24 @@ export const make = Effect.gen(function* () {
           }
           return;
         }
+        case "runtime-request.updated": {
+          const request = event.payload;
+          // The person's card answer can be the yes a refused board write waits for.
+          if (
+            request.kind !== "user_input" ||
+            request.status !== "resolved" ||
+            request.answeredBy !== undefined ||
+            request.answers === undefined
+          )
+            return;
+          const answers = Object.values(request.answers)
+            .flat()
+            .filter((answer) => typeof answer === "string");
+          if (answers.length === 0) return;
+          const chat = yield* chatOf(event.threadId);
+          yield* Effect.promise(() => chat.personAnswered(answers));
+          return;
+        }
         case "checkpoint.captured": {
           const { runId, ref, status, files } = event.payload;
           if (runId == null && files.length === 0) return;

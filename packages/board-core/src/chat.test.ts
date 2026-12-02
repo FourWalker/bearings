@@ -1562,6 +1562,31 @@ describe("BoardChat", () => {
     ).toMatch(/^Not created yet/);
   });
 
+  it("takes the person's yes from a question card, but never one given before the refusal", async () => {
+    const store = await seedBoard({ boardMode: true });
+    const setup = await openChat(store, "t1", ws);
+    await setup.createTask({ title: "Marketplace", topLevel: true });
+    const chat = await openChat(store, "t2", ws);
+    await chat.becomeAssistant();
+    const draft = { title: "Seller payouts", parentId: "marketplace" };
+
+    // Agreeing up front, before the board showed what it would write, does not count.
+    await chat.turnStart("Proceed, you may create it");
+    expect((await chat.runTool("board_create_task", draft))?.text).toMatch(
+      /^Not created yet: .*a question-card answer that opens with yes.*exactly the same arguments/,
+    );
+    await chat.personAnswered(["Not yet"]);
+    expect((await chat.runTool("board_create_task", draft))?.text).toMatch(/^Not created yet/);
+
+    // The card answer after the refusal lets the same call through in the same turn.
+    await chat.personAnswered(["Save it"]);
+    expect((await chat.runTool("board_create_task", { ...draft, title: "Fees" }))?.text).toMatch(
+      /^Not created yet/,
+    );
+    expect((await chat.runTool("board_create_task", draft))?.text).toMatch(/^Created Level 2/);
+    expect((await chat.runTool("board_create_task", draft))?.text).toMatch(/^Not created yet/);
+  });
+
   it("creates a board on request and moves an unassigned record into it", async () => {
     const store = new BoardStore(home, nodeIO, clock());
     const chat = await openChat(store, "t1", ws);

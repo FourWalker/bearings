@@ -51,7 +51,10 @@ export function useTaskChat(props: {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [how, setHow] = useState<TaskChatHow>("ask");
+  // Starts from the "Tack in a task" access setting; Ask stays a per-message way to supervise.
+  const [how, setHow] = useState<TaskChatHow>(() =>
+    readTackRuntimeMode("task") === "full-access" ? "run" : "ask",
+  );
   const [targetAt, setTargetAt] = useState(0);
   const linkThread = useAtomCommand(boardEnvironment.linkThread, { reportFailure: false });
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });

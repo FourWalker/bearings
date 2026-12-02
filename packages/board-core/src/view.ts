@@ -753,7 +753,13 @@ export async function readTaskDetail(
   return {
     masterPlan,
     masterTaskId: master.id,
-    plan: phases,
+    plan: phases.map((phase) => ({
+      ...phase,
+      steps: phase.steps.map((step) => ({
+        ...step,
+        doneAt: step.done ? (task.stepDoneAt?.[step.id] ?? null) : null,
+      })),
+    })),
     planMarkdown: plan,
     handoff: stripHeader(handoff),
     handoffCheckpoint: checkpointOf(handoff),

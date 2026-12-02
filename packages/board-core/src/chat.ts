@@ -29,6 +29,7 @@ import {
   settleDecision,
   dropWorked,
   markWorked,
+  stampTicks,
   stampProgress,
   syncDelegatedSteps,
 } from "./edit.ts";
@@ -197,11 +198,14 @@ function instructionsBlock(chains: ReadonlyArray<ReadonlyArray<Task>>): string {
 const OUTPUT_FILE = /\.(?:mdx?|docx?|pdf|xlsx?|csv|pptx?|html?|txt|rtf|odt)$/i;
 const ANSWER_LINK = /\[([^\]\n]{1,120})\]\((https?:\/\/[^\s)]+)\)/g;
 const ANSWER_LINKS = 3;
-/** A message that opens with a yes. */
+/** A message or question-card answer that opens with a yes. */
 const PERSON_YES =
-  /^\s*(yes|yep|yeah|y|ok|okay|sure|confirm(ed)?|go ahead|do it|create it|please do)\b/i;
+  /^\s*(yes|yep|yeah|y|ok|okay|sure|confirm(ed)?|approve(d)?|proceed|go ahead|do it|please do|(create|save|keep|move|add) it)\b/i;
 /** Refused writes remembered at once, each waiting for its own yes. */
 const PENDING_WRITES = 5;
+/** How a refused write tells the agent to get the person's yes, so its retry can succeed. */
+const askFirst = (tool: string) =>
+  `The person's own yes is needed: a chat reply or a question-card answer that opens with yes, ok, proceed or "save it" given after this refusal (an earlier yes does not count). Then call ${tool} again with exactly the same arguments.`;
 
 const reply = (text: string, toast?: string): BoardReply => (toast ? { text, toast } : { text });
 const str = (v: unknown, fallback = ""): string =>
@@ -304,8 +308,9 @@ export class BoardChat {
   private saveTask(t: Task) {
     return this.store.saveTask(this.boardId, t);
   }
-  /** Lists this chat on `t` when it ticked a step of its plan; the caller saves the task. */
+  /** Stamps the steps ticked on `t` and lists this chat on it when it ticked one; the caller saves. */
   private worked(t: Task, before: string, after: string) {
+    stampTicks(t, before, after, this.now());
     if (this.sess && !this.sess.assistant) markWorked(t, this.sess, before, after, this.now());
   }
   /** The tasks this chat ticked a step on and is not linked to, the latest tick first. */
@@ -506,7 +511,6 @@ export class BoardChat {
         goalGroup: prev.goalGroup,
         assistant: prev.assistant,
         pendingWrites: prev.pendingWrites,
-        personTurn: prev.personTurn,
         autoLinked: prev.autoLinked,
         turnStartedAt: prev.turnStartedAt ?? 0,
       };
@@ -534,7 +538,7 @@ export class BoardChat {
     const title = this.sess.title;
     const at = this.now();
     // A message of the person's that isn't a yes also withdraws what was waiting for one.
-    const person = fromPerson && !isNotice && t ? { at, agreed: PERSON_YES.test(t) } : undefined;
+    const person = fromPerson && !isNotice && t;
     await this.save(
       isNotice
         ? { status: "working", turnStartedAt: at, title: /^</.test(title) ? "" : title }
@@ -543,8 +547,7 @@ export class BoardChat {
             turnStartedAt: at,
             ...(person
               ? {
-                  personTurn: person,
-                  ...(person.agreed ? {} : { pendingWrites: undefined }),
+                  pendingWrites: PERSON_YES.test(t) ? this.agreedWrites() : undefined,
                 }
               : {}),
             lastPrompt: clip(t, 500),
@@ -1264,9 +1267,9 @@ ${this.related}`
 
   /**
    * A write that steers later threads waits for the person. It goes through when the same call
-   * was refused in an earlier turn and the person has since written a message that opens with a
-   * yes; otherwise it is recorded and refused. Their yes to something else, a wake or an agent's
-   * message never counts.
+   * was refused before and the person has since said yes, in a message or a question-card
+   * answer; otherwise it is recorded and refused. A yes given before the refusal, a wake or an
+   * agent's message or answer never counts.
    */
   private async confirmedByPerson(name: string, args: Record<string, unknown>): Promise<boolean> {
     const s = this.sess;
@@ -1274,15 +1277,26 @@ ${this.related}`
     const key = `${name}:${JSON.stringify(Object.entries(args).toSorted(([a], [b]) => a.localeCompare(b)))}`;
     const pending = s.pendingWrites ?? [];
     const asked = pending.find((write) => write.key === key);
-    if (asked && s.personTurn?.agreed && asked.turnAt < s.personTurn.at) {
+    if (asked?.agreed) {
       await this.save({ pendingWrites: pending.filter((write) => write !== asked) });
       return true;
     }
-    if (!asked)
-      await this.save({
-        pendingWrites: [...pending, { key, turnAt: s.turnStartedAt }].slice(-PENDING_WRITES),
-      });
+    if (!asked) await this.save({ pendingWrites: [...pending, { key }].slice(-PENDING_WRITES) });
     return false;
+  }
+
+  private agreedWrites() {
+    return this.sess?.pendingWrites?.map((write) => ({ ...write, agreed: true }));
+  }
+
+  /**
+   * The person answered a question card mid-turn. An answer that opens with a yes agrees to
+   * every write refused so far; any other answer leaves them waiting.
+   */
+  async personAnswered(answers: ReadonlyArray<string>): Promise<void> {
+    if (!this.sess?.pendingWrites?.length || this.ignored) return;
+    if (!answers.some((answer) => PERSON_YES.test(answer))) return;
+    await this.save({ pendingWrites: this.agreedWrites() });
   }
 
   /** The Goal this thread is running, if it is still its executor. */
@@ -2543,7 +2557,7 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
     const title = (owner.docs ?? []).find((d) => d.id === id)?.title ?? id;
     if (!(await this.confirmedByPerson("board_doc", a)))
       return reply(
-        `Not moved yet: the person has to agree first. Ask them whether to move "${title}" from "${owner.title}" up to ${LEVEL_NAME[levelOf(parent)]} "${parent.title}"${replace ? `, replacing ${replace}` : ""}, then call board_doc again with the same arguments after they say yes.`,
+        `Not moved yet: the person has to agree first. Ask them whether to move "${title}" from "${owner.title}" up to ${LEVEL_NAME[levelOf(parent)]} "${parent.title}"${replace ? `, replacing ${replace}` : ""}. ${askFirst("board_doc")}`,
       );
     try {
       await moveKnowledgeUp(this.store, this.boardId, owner, id, {
@@ -2624,7 +2638,7 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
     if (refused) return reply(refused);
     if (!(await this.confirmedByPerson("board_doc", a)))
       return reply(
-        `Not saved yet: the person has to agree first. Show them the entry ("${title}": ${note}) and ask whether to keep it on ${LEVEL_NAME[levelOf(owner)]} "${owner.title}", then call board_doc again with the same arguments after they say yes.`,
+        `Not saved yet: the person has to agree first. Show them the entry ("${title}": ${note}) and ask whether to keep it on ${LEVEL_NAME[levelOf(owner)]} "${owner.title}". ${askFirst("board_doc")}`,
       );
     const entry = {
       id: replaces ?? this.newId("doc-"),
@@ -2767,7 +2781,7 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
       // Words that steer every later search are the person's to choose, not the model's.
       if (!(await this.confirmedByPerson("board_find", a)))
         return reply(
-          `Not saved yet: the person has to agree first. Ask them whether "${alias || keyword}" should be ${alias ? "another name" : "a keyword"} for "${item.title}", and call board_find again with the same arguments after they say yes.`,
+          `Not saved yet: the person has to agree first. Ask them whether "${alias || keyword}" should be ${alias ? "another name" : "a keyword"} for "${item.title}". ${askFirst("board_find")}`,
         );
       if (alias) {
         item.aliases = [...new Set([...(item.aliases ?? []), alias])];
@@ -2949,7 +2963,7 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
           yes
             ? this.createTask(args)
             : reply(
-                `Not created yet: the person has to agree first. Ask them to confirm creating "${str(args.title)}"${args.parentId ? ` under ${str(args.parentId)}` : " as a new feature"}, and call board_create_task again with the same arguments after they say yes.`,
+                `Not created yet: the person has to agree first. Ask them to confirm creating "${str(args.title)}"${args.parentId ? ` under ${str(args.parentId)}` : " as a new feature"}. ${askFirst("board_create_task")}`,
               ),
         );
       if (name !== "board_find" && name !== "board_read" && BOARD_TOOL_NAMES.includes(name))

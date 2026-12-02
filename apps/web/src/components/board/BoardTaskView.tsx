@@ -1052,7 +1052,7 @@ function PlanTab(
                         key={step.id}
                         className={cn(
                           "flex items-center gap-2 rounded px-1 py-0.5 text-sm",
-                          step.done && "text-muted-foreground line-through",
+                          step.done && "text-muted-foreground",
                           next?.id === step.id && "bg-accent",
                         )}
                       >
@@ -1065,8 +1065,25 @@ function PlanTab(
                         ) : (
                           <span aria-hidden>{step.done ? "☑" : "☐"}</span>
                         )}
-                        <span className="font-mono text-xs">{step.id}</span>
-                        <span className="min-w-0 flex-1">{step.text}</span>
+                        <span className={cn("font-mono text-xs", step.done && "line-through")}>
+                          {step.id}
+                        </span>
+                        <span className={cn("min-w-0 flex-1", step.done && "line-through")}>
+                          {step.text}
+                        </span>
+                        {step.doneAt != null ? (
+                          <time
+                            className="shrink-0 text-xs tabular-nums"
+                            dateTime={new Date(step.doneAt).toISOString()}
+                          >
+                            {gt("Done {when}", {
+                              when: new Date(step.doneAt).toLocaleString(undefined, {
+                                dateStyle: "medium",
+                                timeStyle: "short",
+                              }),
+                            })}
+                          </time>
+                        ) : null}
                         {child !== undefined ? (
                           <Button
                             variant="ghost-muted"

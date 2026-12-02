@@ -416,6 +416,17 @@ export function stampProgress(task: Task, plan: string, now: number): void {
 const tickedIn = (plan: string) =>
   planPhases(plan).flatMap((phase) => phase.steps.filter((step) => step.done).map((s) => s.id));
 
+/** Records when each step newly ticked between `before` and `after` was ticked; unticking clears it. */
+export function stampTicks(task: Task, before: string, after: string, now: number): void {
+  const had = new Set(tickedIn(before));
+  const ticked = new Set(tickedIn(after));
+  const at: Record<string, number> = {};
+  for (const [id, time] of Object.entries(task.stepDoneAt ?? {})) if (ticked.has(id)) at[id] = time;
+  for (const id of ticked) if (!had.has(id)) at[id] = now;
+  if (Object.keys(at).length > 0) task.stepDoneAt = at;
+  else delete task.stepDoneAt;
+}
+
 /**
  * Lists a chat on a task whose plan steps it ticked between `before` and `after`. This is "worked
  * on", not the chat's link: its task in hand, context and ownership stay where they are.
@@ -485,6 +496,7 @@ export async function syncDelegatedSteps(
   const parent = await store.loadTask(boardId, task.parentId);
   if (parent) {
     if (by) markWorked(parent, by, plan, updated, store.clock.now());
+    stampTicks(parent, plan, updated, store.clock.now());
     stampProgress(parent, updated, store.clock.now());
     await store.saveTask(boardId, parent);
   }
@@ -1224,11 +1236,14 @@ export async function editTask(
       await store.saveTask(boardId, task);
       return { message: "Saved." };
     }
-    case "savePlan":
-      await store.io.write(store.planPath(boardId, task.id), edit.markdown.trimEnd() + "\n");
+    case "savePlan": {
+      const path = store.planPath(boardId, task.id);
+      stampTicks(task, await store.readText(path), edit.markdown, now);
+      await store.io.write(path, edit.markdown.trimEnd() + "\n");
       stampProgress(task, edit.markdown, now);
       await store.saveTask(boardId, task);
       return { message: "Plan saved." };
+    }
     case "toggleStep": {
       const path = store.planPath(boardId, task.id);
       const plan = await store.readText(path);
@@ -1236,6 +1251,7 @@ export async function editTask(
       if (done === null) throw new BoardEditError(`No step "${edit.step}" in the plan.`);
       const next = setStepDone(plan, edit.step, !done);
       await store.io.write(path, next);
+      stampTicks(task, plan, next, now);
       stampProgress(task, next, now);
       await store.saveTask(boardId, task);
       return { message: "Saved." };

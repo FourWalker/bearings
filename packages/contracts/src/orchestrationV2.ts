@@ -1443,6 +1443,7 @@ export const OrchestrationV2RuntimeRequest = Schema.Struct({
   decision: Schema.optional(ProviderApprovalDecision),
   feedback: Schema.optional(Schema.String),
   answers: Schema.optional(ProviderUserInputAnswers),
+  answeredBy: Schema.optional(Schema.Literal("agent")),
 });
 export type OrchestrationV2RuntimeRequest = typeof OrchestrationV2RuntimeRequest.Type;
 
@@ -3758,6 +3759,8 @@ export const OrchestrationV2Command = Schema.Union([
     feedback: Schema.optional(Schema.String),
     answers: Schema.optional(ProviderUserInputAnswers),
     attachmentsByQuestionId: Schema.optional(UserInputAttachments),
+    /** Set when an agent answered for the person (t3_pending_request); absent for the person. */
+    answeredBy: Schema.optional(Schema.Literal("agent")),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.user-input.dismiss"),

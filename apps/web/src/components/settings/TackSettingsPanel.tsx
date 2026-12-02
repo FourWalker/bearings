@@ -192,7 +192,7 @@ export function TackSettingsPanel() {
         {row(
           gt("Task Tack access"),
           gt(
-            "Tack in an open task works on it when the mode is Run. Ask mode always asks before each step.",
+            "Tack in an open task, module or feature. With full access its chats start in Run; switching a message to Ask still asks before each step.",
           ),
           <Choice
             label={gt("Task Tack access")}
