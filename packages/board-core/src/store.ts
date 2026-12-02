@@ -4,6 +4,14 @@
  *
  * @module board-core/store
  */
+import {
+  type Activity,
+  activityOf,
+  blockersClearedBy,
+  type Visit,
+  visitAt,
+  withActivity,
+} from "./activity.ts";
 import { type BoardClock, type BoardIO, systemClock } from "./io.ts";
 import { isInside, norm, safeFileName } from "./text.ts";
 import type {
@@ -130,7 +138,49 @@ export class BoardStore {
   /** `touch: false` keeps `updatedAt`, for bookkeeping that isn't work on the task. */
   async saveTask(boardId: string, t: Task, touch = true): Promise<void> {
     if (touch) t.updatedAt = this.clock.now();
-    await this.writeJson(`${this.taskDir(boardId, t.id)}/task.json`, t);
+    const path = `${this.taskDir(boardId, t.id)}/task.json`;
+    const before = await this.readJson<Task | null>(path, null);
+    await this.writeJson(path, t);
+    // The activity record is a by-product: failing to write it never fails the save.
+    await this.noteActivity(boardId, before, t).catch(() => {});
+  }
+  activityPath(boardId: string): string {
+    return `${this.projectDir(boardId)}/activity.json`;
+  }
+  /** What happened on the board, oldest first (see activity.ts). */
+  async readActivity(boardId: string): Promise<Activity[]> {
+    const record = await this.readJson<unknown>(this.activityPath(boardId), []);
+    return Array.isArray(record) ? (record as Activity[]) : [];
+  }
+  private async noteActivity(boardId: string, before: Task | null, t: Task): Promise<void> {
+    const now = this.clock.now();
+    const added = activityOf(before, t, now);
+    if (added.some((entry) => entry.kind === "finished"))
+      added.push(...blockersClearedBy(t, await this.listTasks(boardId), now));
+    if (!added.length) return;
+    // One append at a time per store, so two saves in one process can't drop each other's entry.
+    const write = this.activityWrites.then(async () =>
+      this.writeJson(
+        this.activityPath(boardId),
+        withActivity(await this.readActivity(boardId), added),
+      ),
+    );
+    this.activityWrites = write.catch(() => {});
+    await write;
+  }
+  private activityWrites: Promise<void> = Promise.resolve();
+  /**
+   * Stamps a read of the board's Dashboard at `now` and returns the time "since you were last
+   * here" counts from (null on a first visit). Kept beside the boards, not in one: it is this
+   * install's person, not the board's state, and no thread reads it.
+   */
+  async noteVisit(boardId: string, now: number): Promise<number | null> {
+    const path = `${this.home}/visits.json`;
+    const read = await this.readJson<Record<string, Visit> | null>(path, null);
+    const visits = read && typeof read === "object" ? read : {};
+    const { visit, changed } = visitAt(visits[boardId] ?? null, now);
+    if (changed) await this.writeJson(path, { ...visits, [boardId]: visit }).catch(() => {});
+    return visit.since;
   }
   async listTasks(boardId: string): Promise<Task[]> {
     try {
