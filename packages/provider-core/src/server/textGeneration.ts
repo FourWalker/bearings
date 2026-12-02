@@ -118,7 +118,21 @@ export interface TranscriptionPostProcessingResult {
   transcription: string;
 }
 
+export interface BoardBriefingInput {
+  cwd: string;
+  prompt: string;
+  modelSelection: ModelSelection;
+}
+
+export interface BoardBriefingResult {
+  briefing: string;
+}
+
 export interface ProviderTextGeneration {
+  readonly generateBoardBriefing: (
+    input: BoardBriefingInput,
+  ) => Effect.Effect<BoardBriefingResult, TextGenerationError>;
+
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
   ) => Effect.Effect<TranscriptionPostProcessingResult, TextGenerationError>;

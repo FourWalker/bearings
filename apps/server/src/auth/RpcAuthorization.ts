@@ -165,6 +165,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.boardTaskDetail]: AuthOrchestrationReadScope,
   [WS_METHODS.boardBranchStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.boardDashboard]: AuthOrchestrationReadScope,
+  [WS_METHODS.boardBriefing]: AuthOrchestrationReadScope,
+  [WS_METHODS.boardRefreshBriefing]: AuthOrchestrationOperateScope,
   [WS_METHODS.boardEditTask]: AuthOrchestrationOperateScope,
   [WS_METHODS.boardCreateTask]: AuthOrchestrationOperateScope,
   [WS_METHODS.boardSettings]: AuthOrchestrationReadScope,

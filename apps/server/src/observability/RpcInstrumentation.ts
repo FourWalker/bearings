@@ -184,6 +184,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.boardTaskDetail]: "issues",
   [WS_METHODS.boardBranchStatus]: "issues",
   [WS_METHODS.boardDashboard]: "issues",
+  [WS_METHODS.boardBriefing]: "issues",
+  [WS_METHODS.boardRefreshBriefing]: "issues",
   [WS_METHODS.boardEditTask]: "issues",
   [WS_METHODS.boardCreateTask]: "issues",
   [WS_METHODS.boardSettings]: "issues",

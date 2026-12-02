@@ -211,6 +211,7 @@ import {
   BoardView,
   BoardViewInput,
 } from "./board.ts";
+import { BoardBriefing, BoardBriefingInput } from "./boardBriefing.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
   ProviderMcpSignInCompleteInput,
@@ -753,6 +754,8 @@ export const WS_METHODS = {
   boardTaskDetail: "board.taskDetail",
   boardBranchStatus: "board.branchStatus",
   boardDashboard: "board.dashboard",
+  boardBriefing: "board.briefing",
+  boardRefreshBriefing: "board.refreshBriefing",
   boardEditTask: "board.editTask",
   boardCreateTask: "board.createTask",
   boardSettings: "board.settings",
@@ -1611,6 +1614,20 @@ const WsBoardBranchStatusRpc = Rpc.make(WS_METHODS.boardBranchStatus, {
 const WsBoardDashboardRpc = Rpc.make(WS_METHODS.boardDashboard, {
   payload: BoardDashboardInput,
   success: BoardDashboard,
+  error: BoardRpcError,
+});
+
+/** Project Board fork: the board's stored Tack briefing; never starts a run. */
+const WsBoardBriefingRpc = Rpc.make(WS_METHODS.boardBriefing, {
+  payload: BoardBriefingInput,
+  success: BoardBriefing,
+  error: BoardRpcError,
+});
+
+/** Project Board fork: writes a new Tack briefing now, with one model call. */
+const WsBoardRefreshBriefingRpc = Rpc.make(WS_METHODS.boardRefreshBriefing, {
+  payload: BoardBriefingInput,
+  success: BoardBriefing,
   error: BoardRpcError,
 });
 
@@ -2686,6 +2703,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsBoardTaskDetailRpc,
   WsBoardBranchStatusRpc,
   WsBoardDashboardRpc,
+  WsBoardBriefingRpc,
+  WsBoardRefreshBriefingRpc,
   WsBoardEditTaskRpc,
   WsBoardCreateTaskRpc,
   WsBoardSettingsRpc,

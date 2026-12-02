@@ -273,6 +273,7 @@ import * as IssueService from "./issue/IssueService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as BoardIntents from "./board/BoardIntents.ts";
+import * as BoardBriefing from "./board/BoardBriefing.ts";
 import * as BoardService from "./board/BoardService.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
 import { listLinkedPullRequestThreads } from "./pullRequest/linkedThreads.ts";
@@ -1525,6 +1526,7 @@ export const layerWsRpc = (
       const threadIssues = yield* ThreadIssueService.ThreadIssueService;
       const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
       const boards = yield* BoardService.BoardService;
+      const briefings = yield* BoardBriefing.BoardBriefing;
       const boardIntents = yield* BoardIntents.BoardIntents;
       const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
       const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
@@ -2067,6 +2069,8 @@ export const layerWsRpc = (
         [WS_METHODS.boardBranchStatus]: (input) =>
           boards.branchStatus(input, (cwd) => vcsStatusBroadcaster.getStatus({ cwd })),
         [WS_METHODS.boardDashboard]: (input) => boards.dashboard(input),
+        [WS_METHODS.boardBriefing]: (input) => briefings.read(input),
+        [WS_METHODS.boardRefreshBriefing]: (input) => briefings.refresh(input),
         [WS_METHODS.boardEditTask]: (input) => boards.editTask(input),
         [WS_METHODS.boardCreateTask]: (input) => boards.createTask(input),
         [WS_METHODS.boardSettings]: (input) => boards.settings(input),
@@ -3948,7 +3952,7 @@ export const layer = Layer.unwrap(
               ),
               Layer.provide(OtlpEndpointCheck.layer),
               // Project Board fork.
-              Layer.provide(BoardService.layer),
+              Layer.provide(Layer.merge(BoardService.layer, BoardBriefing.layer)),
               Layer.provide(
                 Layer.succeed(
                   PullRequestReviewGuideService.PullRequestReviewGuideService,

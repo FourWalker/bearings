@@ -181,3 +181,60 @@ export async function readBriefingSnapshot(
     text: briefingText(dash, blockedOf(all), changes, from),
   };
 }
+
+/**
+ * A board's Tack briefing, kept beside its activity record. Not part of a board file export: it
+ * is written from the board, so a copy writes its own.
+ */
+export interface StoredBriefing {
+  /** The last briefing written, and when and by which model; null before the first. */
+  readonly text: string | null;
+  readonly at: number | null;
+  readonly model: { readonly instanceId: string; readonly model: string } | null;
+  /** The server's local day ("2026-12-02") of the last daily run, written or skipped. */
+  readonly day: string | null;
+  /** The last run that failed since `at`; the text and time above stay as they were. */
+  readonly failed: { readonly at: number; readonly detail: string } | null;
+}
+
+export const NO_BRIEFING: StoredBriefing = {
+  text: null,
+  at: null,
+  model: null,
+  day: null,
+  failed: null,
+};
+
+const briefingPath = (store: BoardStore, boardId: string) =>
+  `${store.projectDir(boardId)}/briefing.json`;
+
+const str = (v: unknown) => (typeof v === "string" ? v : null);
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const rec = (v: unknown) =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+
+/** The board's stored briefing; a missing or damaged file reads as none. */
+export async function readBriefing(store: BoardStore, boardId: string): Promise<StoredBriefing> {
+  const raw = rec(await store.readJson<unknown>(briefingPath(store, boardId), null));
+  if (!raw) return NO_BRIEFING;
+  const model = rec(raw.model);
+  const failed = rec(raw.failed);
+  const instanceId = str(model?.instanceId);
+  const modelId = str(model?.model);
+  const failedAt = num(failed?.at);
+  return {
+    text: str(raw.text),
+    at: num(raw.at),
+    model: instanceId && modelId ? { instanceId, model: modelId } : null,
+    day: str(raw.day),
+    failed: failedAt === null ? null : { at: failedAt, detail: str(failed?.detail) ?? "" },
+  };
+}
+
+export function saveBriefing(
+  store: BoardStore,
+  boardId: string,
+  briefing: StoredBriefing,
+): Promise<void> {
+  return store.writeJson(briefingPath(store, boardId), briefing);
+}
