@@ -4,6 +4,7 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useGT } from "gt-react";
 import { BoldIcon, CodeIcon, ItalicIcon, ListChecksIcon, ListIcon } from "lucide-react";
+import { useEffect, useEffectEvent } from "react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -58,9 +59,13 @@ export function DevNoteEditor(props: {
         "aria-label": gt("Note"),
       },
     },
-    onCreate: ({ editor: created }) => props.onReady?.(created),
     onUpdate: ({ editor: changed }) => props.onChange(changed),
   });
+  const onReady = useEffectEvent((ready: Editor) => props.onReady?.(ready));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the live editor up; under StrictMode the first instance onCreate sees is destroyed
+  useEffect(() => {
+    if (editor !== null) onReady(editor);
+  }, [editor]);
   return (
     <div className={cn("flex min-h-0 flex-col", props.className)}>
       <DevNoteToolbar editor={editor} />
@@ -122,7 +127,7 @@ function DevNoteToolbar(props: { readonly editor: Editor | null }) {
     >
       {mark(gt("Bold"), state.bold, <BoldIcon />, (chain) => chain.toggleBold())}
       {mark(gt("Italic"), state.italic, <ItalicIcon />, (chain) => chain.toggleItalic())}
-      <div className="w-32">
+      <div className="w-36 shrink-0">
         <Select
           value={state.size}
           onValueChange={(next) => {
@@ -132,7 +137,7 @@ function DevNoteToolbar(props: { readonly editor: Editor | null }) {
             else chain.setParagraph().run();
           }}
         >
-          <SelectTrigger size="sm" className="w-full" aria-label={gt("Text size")}>
+          <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt("Text size")}>
             <SelectValue>{sizes.find(([value]) => value === state.size)?.[1]}</SelectValue>
           </SelectTrigger>
           <SelectPopup>

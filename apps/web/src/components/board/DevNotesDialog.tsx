@@ -36,6 +36,11 @@ export const NEW_NOTE = "new";
 export const NOTEBOOK = "list";
 const NO_TASK = "\u0000none";
 
+interface HeldText {
+  readonly title: string;
+  readonly body: string;
+}
+
 /**
  * Project Board fork: Dev Notes, the person's private notebook across boards. Open while the
  * board's `notes` search value is set: a note id, `list` or `new`.
@@ -45,7 +50,8 @@ export function DevNotesDialog(props: {
   readonly board: BoardView;
   readonly index: BoardIndex;
   readonly value: string | undefined;
-  readonly onValue: (next: string | undefined) => void;
+  /** `replace`: the new value takes the place of the current history entry. */
+  readonly onValue: (next: string | undefined, replace?: boolean) => void;
   readonly onOpenTask: (task: BoardTask) => void;
 }) {
   const gt = useGT();
@@ -73,7 +79,7 @@ function Notebook(props: {
   readonly board: BoardView;
   readonly index: BoardIndex;
   readonly value: string;
-  readonly onValue: (next: string | undefined) => void;
+  readonly onValue: (next: string | undefined, replace?: boolean) => void;
   readonly onOpenTask: (task: BoardTask) => void;
 }) {
   const gt = useGT();
@@ -86,7 +92,9 @@ function Notebook(props: {
   const notes = query.data?.notes ?? [];
   const pins = query.data?.pins ?? [];
   const chosen = notes.find((note) => note.id === props.value) ?? null;
-  const selected = chosen ?? (phone ? null : (notes[0] ?? null));
+  const selected = chosen ?? (phone || props.value === NEW_NOTE ? null : (notes[0] ?? null));
+  // What each note's editor last held, so a note reopened before its save lands keeps the text.
+  const [held] = useState(() => new Map<string, HeldText>());
 
   const startNote = async () => {
     const result = await create({ environmentId: props.environmentId, input: { link: null } });
@@ -96,21 +104,25 @@ function Notebook(props: {
         title: gt("Could not start a note"),
         description: formatEnvironmentQueryError(result.cause),
       });
-      props.onValue(NOTEBOOK);
+      props.onValue(NOTEBOOK, true);
       return;
     }
     query.refresh();
-    props.onValue(result.value.id);
+    // In place of `new`, so going back never makes another note.
+    props.onValue(result.value.id, true);
   };
+  const startNew = useEffectEvent(() => void startNote());
   const starting = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- "New note" from the palette or a card arrives as the URL value; the note is made on the server once
   useEffect(() => {
-    if (props.value !== NEW_NOTE || starting.current || !canWrite) return;
-    starting.current = true;
-    void startNote().finally(() => {
+    if (props.value !== NEW_NOTE) {
       starting.current = false;
-    });
-  });
+      return;
+    }
+    if (starting.current || !canWrite) return;
+    starting.current = true;
+    startNew();
+  }, [props.value, canWrite]);
 
   const showList = !phone || selected === null;
   const showNote = selected !== null;
@@ -197,6 +209,7 @@ function Notebook(props: {
               note={selected}
               pins={pins}
               canWrite={canWrite}
+              held={held}
               onSaved={query.refresh}
               onDeleted={() => {
                 query.refresh();
@@ -275,6 +288,7 @@ function NotePane(props: {
   readonly note: DevNoteSummary;
   readonly pins: ReadonlyArray<{ boardId: string; featureId: string | null; noteId: string }>;
   readonly canWrite: boolean;
+  readonly held: Map<string, HeldText>;
   readonly onSaved: () => void;
   readonly onDeleted: () => void;
   readonly onOpenTask: (task: BoardTask) => void;
@@ -296,7 +310,9 @@ function NotePane(props: {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const editorRef = useRef<Editor | null>(null);
   // What the editor last held, kept apart from it so a save on close never reads a torn-down editor.
-  const latest = useRef<{ readonly title: string; readonly body: string } | null>(null);
+  const [heldAtOpen] = useState(() => props.held.get(props.note.id) ?? null);
+  const latest = useRef<HeldText | null>(heldAtOpen);
+  const initialHtml = heldAtOpen?.body ?? body.data?.body ?? null;
   const pending = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const linkRef = useRef(link);
@@ -444,7 +460,7 @@ function NotePane(props: {
           </Button>
         ) : null}
       </div>
-      {body.data === null ? (
+      {initialHtml === null ? (
         body.error !== null ? (
           <p className="p-4 text-destructive text-sm">{body.error}</p>
         ) : (
@@ -455,7 +471,7 @@ function NotePane(props: {
       ) : (
         <DevNoteEditor
           className="min-h-0 flex-1"
-          initialHtml={body.data.body}
+          initialHtml={initialHtml}
           onReady={(editor) => {
             editorRef.current = editor;
             hold(editor);

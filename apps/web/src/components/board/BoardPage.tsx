@@ -697,8 +697,8 @@ function BoardScreen(props: {
     />
   );
   const columns = props.mode === "tree" ? treeColumns(index, props.filter, tree.options) : [];
-  const openNotes = (value: string | undefined) =>
-    void navigate({ search: (previous) => ({ ...previous, notes: value }) });
+  const openNotes = (value: string | undefined, replace = false) =>
+    void navigate({ search: (previous) => ({ ...previous, notes: value }), replace });
   // Dev Notes are the owner's: a guest link has no notebook to open.
   const notebook = !canNotes ? null : (
     <DevNotesDialog
@@ -707,10 +707,18 @@ function BoardScreen(props: {
       index={index}
       value={props.notes}
       onValue={openNotes}
-      onOpenTask={(task) => {
-        openNotes(undefined);
-        openTask(task);
-      }}
+      // One navigation that closes the notebook and opens the task, so neither undoes the other.
+      onOpenTask={(task) =>
+        void navigate({
+          search: (previous) => ({
+            ...previous,
+            notes: undefined,
+            ...(task.level === 1
+              ? { task: task.id, open: undefined, tab: undefined }
+              : { open: task.id, tab: undefined }),
+          }),
+        })
+      }
     />
   );
 

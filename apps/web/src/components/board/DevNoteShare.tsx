@@ -30,7 +30,9 @@ function sharedText(editor: Editor): string {
   const { from, to, empty } = editor.state.selection;
   return (
     empty ? editor.getText({ blockSeparator: "\n" }) : editor.state.doc.textBetween(from, to, "\n")
-  ).trim();
+  )
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /**

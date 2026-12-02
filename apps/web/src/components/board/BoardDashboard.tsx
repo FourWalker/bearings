@@ -660,6 +660,38 @@ export function BoardDashboard(props: {
     </Card>
   );
 
+  // Threads halted on the person: the side panel lists them too, but it starts closed here.
+  const needsYouCard =
+    props.panel.needsYou.length === 0 ? null : (
+      <Card
+        title={gt("Needs you")}
+        actions={
+          <span className={cn("rounded-full bg-muted px-2 text-2xs", PLAIN)}>
+            {props.panel.needsYou.length}
+          </span>
+        }
+      >
+        <div>
+          {props.panel.needsYou.map(({ chat, task, attention: wants }) =>
+            attentionRow({
+              key: `needs:${chat.sessionId}`,
+              dot: "needs",
+              label:
+                wants.kind === "needs"
+                  ? wants.why === "approval"
+                    ? gt("Waiting for your approval")
+                    : gt("Waiting for your answer")
+                  : gt("Stopped on an error"),
+              text: task?.title ?? (chat.title || gt("New chat")),
+              detail: task !== null && chat.title ? chat.title : "",
+              action: gt("Open thread"),
+              onAction: () => props.onOpenThread(chat),
+            }),
+          )}
+        </div>
+      </Card>
+    );
+
   const levelLabel = (level: 1 | 2 | 3) =>
     level === 1 ? gt("Feature") : level === 2 ? gt("Module") : gt("Task");
   const pinned = pinnedChats(
@@ -813,6 +845,7 @@ export function BoardDashboard(props: {
             featureId={null}
             onOpen={props.onOpenNotes}
           />
+          {needsYouCard}
           {attention}
           {starredCard}
           {threadsCard}

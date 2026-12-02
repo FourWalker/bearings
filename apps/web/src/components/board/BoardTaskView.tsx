@@ -699,6 +699,15 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
           )}
         </section>
         <section className="grid content-start gap-2">
+          {props.onOpenNotes !== undefined ? (
+            <DevNotesCard
+              environmentId={props.environmentId}
+              board={props.board}
+              index={index}
+              featureId={task.id}
+              onOpen={props.onOpenNotes}
+            />
+          ) : null}
           <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
             <T>Mandatory</T>
           </h3>
@@ -1792,15 +1801,6 @@ function SideColumn(
   const flags = flagsOf(index, task);
   return (
     <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
-      {task.level === 1 && props.onOpenNotes !== undefined ? (
-        <DevNotesCard
-          environmentId={props.environmentId}
-          board={props.board}
-          index={index}
-          featureId={task.id}
-          onOpen={props.onOpenNotes}
-        />
-      ) : null}
       <Card title={gt("Last action")}>
         {last === null ? (
           <Muted>
