@@ -21,6 +21,8 @@ import {
   ownerHolderOf,
   tagsOf,
 } from "./board.logic";
+import { PhaseLabel, PhasePlanLine } from "./BoardPhaseLine";
+import { isPhased, phaseRows } from "./boardPhase.logic";
 import { TackPerch } from "./BoardTack";
 import { type TreeStamp, stampOf } from "./boardTree.logic";
 
@@ -620,7 +622,11 @@ export function BoardNote(props: {
       {task.description ? (
         <p className="line-clamp-2 text-xs opacity-80">{task.description}</p>
       ) : null}
-      <PlanLine task={task} showEmpty />
+      {isPhased(task) ? (
+        <PhasePlanLine index={index} task={task} />
+      ) : (
+        <PlanLine task={task} showEmpty />
+      )}
       <div className="flex flex-wrap gap-1.5 text-xs">
         {task.steps.total > 0 ? (
           <span className="rounded-full bg-foreground/10 px-2 py-px">
@@ -756,12 +762,33 @@ export function BoardModuleNote(props: {
       <h3 data-board-note-title className="font-semibold leading-tight">
         {task.title}
       </h3>
-      <PlanLine task={task} showEmpty={false} />
+      {isPhased(task) ? (
+        <PhasePlanLine index={index} task={task} />
+      ) : (
+        <PlanLine task={task} showEmpty={false} />
+      )}
       {kids.length > 0 ? (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
-          {kids.map((kid) => (
-            <BoardTaskRow key={kid.id} index={index} task={kid} actions={props.actions} />
-          ))}
+          {isPhased(task)
+            ? phaseRows(index, task).map((row) => {
+                const shown = kids.filter((kid) => kid.phaseId === row.phase.id);
+                return shown.length === 0 ? null : (
+                  <div key={row.phase.id} className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+                    <PhaseLabel row={row} />
+                    {shown.map((kid) => (
+                      <BoardTaskRow key={kid.id} index={index} task={kid} actions={props.actions} />
+                    ))}
+                  </div>
+                );
+              })
+            : null}
+          {kids
+            .filter(
+              (kid) => !isPhased(task) || !(task.phases ?? []).some((p) => p.id === kid.phaseId),
+            )
+            .map((kid) => (
+              <BoardTaskRow key={kid.id} index={index} task={kid} actions={props.actions} />
+            ))}
         </div>
       ) : null}
       <NoteTimes task={task} last />

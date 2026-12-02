@@ -12,7 +12,7 @@ import { T, useGT } from "gt-react";
 import { ArrowLeftIcon, MessageSquarePlusIcon, XIcon } from "lucide-react";
 
 import { BoardPinToggle } from "./BoardPinBar";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { Badge } from "~/components/ui/badge";
@@ -76,6 +76,9 @@ import {
   useBoardEdit,
 } from "./BoardTaskEditors";
 import { BoardTaskTack } from "./BoardTaskTack";
+import { Card, Muted } from "./BoardCard";
+import { FlowCard, PhaseChip, PhaseSections, PhasesCard, WhereCard } from "./BoardPhases";
+import { homePhaseOf, isPhased, resumeOf } from "./boardPhase.logic";
 import { PlotterCardDraw } from "./PlotterCardDraw";
 import { useTaskTackSize } from "./useTaskChat";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
@@ -179,7 +182,7 @@ export function BoardTaskView(props: BoardTaskViewProps) {
     if (which === "overview") return <OverviewTab {...props} onTab={setTab} />;
     if (which === "threads")
       return <ThreadsTab {...props} detail={data} rollUp={master} onOpenHere={openHere} />;
-    if (which === "subtasks") return <SubtasksTab {...props} />;
+    if (which === "subtasks") return <SubtasksTab {...props} onTab={setTab} />;
     if (data === null)
       return detail.error !== null ? (
         <p className="text-destructive text-sm">{detail.error}</p>
@@ -299,6 +302,7 @@ function TaskHeader(props: BoardTaskViewProps & { readonly detail: BoardTaskDeta
           ))
         )}
         <Badge variant="outline">{levelLabel(task)}</Badge>
+        <PhaseChip index={index} task={task} />
         {task.goal !== null ? (
           <Badge variant={task.goal.status === "paused" ? "warning" : "info"}>
             {task.goal.status === "paused"
@@ -417,35 +421,6 @@ function useLevelLabel(index: BoardIndex) {
   };
 }
 
-function Card(props: {
-  readonly title?: ReactNode;
-  readonly actions?: ReactNode;
-  readonly className?: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <section
-      data-board-card
-      className={cn("grid gap-2 rounded-lg border bg-card p-3", props.className)}
-    >
-      {props.title !== undefined ? (
-        <h3
-          data-board-card-title
-          className="flex items-center justify-between gap-2 font-medium text-muted-foreground text-xs uppercase tracking-wide"
-        >
-          <span>{props.title}</span>
-          {props.actions}
-        </h3>
-      ) : null}
-      {props.children}
-    </section>
-  );
-}
-
-function Muted(props: { readonly children: ReactNode }) {
-  return <p className="text-muted-foreground text-sm">{props.children}</p>;
-}
-
 function Markdown(props: { readonly text: string; readonly environmentId: EnvironmentId }) {
   return (
     <ChatMarkdown
@@ -498,6 +473,93 @@ function ContinueButton(props: {
   );
 }
 
+/** Where to pick the work up: the unfinished item under this one that was worked on last. */
+function ContinueCard(props: BoardTaskViewProps) {
+  const gt = useGT();
+  const { index, task } = props;
+  const working = chatsForView(index, task, true).filter(
+    ({ chat }) => chat.live === "working",
+  ).length;
+  const resume = resumeOf(index, task);
+  const title = gt("Continue working");
+  const countLabel = (
+    <span className="normal-case tracking-normal">
+      {gt("{count} working threads", { count: working })}
+    </span>
+  );
+  if (resume === null)
+    return (
+      <Card title={title} actions={countLabel}>
+        <Muted>{task.lastAction ? task.lastAction.text : gt("Nothing started yet.")}</Muted>
+        <div>
+          <ContinueButton targets={props.continueTargets} onContinue={props.onContinue} />
+        </div>
+      </Card>
+    );
+  const phase = homePhaseOf(index, resume);
+  const chat = resume.chats
+    .filter((c) => c.threadId !== null)
+    .toSorted((a, b) => b.updatedAt - a.updatedAt)[0];
+  const path = ancestorsOf(index, resume)
+    .map((a) => a.title)
+    .join(" › ");
+  return (
+    <Card title={title} actions={countLabel}>
+      <div>
+        <button
+          type="button"
+          className="text-start font-semibold text-base hover:underline"
+          onClick={() => props.actions.onOpenTask(resume)}
+        >
+          {resume.title}
+        </button>
+        <p className="text-muted-foreground text-xs">
+          {path}
+          {phase !== null
+            ? ` · ${gt("Phase {n}: {name}", { n: phase.n, name: phase.phase.name })}`
+            : ""}
+        </p>
+      </div>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+        <dt className="text-muted-foreground">{gt("Last action")}</dt>
+        <dd>
+          {resume.lastAction ? (
+            <>
+              {resume.lastAction.text}{" "}
+              <span className="text-muted-foreground text-xs">
+                · {resume.lastAction.workspaceLabel} ·{" "}
+                {formatRelativeTimeLabel(iso(resume.lastAction.at))}
+              </span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">{gt("Nothing yet")}</span>
+          )}
+        </dd>
+        <dt className="text-muted-foreground">{gt("Next step")}</dt>
+        <dd>
+          {resume.next !== null ? (
+            <>
+              <span className="font-mono text-xs">{resume.next.id}</span> {resume.next.text}
+            </>
+          ) : (
+            <span className="text-muted-foreground">{gt("No plan yet")}</span>
+          )}
+        </dd>
+      </dl>
+      <div className="flex flex-wrap gap-2">
+        {chat !== undefined ? (
+          <Button size="sm" onClick={() => props.onOpenThread(chat)}>
+            {gt("Resume thread")}
+          </Button>
+        ) : null}
+        <Button size="sm" variant="outline" onClick={() => props.actions.onOpenTask(resume)}>
+          {gt("Open task")}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 /** Master task overview: modules and their tasks · threads · must-dos and to-dos. */
 function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) => void }) {
   const gt = useGT();
@@ -534,32 +596,23 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
       ))
     );
   };
-  const working = chats.filter(({ chat }) => chat.live === "working").length;
+  const moduleNotes = (list: ReadonlyArray<BoardTask>) => (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] items-start gap-3">
+      {list.map((module) => (
+        <BoardModuleNote key={module.id} index={index} task={module} actions={props.actions} />
+      ))}
+    </div>
+  );
   return (
     <div className="grid gap-4">
-      <div className="grid gap-3 @2xl/task:grid-cols-3">
-        <Card title={gt("Planned work")}>
-          <button
-            type="button"
-            className="text-start text-sm hover:underline"
-            onClick={() => props.onTab("plan")}
-          >
-            {task.next ? `${task.next.id} ${task.next.text}` : gt("Open plan")}
-          </button>
-        </Card>
-        <Card title={gt("Current activity")}>
-          <p className="text-sm">{gt("{count} working threads", { count: working })}</p>
-          {task.lastAction ? <Muted>{task.lastAction.text}</Muted> : null}
-        </Card>
-        <Card title={gt("Recorded results")}>
-          <button
-            type="button"
-            className="text-start text-sm hover:underline"
-            onClick={() => props.onTab("handoff")}
-          >
-            {gt("{done} of {total} plan steps complete", task.steps)}
-          </button>
-        </Card>
+      <div className="grid items-start gap-3 @3xl/task:grid-cols-[minmax(0,1.05fr)_minmax(0,1.95fr)]">
+        <ContinueCard {...props} />
+        <WhereCard
+          index={index}
+          task={task}
+          onTab={props.onTab}
+          onOpenTask={props.actions.onOpenTask}
+        />
       </div>
       <div className="grid gap-4 @4xl/task:grid-cols-[3fr_1fr_1fr]">
         <section className="grid content-start gap-3">
@@ -572,23 +625,18 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
                 <T>No modules yet. Ask the planning thread to break the master plan down.</T>
               </Muted>
             </Card>
+          ) : isPhased(task) ? (
+            <PhaseSections index={index} task={task} render={moduleNotes} />
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] items-start gap-3">
-              {modules.map((module) => (
-                <BoardModuleNote
-                  key={module.id}
-                  index={index}
-                  task={module}
-                  actions={props.actions}
-                />
-              ))}
-            </div>
+            moduleNotes(modules)
           )}
-          <AddRow
-            placeholder={gt("New module…")}
-            button={gt("Add module")}
-            onAdd={(title) => edit({ op: "createChild", title })}
-          />
+          {isPhased(task) ? null : (
+            <AddRow
+              placeholder={gt("New module…")}
+              button={gt("Add module")}
+              onAdd={(title) => edit({ op: "createChild", title })}
+            />
+          )}
           <Card
             title={gt("Linked tasks ({count})", { count: externalLinksOf(index, task).length })}
           >
@@ -810,11 +858,54 @@ function ThreadsTab(
   );
 }
 
-function SubtasksTab(props: BoardTaskViewProps) {
+function SubtasksTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) => void }) {
   const gt = useGT();
   const { index, task } = props;
   const { edit } = useBoardEdit();
   const kids = index.kidsOf(task.id);
+  const cards = (list: ReadonlyArray<BoardTask>) =>
+    list.map((kid) => (
+      <button
+        key={kid.id}
+        type="button"
+        className="grid gap-1 rounded-lg border bg-card p-3 text-start hover:bg-accent"
+        onClick={() => props.actions.onOpenTask(kid)}
+      >
+        <span className="flex items-center gap-2">
+          <BoardDotMark dot={dotOf(index, kid)} />
+          <span className="min-w-0 flex-1 truncate font-medium text-sm">{kid.title}</span>
+          <Badge variant="outline">
+            {kid.status === "active"
+              ? gt("active")
+              : kid.status === "paused"
+                ? gt("paused")
+                : gt("done")}
+          </Badge>
+        </span>
+        {kid.description ? (
+          <span className="text-muted-foreground text-sm">{kid.description}</span>
+        ) : null}
+        <span className="text-muted-foreground text-xs">
+          {kid.next !== null
+            ? gt("Next: {id} – {text}", { id: kid.next.id, text: kid.next.text })
+            : kid.steps.total > 0
+              ? gt("All steps done")
+              : gt("No plan yet")}
+        </span>
+      </button>
+    ));
+  if (isPhased(task))
+    return (
+      <>
+        <WhereCard
+          index={index}
+          task={task}
+          onTab={props.onTab}
+          onOpenTask={props.actions.onOpenTask}
+        />
+        <PhaseSections index={index} task={task} render={cards} />
+      </>
+    );
   const adder =
     task.level < 3 ? (
       <AddRow
@@ -841,36 +932,7 @@ function SubtasksTab(props: BoardTaskViewProps) {
   return (
     <>
       {adder}
-      {kids.map((kid) => (
-        <button
-          key={kid.id}
-          type="button"
-          className="grid gap-1 rounded-lg border bg-card p-3 text-start hover:bg-accent"
-          onClick={() => props.actions.onOpenTask(kid)}
-        >
-          <span className="flex items-center gap-2">
-            <BoardDotMark dot={dotOf(index, kid)} />
-            <span className="min-w-0 flex-1 truncate font-medium text-sm">{kid.title}</span>
-            <Badge variant="outline">
-              {kid.status === "active"
-                ? gt("active")
-                : kid.status === "paused"
-                  ? gt("paused")
-                  : gt("done")}
-            </Badge>
-          </span>
-          {kid.description ? (
-            <span className="text-muted-foreground text-sm">{kid.description}</span>
-          ) : null}
-          <span className="text-muted-foreground text-xs">
-            {kid.next !== null
-              ? gt("Next: {id} – {text}", { id: kid.next.id, text: kid.next.text })
-              : kid.steps.total > 0
-                ? gt("All steps done")
-                : gt("No plan yet")}
-          </span>
-        </button>
-      ))}
+      {cards(kids)}
     </>
   );
 }
@@ -891,6 +953,10 @@ function PlanTab(
   const next = steps.find((step) => !step.done) ?? null;
   return (
     <>
+      {task.level < 3 ? <FlowCard task={task} /> : null}
+      {isPhased(task) ? (
+        <PhasesCard index={index} task={task} onOpenTask={props.actions.onOpenTask} />
+      ) : null}
       <Card
         title={
           task.level === 1
@@ -930,16 +996,16 @@ function PlanTab(
           </MarkdownEditor>
         )}
       </Card>
-      <Card title={gt("Plan · phases")}>
+      <Card title={gt("Plan · steps")}>
         <MarkdownEditor
           value={detail.planMarkdown}
-          label={gt("Plan · phases")}
+          label={gt("Plan · steps")}
           placeholder={gt("## Phase A: Name\n- [ ] A1 First step\n- [ ] A2 Second step")}
           onSave={(markdown) => edit({ op: "savePlan", markdown })}
         >
           {steps.length === 0 ? (
             <Muted>
-              <T>No phase checklist yet.</T>
+              <T>No step checklist yet.</T>
             </Muted>
           ) : (
             <>

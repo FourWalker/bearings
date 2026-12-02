@@ -159,9 +159,9 @@ describe("editTask", () => {
     // An existing item loads as Standard with no phases and no migration.
     expect(await viewed("billing")).toMatchObject({ flow: "standard", phases: [], phaseId: null });
 
-    await edit("billing", { op: "setFlow", flow: "phases" });
     for (const name of ["Design", "Build", "Rollout"])
       await edit("billing", { op: "addPhase", name, goal: `${name} goal`, doneWhen: "checked" });
+    await edit("billing", { op: "setFlow", flow: "phases" });
     const [design, build, rollout] = (await task("billing")).phases ?? [];
     if (!design || !build || !rollout) throw new Error("three phases expected");
     for (const [kid, phase] of [
@@ -207,13 +207,21 @@ describe("editTask", () => {
     await edit("billing", { op: "setFlow", flow: "standard" });
     expect(await task("billing")).toMatchObject({ phases: [{ name: "Again" }] });
     expect((await task("billing")).flow).toBeUndefined();
+
+    // Phases flow with no phase yet starts "Phase 1" holding every child.
+    await createTask(store, "nefx", { title: "Payouts" }, actor);
+    const ledger = await createTask(store, "nefx", { title: "Ledger", parentId: "payouts" }, actor);
+    await edit("payouts", { op: "setFlow", flow: "phases" });
+    const [first] = (await task("payouts")).phases ?? [];
+    expect(first?.name).toBe("Phase 1");
+    expect((await task(ledger.id)).phaseId).toBe(first?.id);
   });
 
   it("gives new work a home phase and re-picks it when the work moves", async () => {
     await createTask(store, "nefx", { title: "Billing" }, actor);
-    await edit("billing", { op: "setFlow", flow: "phases" });
     for (const name of ["Design", "Build", "Rollout"])
       await edit("billing", { op: "addPhase", name });
+    await edit("billing", { op: "setFlow", flow: "phases" });
     const [design, build, rollout] = (await task("billing")).phases ?? [];
     if (!design || !build || !rollout) throw new Error("three phases expected");
 
@@ -269,9 +277,9 @@ describe("editTask", () => {
 
   it("keeps the current phase until the owner closes it, and a closed phase reopens", async () => {
     await createTask(store, "nefx", { title: "Billing" }, actor);
-    await edit("billing", { op: "setFlow", flow: "phases" });
     for (const name of ["Schema", "Consumers", "Rollout"])
       await edit("billing", { op: "addPhase", name });
+    await edit("billing", { op: "setFlow", flow: "phases" });
     const [schema, consumers, rollout] = (await task("billing")).phases ?? [];
     if (!schema || !consumers || !rollout) throw new Error("three phases expected");
     await edit("billing", { op: "createChild", title: "Fields" });

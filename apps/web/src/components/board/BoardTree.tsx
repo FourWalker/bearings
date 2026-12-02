@@ -13,6 +13,8 @@ import { useLocalStorage } from "~/hooks/useLocalStorage";
 
 import type { BoardIndex } from "./board.logic";
 import { type BoardNoteActions, BoardModuleNote, BoardNote } from "./BoardNotes";
+import { PhaseLabel } from "./BoardPhaseLine";
+import { type PhaseRow, isPhased, phaseRows } from "./boardPhase.logic";
 import { ChoiceSelect } from "./BoardTaskEditors";
 import {
   type TreeColumn,
@@ -213,7 +215,13 @@ export function BoardTreeColumns(props: {
             }}
           />
           <div className="mt-3 grid grid-cols-[minmax(0,1fr)]">
-            {column.modules.map((entry) => {
+            {phasedModules(index, column).map((entry) => {
+              if ("row" in entry)
+                return (
+                  <div key={`phase-${entry.row.phase.id}`} className="ms-3 mt-2">
+                    <PhaseLabel row={entry.row} />
+                  </div>
+                );
               const open = entry.forcedOpen || tree.open.has(entry.task.id);
               return (
                 <div
@@ -246,6 +254,23 @@ export function BoardTreeColumns(props: {
       ))}
     </div>
   );
+}
+
+/** A Phases feature's modules in phase order, each phase led by its label. */
+function phasedModules(
+  index: BoardIndex,
+  column: TreeColumn,
+): ReadonlyArray<TreeColumn["modules"][number] | { readonly row: PhaseRow }> {
+  if (!isPhased(column.root)) return column.modules;
+  const rows = phaseRows(index, column.root);
+  const ids = new Set(rows.map((row) => row.phase.id));
+  return [
+    ...rows.flatMap((row) => {
+      const mods = column.modules.filter((entry) => entry.task.phaseId === row.phase.id);
+      return mods.length > 0 ? [{ row }, ...mods] : [];
+    }),
+    ...column.modules.filter((entry) => !entry.task.phaseId || !ids.has(entry.task.phaseId)),
+  ];
 }
 
 const ReviewSchema = Schema.Struct({

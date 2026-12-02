@@ -1042,8 +1042,20 @@ async function editPhases(
   let message = "Saved.";
   switch (edit.op) {
     case "setFlow":
-      if (edit.flow === "phases") task.flow = "phases";
-      else delete task.flow;
+      if (edit.flow === "phases") {
+        task.flow = "phases";
+        if (!task.phases?.length)
+          task.phases = [
+            { id: newId(store, "ph-", false, 99), name: "Phase 1", goal: "", doneWhen: "" },
+          ];
+        // Children with no phase of this item go to its current phase, so none is left out.
+        const home = currentPhase(task) ?? task.phases[0];
+        for (const kid of await store.childrenOf(boardId, task.id))
+          if (home && !task.phases.some((p) => p.id === kid.phaseId)) {
+            kid.phaseId = home.id;
+            await store.saveTask(boardId, kid, false);
+          }
+      } else delete task.flow;
       message = edit.flow === "phases" ? "Phases flow." : "Standard flow; its phases are kept.";
       break;
     case "addPhase": {
