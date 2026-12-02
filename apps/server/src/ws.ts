@@ -2066,6 +2066,7 @@ export const layerWsRpc = (
         [WS_METHODS.boardTaskDetail]: (input) => boards.taskDetail(input),
         [WS_METHODS.boardBranchStatus]: (input) =>
           boards.branchStatus(input, (cwd) => vcsStatusBroadcaster.getStatus({ cwd })),
+        [WS_METHODS.boardDashboard]: (input) => boards.dashboard(input),
         [WS_METHODS.boardEditTask]: (input) => boards.editTask(input),
         [WS_METHODS.boardCreateTask]: (input) => boards.createTask(input),
         [WS_METHODS.boardSettings]: (input) => boards.settings(input),

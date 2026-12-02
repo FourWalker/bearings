@@ -331,9 +331,150 @@ export const BoardBranchStatus = Schema.Struct({
 });
 export type BoardBranchStatus = typeof BoardBranchStatus.Type;
 
-/** One task's documents, read when its task view opens: the texts the board screen leaves out. */
 const Level = Schema.Literals([1, 2, 3]);
 const TaskRef = Schema.Struct({ id: Schema.String, title: Schema.String });
+const PlanStep = Schema.Struct({ id: Schema.String, text: Schema.String });
+
+/** `seen`: the page is in view, so the read counts as a visit for "since you were last here". */
+export const BoardDashboardInput = Schema.Struct({
+  boardId: Schema.String,
+  seen: Schema.Boolean,
+});
+export type BoardDashboardInput = typeof BoardDashboardInput.Type;
+
+const DashboardWork = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  level: Level,
+  /** Its ancestors, the feature first. */
+  path: Schema.Array(TaskRef),
+  phase: Schema.NullOr(Schema.Struct({ n: Schema.Number, of: Schema.Number, name: Schema.String })),
+  lastAction: Schema.NullOr(
+    Schema.Struct({ text: Schema.String, at: Schema.Number, workspaceLabel: Schema.String }),
+  ),
+  next: Schema.NullOr(PlanStep),
+  chat: Schema.NullOr(BoardChat),
+});
+
+const DashboardBranch = Schema.Struct({
+  featureId: Schema.String,
+  feature: Schema.String,
+  name: Schema.String,
+  branch: Schema.String,
+  /** read: a kept live read; checkpoint: what a thread recorded; none: state unknown. */
+  source: Schema.Literals(["read", "checkpoint", "none"]),
+  head: Schema.String,
+  subject: Schema.NullOr(Schema.String),
+  pushed: Schema.NullOr(Schema.String),
+  ahead: Schema.NullOr(Schema.Number),
+  dirty: Schema.NullOr(Schema.Number),
+  pr: Schema.NullOr(BoardBranchPr),
+  workspace: Schema.NullOr(Schema.String),
+  at: Schema.Number,
+  tasks: Schema.Number,
+});
+
+/**
+ * Everything the board's Dashboard shows, in one read with no model call. Branch facts are the
+ * last kept read or checkpoint: "Check now" on a feature's branches refreshes them.
+ */
+export const BoardDashboard = Schema.Struct({
+  at: Schema.Number,
+  since: Schema.Struct({
+    at: Schema.Number,
+    /** No earlier visit: the counts cover the last day. */
+    first: Schema.Boolean,
+    finished: Schema.Number,
+    blockersCleared: Schema.Number,
+    decisionsAsked: Schema.Number,
+    decisionsSettled: Schema.Number,
+    phasesClosed: Schema.Number,
+    softReleases: Schema.Number,
+    notPushed: Schema.Number,
+    added: Schema.Array(
+      Schema.Struct({
+        featureId: Schema.String,
+        feature: Schema.String,
+        phase: Schema.NullOr(Schema.String),
+        count: Schema.Number,
+      }),
+    ),
+  }),
+  resume: Schema.NullOr(DashboardWork),
+  also: Schema.Array(DashboardWork),
+  attention: Schema.Array(
+    Schema.Struct({
+      kind: Schema.Literals(["decision", "blockerCleared", "handoff"]),
+      at: Schema.Number,
+      taskId: Schema.String,
+      title: Schema.String,
+      path: Schema.Array(TaskRef),
+      decision: Schema.NullOr(
+        Schema.Struct({
+          id: Schema.String,
+          title: Schema.String,
+          type: BoardDecisionType,
+          raisedFrom: Schema.NullOr(TaskRef),
+        }),
+      ),
+      blocker: Schema.NullOr(TaskRef),
+      handoff: Schema.NullOr(Schema.Struct({ from: Schema.String, released: Schema.String })),
+      next: Schema.NullOr(PlanStep),
+    }),
+  ),
+  attentionCount: Schema.Number,
+  features: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      title: Schema.String,
+      kind: Schema.Literals(["feature", "backlog"]),
+      status: Schema.Literals(["active", "paused", "done"]),
+      starredAt: Schema.NullOr(Schema.Number),
+      lastActionAt: Schema.Number,
+      phases: Schema.Array(Schema.Literals(["closed", "current", "next", "later"])),
+      phase: Schema.NullOr(Schema.Struct({ n: Schema.Number, name: Schema.String })),
+      done: Schema.Number,
+      total: Schema.Number,
+      open: Schema.Array(TaskRef),
+      openCount: Schema.Number,
+      branches: Schema.Struct({
+        count: Schema.Number,
+        notPushed: Schema.Number,
+        uncommitted: Schema.Number,
+        prOpen: Schema.Number,
+      }),
+    }),
+  ),
+  notRemote: Schema.Array(DashboardBranch),
+  notRemoteCount: Schema.Number,
+  branchesCheckedAt: Schema.NullOr(Schema.Number),
+  starred: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      title: Schema.String,
+      level: Level,
+      path: Schema.Array(TaskRef),
+    }),
+  ),
+  threads: Schema.Array(BoardChat),
+  finished: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      title: Schema.String,
+      level: Level,
+      bug: Schema.Boolean,
+      at: Schema.Number,
+      path: Schema.Array(TaskRef),
+      proof: Schema.Literals(["reviewed", "review-failed", "check-passed", "check-failed", "none"]),
+      notPushed: Schema.NullOr(Schema.Number),
+      pr: Schema.NullOr(BoardBranchPr),
+      softRelease: Schema.NullOr(Schema.String),
+    }),
+  ),
+});
+export type BoardDashboard = typeof BoardDashboard.Type;
+
+/** One task's documents, read when its task view opens: the texts the board screen leaves out. */
 export const BoardTaskDetail = Schema.Struct({
   /** The master implementation plan of the task's master task (its own, for a master task). */
   masterPlan: Schema.String,

@@ -156,16 +156,24 @@ describe("the board activity record", () => {
   });
 
   it("stays within its size limit, keeping the newest entries", async () => {
-    const blank = await (async () => {
-      await add("Seed");
-      return task("seed");
-    })();
-    for (let n = 0; n < ACTIVITY_KEPT + 12; n++)
+    await add("Seed");
+    const blank = await task("seed");
+    // A record already at its limit: every new entry pushes the oldest one out.
+    await store.writeJson(
+      store.activityPath("nefx"),
+      Array.from({ length: ACTIVITY_KEPT }, (_, n) => ({
+        at: n,
+        kind: "created",
+        taskId: `old${n}`,
+        title: `Old ${n}`,
+      })),
+    );
+    for (let n = 0; n < 12; n++)
       await store.saveTask("nefx", { ...blank, id: `t${n}`, title: `Task ${n}` });
     const record = await store.readActivity("nefx");
     expect(record).toHaveLength(ACTIVITY_KEPT);
-    expect(record.at(-1)?.taskId).toBe(`t${ACTIVITY_KEPT + 11}`);
-    expect(record[0]?.taskId).toBe("t12");
+    expect(record.at(-1)?.taskId).toBe("t11");
+    expect(record[0]?.taskId).toBe("old12");
   });
 
   it("keeps every entry when tasks are saved at the same moment", async () => {

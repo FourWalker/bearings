@@ -170,14 +170,15 @@ export class BoardStore {
   }
   private activityWrites: Promise<void> = Promise.resolve();
   /**
-   * Stamps a read of the board's Dashboard at `now` and returns the time "since you were last
-   * here" counts from (null on a first visit). Kept beside the boards, not in one: it is this
-   * install's person, not the board's state, and no thread reads it.
+   * The time "since you were last here" counts from (null before a second visit); `stamp` records
+   * a read of the Dashboard at `now`. Kept beside the boards, not in one: it is this install's
+   * person, not the board's state, and no thread reads it.
    */
-  async noteVisit(boardId: string, now: number): Promise<number | null> {
+  async noteVisit(boardId: string, now: number, stamp = true): Promise<number | null> {
     const path = `${this.home}/visits.json`;
     const read = await this.readJson<Record<string, Visit> | null>(path, null);
     const visits = read && typeof read === "object" ? read : {};
+    if (!stamp) return visits[boardId]?.since ?? null;
     const { visit, changed } = visitAt(visits[boardId] ?? null, now);
     if (changed) await this.writeJson(path, { ...visits, [boardId]: visit }).catch(() => {});
     return visit.since;

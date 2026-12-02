@@ -206,6 +206,8 @@ import {
   BoardTaskDetail,
   BoardTaskDetailInput,
   BoardBranchStatus,
+  BoardDashboard,
+  BoardDashboardInput,
   BoardView,
   BoardViewInput,
 } from "./board.ts";
@@ -750,6 +752,7 @@ export const WS_METHODS = {
   boardView: "board.view",
   boardTaskDetail: "board.taskDetail",
   boardBranchStatus: "board.branchStatus",
+  boardDashboard: "board.dashboard",
   boardEditTask: "board.editTask",
   boardCreateTask: "board.createTask",
   boardSettings: "board.settings",
@@ -1601,6 +1604,13 @@ const WsBoardTaskDetailRpc = Rpc.make(WS_METHODS.boardTaskDetail, {
 const WsBoardBranchStatusRpc = Rpc.make(WS_METHODS.boardBranchStatus, {
   payload: BoardTaskDetailInput,
   success: BoardBranchStatus,
+  error: BoardRpcError,
+});
+
+/** Project Board fork: everything the board's Dashboard shows, from board files alone. */
+const WsBoardDashboardRpc = Rpc.make(WS_METHODS.boardDashboard, {
+  payload: BoardDashboardInput,
+  success: BoardDashboard,
   error: BoardRpcError,
 });
 
@@ -2675,6 +2685,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBoardViewRpc,
   WsBoardTaskDetailRpc,
   WsBoardBranchStatusRpc,
+  WsBoardDashboardRpc,
   WsBoardEditTaskRpc,
   WsBoardCreateTaskRpc,
   WsBoardSettingsRpc,

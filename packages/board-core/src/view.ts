@@ -230,7 +230,7 @@ export interface BoardView {
 export const liveOf = (s: Pick<Session, "status" | "heartbeatAt">, now: number): BoardChatLive =>
   s.status === "ended" ? "ended" : now - (s.heartbeatAt || 0) > OFFLINE_MS ? "offline" : s.status;
 
-const chatOf = (s: Session, now: number): BoardViewChat => ({
+export const chatOf = (s: Session, now: number): BoardViewChat => ({
   sessionId: s.sessionId,
   title: s.title || s.lastPrompt?.split("\n")[0] || "",
   live: liveOf(s, now),

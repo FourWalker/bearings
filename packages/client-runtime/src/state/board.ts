@@ -55,6 +55,12 @@ export function createBoardEnvironmentAtoms<R, E>(
       label: "environment-data:board:branch-status",
       tag: WS_METHODS.boardBranchStatus,
     }),
+    /** The Dashboard's sections, read while it is open; it polls, so a cleared blocker shows unasked. */
+    dashboard: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:board:dashboard",
+      tag: WS_METHODS.boardDashboard,
+      refreshIntervalMs: 10_000,
+    }),
     /** One change to a task; the open board and task view refresh once it's saved. */
     editTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:board:edit-task",

@@ -24,6 +24,8 @@ import {
   type BoardTaskDetail,
   type BoardTaskDetailInput,
   type BoardBranchStatus,
+  type BoardDashboard,
+  type BoardDashboardInput,
   type BoardView,
   type GitManagerServiceError,
   type VcsStatusResult,
@@ -37,6 +39,7 @@ import {
   BoardEditError,
   type LiveCheckout,
   readBranchStatus,
+  readDashboard,
   base,
   createBoard as createNewBoard,
   createTask as createBoardTask,
@@ -86,6 +89,10 @@ export class BoardService extends Context.Service<
       input: BoardTaskDetailInput,
       checkout: (cwd: string) => Effect.Effect<VcsStatusResult, GitManagerServiceError>,
     ) => Effect.Effect<BoardBranchStatus, BoardReadError>;
+    /** Everything the Dashboard shows, from board files alone: no git and no model call. */
+    readonly dashboard: (
+      input: BoardDashboardInput,
+    ) => Effect.Effect<BoardDashboard, BoardReadError>;
     readonly editTask: (
       input: BoardEditTaskInput,
     ) => Effect.Effect<BoardEditResult, BoardEditFailure>;
@@ -304,6 +311,27 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
     if (status === null)
       return yield* new BoardReadError({ reason: "not-found", detail: "No such task." });
     return status satisfies BoardBranchStatus;
+  });
+
+  const dashboard = Effect.fn("BoardService.dashboard")(function* (input: BoardDashboardInput) {
+    const now = yield* Clock.currentTimeMillis;
+    const raw = yield* Effect.tryPromise({
+      try: () => readDashboard(store, input.boardId, now, input.seen),
+      catch: failed,
+    });
+    if (raw === null)
+      return yield* new BoardReadError({ reason: "not-found", detail: "No such board." });
+    // A chat's title and whether it is working come from this server's thread, as on the board.
+    const work = (item: (typeof raw.also)[number]) =>
+      resolve(item.chat === null ? [] : [item.chat]).pipe(
+        Effect.map((rows) => ({ ...item, chat: rows[0] ?? null })),
+      );
+    return {
+      ...raw,
+      resume: raw.resume === null ? null : yield* work(raw.resume),
+      also: yield* Effect.forEach(raw.also, work),
+      threads: (yield* resolve(raw.threads)).filter((chat) => chat.live !== "ended"),
+    } satisfies BoardDashboard;
   });
 
   // The person's edits, made in an app: one board at a time, so two quick edits to one task
@@ -647,6 +675,7 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
     view,
     taskDetail,
     branchStatus,
+    dashboard,
     editTask,
     createTask,
     settings,

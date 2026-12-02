@@ -386,3 +386,68 @@ it.effect("the person pauses and ends a Goal without its thread's help", () =>
     }).pipe(Effect.provide(layer));
   }),
 );
+
+it.effect("reads the Dashboard from board files and this server's threads alone", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.promise(() =>
+      NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "board-dashboard-")),
+    );
+    const ws = norm(NodePath.join(tmp, "nfx"));
+    const store = new BoardStore(NodePath.join(tmp, "board"), nodeIO);
+    yield* Effect.promise(async () => {
+      await store.saveRegistry({
+        version: 1,
+        boards: [{ id: "nefx", name: "NEFX", createdAt: 0, roots: [{ path: ws, label: "main" }] }],
+      });
+      const chat = new BoardChat(store, noGit);
+      await chat.open({
+        sessionId: "thread:running",
+        cwd: ws,
+        source: { kind: "t3-thread", threadId: "thread:running" },
+      });
+      await chat.turnStart("Payouts");
+      await chat.createTask({ title: "Refunds", topLevel: true });
+      await chat.createTask({ title: "Payouts", parentId: "refunds" });
+      const payouts = await store.loadTask("nefx", "payouts");
+      if (payouts)
+        await store.saveTask("nefx", {
+          ...payouts,
+          lastAction: {
+            text: "Wired the payout API",
+            sessionId: "thread:running",
+            workspaceLabel: "main",
+            at: 1_700_000_000_000,
+          },
+        });
+    });
+    const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
+      getThreadShell: (threadId) =>
+        Effect.succeed({
+          ...liveThreadShell(threadId),
+          title: "Payout API",
+          activeRunId: RunId.make("run:1"),
+        }),
+    });
+    // Threads and projects are all the service is given: the read has no way to call a model.
+    const layer = Layer.effect(BoardService.BoardService, BoardService.make(store, noGit)).pipe(
+      Layer.provide(Layer.merge(threads, projectsAt([]))),
+    );
+
+    yield* Effect.gen(function* () {
+      const boards = yield* BoardService.BoardService;
+      const dashboard = yield* boards.dashboard({ boardId: "nefx", seen: true });
+      // The chat to resume carries this server's thread title and whether it is working.
+      expect(dashboard.resume).toMatchObject({
+        id: "payouts",
+        path: [{ id: "refunds", title: "Refunds" }],
+        lastAction: { text: "Wired the payout API" },
+        chat: { threadId: ThreadId.make("thread:running"), title: "Payout API", live: "working" },
+      });
+      expect(dashboard.threads).toMatchObject([{ title: "Payout API", live: "working" }]);
+      expect(dashboard.features).toMatchObject([{ id: "refunds", done: 0, total: 1 }]);
+      expect(dashboard.since).toMatchObject({ first: true, notPushed: 0 });
+      const missing = yield* Effect.flip(boards.dashboard({ boardId: "nope", seen: false }));
+      expect(missing.reason).toBe("not-found");
+    }).pipe(Effect.provide(layer));
+  }),
+);
