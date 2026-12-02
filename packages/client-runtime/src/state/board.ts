@@ -55,6 +55,11 @@ export function createBoardEnvironmentAtoms<R, E>(
       label: "environment-data:board:branch-status",
       tag: WS_METHODS.boardBranchStatus,
     }),
+    /** The same read, run by hand: the Dashboard's "Check now" asks it for each feature. */
+    checkBranches: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:board:check-branches",
+      tag: WS_METHODS.boardBranchStatus,
+    }),
     /** The Dashboard's sections, read while it is open; it polls, so a cleared blocker shows unasked. */
     dashboard: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:board:dashboard",

@@ -66,6 +66,7 @@ import {
   type BoardTaskTab,
   type BoardViewMode,
   type RecommendationFilter,
+  BOARD_HOME_VIEW,
   boardPickupTargets,
   collisionsOf,
   indexBoard,
@@ -107,6 +108,7 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useBoardPanelOpen } from "./tackSettings";
 import { BoardSettingsButton } from "./BoardSettingsDialog";
 import { BoardCreateDialog } from "./BoardCreateDialog";
+import { BoardDashboard } from "./BoardDashboard";
 import { BoardGoals } from "./BoardGoals";
 import { BoardTaskView } from "./BoardTaskView";
 import { ChoiceSelect } from "./BoardTaskEditors";
@@ -239,7 +241,7 @@ export function BoardPage() {
         key={`${environmentId}:${board.id}`}
         board={board}
         environmentId={environmentId}
-        mode={search.view ?? "tree"}
+        mode={search.view ?? BOARD_HOME_VIEW}
         filter={search.filter ?? "active"}
         pageId={search.task ?? null}
         modalId={search.open ?? null}
@@ -511,7 +513,12 @@ function BoardScreen(props: {
   // because opening a task from the board sends it home.
   const [tackAwake, setTackAwake] = useState(false);
   const [pinnedId, setPinnedId] = useBoardPin(board.id);
-  const [panelOpen, setPanelOpen] = useBoardPanelOpen();
+  const [storedPanelOpen, setStoredPanelOpen] = useBoardPanelOpen();
+  // The Dashboard already says where things stand, so the panel starts closed on it each time the
+  // board opens; the stored choice is for the other views.
+  const [dashboardPanel, setDashboardPanel] = useState(false);
+  const panelOpen = props.mode === "dashboard" ? dashboardPanel : storedPanelOpen;
+  const setPanelOpen = props.mode === "dashboard" ? setDashboardPanel : setStoredPanelOpen;
   const tree = useBoardTree(board.id);
   const starred = board.tasks.filter((task) => task.starredAt !== null);
   const starReview = useStarReview(board.id, starred.length);
@@ -607,7 +614,9 @@ function BoardScreen(props: {
     void navigate({
       search: (previous) => ({
         ...previous,
-        ...("view" in patch ? { view: patch.view === "tree" ? undefined : patch.view } : {}),
+        ...("view" in patch
+          ? { view: patch.view === BOARD_HOME_VIEW ? undefined : patch.view }
+          : {}),
         ...("filter" in patch
           ? { filter: patch.filter === "active" ? undefined : patch.filter }
           : {}),
@@ -806,6 +815,7 @@ function BoardScreen(props: {
               onValueChange={(next) => {
                 const value = next[0];
                 if (
+                  value === "dashboard" ||
                   value === "tree" ||
                   value === "1" ||
                   value === "2" ||
@@ -817,6 +827,7 @@ function BoardScreen(props: {
                   setSearch({ view: value });
               }}
             >
+              <Toggle value="dashboard">{gt("Dashboard")}</Toggle>
               <Toggle value="tree">{gt("Tree")}</Toggle>
               <Toggle value="1">{gt("Level 1")}</Toggle>
               <Toggle value="2">{gt("Level 2")}</Toggle>
@@ -825,7 +836,7 @@ function BoardScreen(props: {
               <Toggle value="register">{gt("Register")}</Toggle>
               <Toggle value="goals">{gt("Goals")}</Toggle>
             </ToggleGroup>
-            {props.mode !== "register" && props.mode !== "goals" ? (
+            {props.mode !== "dashboard" && props.mode !== "register" && props.mode !== "goals" ? (
               <ToggleGroup
                 data-board-status-filter
                 aria-label={gt("Task status")}
@@ -862,7 +873,26 @@ function BoardScreen(props: {
       <div className="flex min-h-0 flex-1 flex-col @container/board lg:flex-row">
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <TackDropSurface tasks={board.tasks} className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
-            {props.mode === "register" ? (
+            {props.mode === "dashboard" ? (
+              <BoardDashboard
+                environmentId={props.environmentId}
+                board={board}
+                index={index}
+                panel={panel}
+                pinnedThreads={
+                  new Set(
+                    threads.flatMap((thread) =>
+                      thread.environmentId === props.environmentId && thread.pinnedAt
+                        ? [thread.id]
+                        : [],
+                    ),
+                  )
+                }
+                onOpenTask={openTask}
+                onOpenThread={props.onOpenThread}
+                onStar={actions.onStar}
+              />
+            ) : props.mode === "register" ? (
               <BoardRecommendations
                 key={board.id}
                 index={index}
@@ -989,6 +1019,7 @@ function BoardScreen(props: {
 
 /** The view toggles, in the order the masthead lists them. */
 const BOARD_VIEW_ORDER: ReadonlyArray<BoardViewMode> = [
+  "dashboard",
   "tree",
   "1",
   "2",

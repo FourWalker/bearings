@@ -9,8 +9,13 @@ import type {
   ProjectId,
 } from "@t3tools/contracts";
 
-/** The board app's views: a column per master task, one level at a time, or a column per service. */
-export type BoardViewMode = "tree" | "1" | "2" | "3" | "svc" | "register" | "goals";
+/**
+ * The board's views: the Dashboard it opens on, a column per master task, one level at a time, or
+ * a column per service.
+ */
+export type BoardViewMode = "dashboard" | "tree" | "1" | "2" | "3" | "svc" | "register" | "goals";
+/** The view a board link without one opens. */
+export const BOARD_HOME_VIEW: BoardViewMode = "dashboard";
 export type BoardFilter = "active" | "paused" | "done" | "all";
 export type BoardTaskTab =
   | "overview"
@@ -38,7 +43,16 @@ export interface BoardSearch {
   readonly recommendationFilter?: RecommendationFilter | undefined;
 }
 
-const VIEWS: ReadonlyArray<string> = ["tree", "1", "2", "3", "svc", "register", "goals"];
+const VIEWS: ReadonlyArray<string> = [
+  "dashboard",
+  "tree",
+  "1",
+  "2",
+  "3",
+  "svc",
+  "register",
+  "goals",
+];
 const FILTERS: ReadonlyArray<string> = ["active", "paused", "done", "all"];
 const TABS: ReadonlyArray<string> = [
   "overview",
