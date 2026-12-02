@@ -44,9 +44,9 @@ export function activityOf(prev: Task | null, next: Task, at: number): Activity[
   const out: Activity[] = [];
   if (!prev) out.push({ ...base, kind: "created" });
   if (next.status === "done" && prev?.status !== "done") out.push({ ...base, kind: "finished" });
-  const closedBefore = new Set(
-    (prev ? activePhases(prev) : []).filter((p) => p.closedAt).map((p) => p.id),
-  );
+  // From the stored phases, not the ones in force: Standard flow keeps them, and going back to
+  // Phases must not read as closing them again.
+  const closedBefore = new Set((prev?.phases ?? []).filter((p) => p.closedAt).map((p) => p.id));
   for (const phase of activePhases(next))
     if (phase.closedAt && !closedBefore.has(phase.id))
       out.push({ ...base, kind: "phaseClosed", ref: phase.id, detail: phase.name });
@@ -95,6 +95,14 @@ export function blockersClearedBy(
   });
 }
 
+/** Whether `value` read from the record's file is an entry; anything else in it is skipped. */
+export const isActivity = (value: unknown): value is Activity =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as Activity).at === "number" &&
+  typeof (value as Activity).kind === "string" &&
+  typeof (value as Activity).taskId === "string";
+
 /** The record with `added` at its end, cut to the newest `ACTIVITY_KEPT`. */
 export const withActivity = (
   record: ReadonlyArray<Activity>,
@@ -122,13 +130,22 @@ export function visitAt(
   visit: Visit | null,
   now: number,
 ): { readonly visit: Visit; readonly changed: boolean } {
-  if (!visit) return { visit: { seenAt: now, since: null }, changed: true };
+  if (!visit || !Number.isFinite(visit.seenAt))
+    return { visit: { seenAt: now, since: null }, changed: true };
   if (now - visit.seenAt > VISIT_GAP_MS)
     return { visit: { seenAt: now, since: visit.seenAt }, changed: true };
   if (now - visit.seenAt >= VISIT_STAMP_MS)
     return { visit: { ...visit, seenAt: now }, changed: true };
   return { visit, changed: false };
 }
+
+/** The mark a read at `now` counts from without being a visit itself (a hidden window, a briefing). */
+export const visitMark = (visit: Visit | null, now: number): number | null =>
+  !visit || !Number.isFinite(visit.seenAt)
+    ? null
+    : now - visit.seenAt > VISIT_GAP_MS
+      ? visit.seenAt
+      : visit.since;
 
 export interface ActivitySince {
   readonly finished: number;
@@ -204,9 +221,17 @@ export function activitySince(
       case "finished":
         if (task.status === "done") counts.finished++;
         break;
-      case "blockerCleared":
-        if (task.status !== "done") counts.blockersCleared++;
+      case "blockerCleared": {
+        const blockers = (task.links ?? []).filter((l) => l.type === "blocked_by");
+        // Still true: the link stands, that blocker is still done, and no other one is open.
+        if (
+          task.status !== "done" &&
+          blockers.some((l) => l.to === entry.ref) &&
+          blockers.every((l) => byId.get(l.to)?.status === "done" || !byId.has(l.to))
+        )
+          counts.blockersCleared++;
         break;
+      }
       case "decisionAsked":
         if (decision?.status === "open") counts.decisionsAsked++;
         break;

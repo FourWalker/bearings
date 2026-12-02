@@ -8,8 +8,10 @@ import {
   type Activity,
   activityOf,
   blockersClearedBy,
+  isActivity,
   type Visit,
   visitAt,
+  visitMark,
   withActivity,
 } from "./activity.ts";
 import { type BoardClock, type BoardIO, systemClock } from "./io.ts";
@@ -70,6 +72,13 @@ export function findBoard(reg: Registry, cwd: string): { board: Board; root: Roo
         best = { board: b, root: r };
   return best;
 }
+
+// One append at a time per record file, whichever store in the process makes it: the server runs
+// several stores over one board home.
+const activityQueues = new Map<string, Promise<void>>();
+
+const isTask = (value: unknown): value is Task =>
+  typeof value === "object" && value !== null && typeof (value as Task).id === "string";
 
 export class BoardStore {
   readonly home: string;
@@ -139,10 +148,37 @@ export class BoardStore {
   async saveTask(boardId: string, t: Task, touch = true): Promise<void> {
     if (touch) t.updatedAt = this.clock.now();
     const path = `${this.taskDir(boardId, t.id)}/task.json`;
-    const before = await this.readJson<Task | null>(path, null);
+    const before = await this.readForUpdate(path);
     await this.writeJson(path, t);
-    // The activity record is a by-product: failing to write it never fails the save.
-    await this.noteActivity(boardId, before, t).catch(() => {});
+    // The activity record is a by-product: failing to write it never fails the save. A copy that
+    // was there and could not be read says nothing about what changed, so nothing is recorded.
+    const known = before === "missing" || (before !== "unreadable" && isTask(before.value));
+    if (known)
+      await this.noteActivity(
+        boardId,
+        before === "missing" ? null : (before.value as Task),
+        t,
+      ).catch(() => {});
+  }
+  /**
+   * Reads a file about to be rewritten. "unreadable": it is there and the read failed (another
+   * writer is replacing it), so the caller must not write a fallback over it. Text that is not
+   * JSON comes back as `undefined`: the file is damaged and may be replaced.
+   */
+  private async readForUpdate(
+    path: string,
+  ): Promise<{ readonly value: unknown } | "missing" | "unreadable"> {
+    let text: string;
+    try {
+      text = await this.io.read(path);
+    } catch {
+      return (await this.io.exists(path).catch(() => true)) ? "unreadable" : "missing";
+    }
+    try {
+      return { value: JSON.parse(text) as unknown };
+    } catch {
+      return { value: undefined };
+    }
   }
   activityPath(boardId: string): string {
     return `${this.projectDir(boardId)}/activity.json`;
@@ -150,7 +186,7 @@ export class BoardStore {
   /** What happened on the board, oldest first (see activity.ts). */
   async readActivity(boardId: string): Promise<Activity[]> {
     const record = await this.readJson<unknown>(this.activityPath(boardId), []);
-    return Array.isArray(record) ? (record as Activity[]) : [];
+    return Array.isArray(record) ? record.filter(isActivity) : [];
   }
   private async noteActivity(boardId: string, before: Task | null, t: Task): Promise<void> {
     const now = this.clock.now();
@@ -158,17 +194,19 @@ export class BoardStore {
     if (added.some((entry) => entry.kind === "finished"))
       added.push(...blockersClearedBy(t, await this.listTasks(boardId), now));
     if (!added.length) return;
-    // One append at a time per store, so two saves in one process can't drop each other's entry.
-    const write = this.activityWrites.then(async () =>
-      this.writeJson(
-        this.activityPath(boardId),
-        withActivity(await this.readActivity(boardId), added),
-      ),
+    const path = this.activityPath(boardId);
+    const write = (activityQueues.get(path) ?? Promise.resolve()).then(async () => {
+      const held = await this.readForUpdate(path);
+      if (held === "unreadable") return;
+      const record = held !== "missing" && Array.isArray(held.value) ? held.value : [];
+      await this.writeJson(path, withActivity(record.filter(isActivity), added));
+    });
+    activityQueues.set(
+      path,
+      write.catch(() => {}),
     );
-    this.activityWrites = write.catch(() => {});
     await write;
   }
-  private activityWrites: Promise<void> = Promise.resolve();
   /**
    * The time "since you were last here" counts from (null before a second visit); `stamp` records
    * a read of the Dashboard at `now`. Kept beside the boards, not in one: it is this install's
@@ -176,12 +214,19 @@ export class BoardStore {
    */
   async noteVisit(boardId: string, now: number, stamp = true): Promise<number | null> {
     const path = `${this.home}/visits.json`;
-    const read = await this.readJson<Record<string, Visit> | null>(path, null);
-    const visits = read && typeof read === "object" ? read : {};
-    if (!stamp) return visits[boardId]?.since ?? null;
-    const { visit, changed } = visitAt(visits[boardId] ?? null, now);
-    if (changed) await this.writeJson(path, { ...visits, [boardId]: visit }).catch(() => {});
-    return visit.since;
+    const held = await this.readForUpdate(path);
+    const value = held === "missing" || held === "unreadable" ? null : held.value;
+    const visits =
+      typeof value === "object" && value !== null && !Array.isArray(value)
+        ? (value as Record<string, Visit | undefined>)
+        : {};
+    const mine = visits[boardId];
+    const visit = typeof mine === "object" && mine !== null ? mine : null;
+    if (!stamp || held === "unreadable") return visitMark(visit, now);
+    const next = visitAt(visit, now);
+    if (next.changed)
+      await this.writeJson(path, { ...visits, [boardId]: next.visit }).catch(() => {});
+    return next.visit.since;
   }
   async listTasks(boardId: string): Promise<Task[]> {
     try {

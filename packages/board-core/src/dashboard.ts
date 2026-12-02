@@ -200,45 +200,68 @@ export async function readDashboard(
     .filter((s) => !s.supersededBy && (s.taskId || s.lastPrompt || s.title))
     .toSorted((a, b) => b.updatedAt - a.updatedAt);
 
+  // A feature is as recent as the latest work anywhere under it: work on a task stamps the task.
+  const treeWorkedAt = new Map(
+    all
+      .filter((t) => levelOf(t) === 1)
+      .map((t) => [
+        t.id,
+        Math.max(lastWorkedAt(t), ...below(t.id).map(lastWorkedAt)) || t.updatedAt,
+      ]),
+  );
   const features = all
     .filter((t) => levelOf(t) === 1)
-    .toSorted((a, b) => lastWorkedAt(b) - lastWorkedAt(a) || b.updatedAt - a.updatedAt);
+    .toSorted((a, b) => (treeWorkedAt.get(b.id) ?? 0) - (treeWorkedAt.get(a.id) ?? 0));
 
-  // Branches, feature by feature: the newest kept read of each, else its last checkpoint.
-  const branchesOf = new Map<string, DashboardBranch[]>();
+  // Each branch's newest fact on the whole board, a kept live read or a thread's checkpoint,
+  // whichever is later: features that share a branch then agree, and it is counted once.
+  type Fact = Pick<
+    DashboardBranch,
+    "source" | "head" | "subject" | "pushed" | "ahead" | "dirty" | "pr" | "workspace" | "at"
+  > & {
+    /** The read found the repository without the branch. */
+    readonly gone?: boolean;
+  };
+  const facts = new Map<string, Fact>();
+  const openPr = new Map<string, BranchPr>();
+  const newer = (fact: Fact, held: Fact | undefined) =>
+    !held ||
+    (held.source === "none" && fact.source !== "none") ||
+    (fact.source !== "none" &&
+      (fact.at > held.at || (fact.at === held.at && fact.source === "read")));
+  const groupsOf = new Map<string, ReturnType<typeof repoTreeOf>>();
+  /** The feature that used each branch last, to name it where the branch is listed once. */
+  const lastUser = new Map<
+    string,
+    {
+      readonly feature: Task;
+      readonly name: string;
+      readonly branch: string;
+      readonly at: number;
+      readonly tasks: number;
+    }
+  >();
   let branchesCheckedAt: number | null = null;
   for (const feature of features) {
     const tree = [feature, ...below(feature.id)];
-    const rows = repoTreeOf(tree, feature).map((group): DashboardBranch => {
+    const groups = repoTreeOf(tree, feature);
+    groupsOf.set(feature.id, groups);
+    for (const group of groups) {
       const key = branchKey(group.name, group.branch);
+      const user = lastUser.get(key);
+      if (!user || group.at > user.at)
+        lastUser.set(key, {
+          feature,
+          name: group.name,
+          branch: group.branch,
+          at: group.at,
+          tasks: group.tasks.length,
+        });
       const record = tree
         .flatMap((t) => t.branchRecords?.[key] ?? [])
         .toSorted((a, b) => b.checkedAt - a.checkedAt)[0];
-      const common = {
-        featureId: feature.id,
-        feature: feature.title,
-        name: group.name,
-        branch: group.branch,
-        tasks: group.tasks.length,
-      };
-      if (record) {
-        branchesCheckedAt = Math.max(branchesCheckedAt ?? 0, record.checkedAt);
-        return {
-          ...common,
-          source: "read",
-          head: record.head,
-          subject: record.subject,
-          pushed: record.pushed,
-          ahead: record.ahead,
-          dirty: record.dirty,
-          pr: record.pr,
-          workspace: record.workspace,
-          at: record.checkedAt,
-        };
-      }
       const state = group.state;
-      return {
-        ...common,
+      const checkpoint: Fact = {
         source: state ? "checkpoint" : "none",
         head: group.head,
         subject: null,
@@ -250,10 +273,66 @@ export async function readDashboard(
         workspace: group.workspace,
         at: group.at,
       };
-    });
-    branchesOf.set(feature.id, rows);
+      if (newer(checkpoint, facts.get(key))) facts.set(key, checkpoint);
+      if (!record) continue;
+      branchesCheckedAt = Math.max(branchesCheckedAt ?? 0, record.checkedAt);
+      if (record.pr?.state === "open") openPr.set(key, record.pr);
+      const read: Fact = {
+        source: "read",
+        head: record.head,
+        subject: record.subject,
+        pushed: record.pushed,
+        ahead: record.ahead,
+        dirty: record.dirty,
+        pr: record.pr,
+        workspace: record.workspace,
+        at: record.checkedAt,
+        gone: !!record.gone,
+      };
+      if (newer(read, facts.get(key))) facts.set(key, read);
+    }
   }
-  const everyBranch = [...branchesOf.values()].flat();
+  const factOf = (key: string): Fact => {
+    const fact = facts.get(key);
+    if (!fact)
+      return {
+        source: "none",
+        head: "",
+        subject: null,
+        pushed: null,
+        ahead: null,
+        dirty: null,
+        pr: null,
+        workspace: null,
+        at: 0,
+      };
+    const { gone, ...known } = fact;
+    // A branch that is gone here has no local work left to push: only its record stands.
+    if (gone) return { ...known, source: "none", ahead: null, dirty: null };
+    // A checkpoint knows no pull request: an open one from the older read still stands.
+    return known.source === "checkpoint" ? { ...known, pr: openPr.get(key) ?? null } : known;
+  };
+  const branchesOf = new Map<string, DashboardBranch[]>(
+    features.map((feature) => [
+      feature.id,
+      (groupsOf.get(feature.id) ?? []).map((group) => ({
+        featureId: feature.id,
+        feature: feature.title,
+        name: group.name,
+        branch: group.branch,
+        tasks: group.tasks.length,
+        ...factOf(branchKey(group.name, group.branch)),
+      })),
+    ]),
+  );
+  const everyBranch = [...lastUser].map(([key, user]): DashboardBranch => ({
+    featureId: user.feature.id,
+    feature: user.feature.title,
+    name: user.name,
+    branch: user.branch,
+    tasks: user.tasks,
+    ...factOf(key),
+  }));
   const local = everyBranch
     .filter((b) => unmerged(b) && ((b.ahead ?? 0) > 0 || (b.dirty ?? 0) > 0 || !b.pushed))
     .toSorted((a, b) => b.at - a.at);
@@ -271,8 +350,7 @@ export async function readDashboard(
       kind: feature.kind === "backlog" ? "backlog" : "feature",
       status: feature.status,
       starredAt: feature.starredAt ?? null,
-      lastActionAt:
-        Math.max(lastWorkedAt(feature), ...under.map(lastWorkedAt)) || feature.updatedAt,
+      lastActionAt: treeWorkedAt.get(feature.id) ?? feature.updatedAt,
       phases: rows.map((row) => row.standing),
       phase: current ? { n: current.n, name: current.phase.name } : null,
       done: rows.length ? (current?.done ?? 0) : leaves.length - open.length,
@@ -318,12 +396,17 @@ export async function readDashboard(
       chat: chat ? chatOf(chat, now) : null,
     };
   };
-  // Per feature: the active item a thread last reported on.
+  // Per feature: the active item a thread last reported on. Pausing a feature or module does not
+  // pause what is under it, so an item under a paused one is left out here.
   const inProgress = features
-    .filter((feature) => feature.status !== "done")
     .flatMap((feature) => {
       const latest = [feature, ...below(feature.id)]
-        .filter((t) => t.status === "active" && t.lastAction)
+        .filter(
+          (t) =>
+            t.status === "active" &&
+            t.lastAction &&
+            !chainOf(t).some((above) => above.status === "paused"),
+        )
         .toSorted((a, b) => (b.lastAction?.at ?? 0) - (a.lastAction?.at ?? 0))[0];
       return latest ? [latest] : [];
     })
@@ -348,7 +431,8 @@ export async function readDashboard(
   const decisions = all.flatMap((t) =>
     (t.decisions ?? []).flatMap((d): DashboardAttention[] => {
       const type = decisionType(d);
-      if (d.status !== "open" || d.rec || (type !== "blocker" && type !== "mandatory")) return [];
+      // An untyped recommendation reads as optional; one typed blocker or mandatory holds work.
+      if (d.status !== "open" || (type !== "blocker" && type !== "mandatory")) return [];
       return [
         {
           ...attentionBase(t),

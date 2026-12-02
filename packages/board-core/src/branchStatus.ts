@@ -33,6 +33,9 @@ export interface BranchRow {
   readonly record: BranchRecord | null;
 }
 
+/** A read that finds nothing new still saves its time, at most this often. */
+const RECHECK_SAVED_MS = 60_000;
+
 const keyOf = (name: string, branch: string) => `${name.toLowerCase()}\n${branch}`;
 
 /** Where repository `name` is checked out on this machine, if anywhere. */
@@ -103,11 +106,23 @@ export async function readBranchStatus(
         workspace: board.roots.find((root) => isInside(dir, root.path))?.label ?? null,
         checkedAt: now,
       };
-      const { checkedAt: _was, ...before } = records[key] ?? { checkedAt: 0 };
+      const { checkedAt: was, ...before } = records[key] ?? { checkedAt: 0 };
       const { checkedAt: _now, ...after } = record;
-      // Only a new fact is saved: a read that finds the same state writes nothing.
-      if (JSON.stringify(before) !== JSON.stringify(after)) changed = true;
+      // A new fact is saved; the same state only when its time matters: a later checkpoint would
+      // otherwise outrank this read on the Dashboard, and "checked" would never move.
+      if (
+        JSON.stringify(before) !== JSON.stringify(after) ||
+        group.at > was ||
+        now - was > RECHECK_SAVED_MS
+      )
+        changed = true;
       records[key] = record;
+    } else if (dir && git.branchInfo && record && !record.gone) {
+      // The repo is here and the branch is not: its record stays, marked so nothing counts its
+      // old local work as still waiting to be pushed.
+      record = { ...record, gone: true, checkedAt: now };
+      records[key] = record;
+      changed = true;
     }
     rows.push({
       name: group.name,

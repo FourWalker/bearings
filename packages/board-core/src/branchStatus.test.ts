@@ -117,6 +117,16 @@ describe("readBranchStatus", () => {
       gone: true,
       record: { head: "ccc", pr: { number: 41, state: "merged" } },
     });
+    // The kept record says so too, for readers that see only the record.
+    expect((await store.loadTask("nefx", "retry"))?.branchRecords?.["api\nfeat/retry"]?.gone).toBe(
+      true,
+    );
+    // The branch is back: an ordinary record again.
+    await read({ ...noGit, branchInfo: async () => info }, live);
+    expect(
+      (await store.loadTask("nefx", "retry"))?.branchRecords?.["api\nfeat/retry"]?.gone,
+    ).toBeUndefined();
+    await read({ ...noGit, branchInfo: async () => null }, async () => null);
     // The repo isn't on this machine: the kept record, not gone.
     await NodeFSP.rm(repoDir, { recursive: true, force: true });
     const away = await read({ ...noGit, branchInfo: async () => info }, live);

@@ -5,7 +5,7 @@ import * as NodePath from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 
-import { ACTIVITY_KEPT, activitySince, VISIT_GAP_MS, visitAt } from "./activity.ts";
+import { ACTIVITY_KEPT, activitySince, VISIT_GAP_MS, visitAt, visitMark } from "./activity.ts";
 import { createTask, editTask } from "./edit.ts";
 import { noGit } from "./io.ts";
 import { nodeIO } from "./nodeIO.ts";
@@ -188,7 +188,79 @@ describe("the board activity record", () => {
   });
 });
 
+describe("the record under trouble", () => {
+  it("does not record closed phases again when the flow goes to Standard and back", async () => {
+    await add("Billing");
+    await edit("billing", { op: "setFlow", flow: "phases" });
+    const phase = (await task("billing")).phases?.[0];
+    await edit("billing", { op: "closePhase", phaseId: phase?.id ?? "" });
+    await edit("billing", { op: "setFlow", flow: "standard" });
+    await edit("billing", { op: "setFlow", flow: "phases" });
+    expect((await kinds()).filter((kind) => kind.startsWith("phaseClosed"))).toHaveLength(1);
+  });
+
+  it("keeps every entry when two stores over one board home save at once", async () => {
+    await add("Seed");
+    const blank = await task("seed");
+    const other = new BoardStore(store.home, nodeIO, store.clock);
+    await Promise.all(
+      Array.from({ length: 10 }, (_, n) =>
+        (n % 2 ? store : other).saveTask("nefx", { ...blank, id: `q${n}`, title: `Task ${n}` }),
+      ),
+    );
+    expect((await store.readActivity("nefx")).filter((e) => e.kind === "created")).toHaveLength(11);
+  });
+
+  it("skips what is not an entry, and never writes over a record it could not read", async () => {
+    await add("Seed");
+    await store.io.write(
+      store.activityPath("nefx"),
+      '[null, 5, {"at": 1, "kind": "created", "taskId": "x", "title": "X"}]',
+    );
+    expect(await store.readActivity("nefx")).toHaveLength(1);
+
+    // The file is there, and reading it fails: as when another writer is replacing it.
+    const blocked = new BoardStore(
+      store.home,
+      {
+        ...nodeIO,
+        read: (path) =>
+          path.endsWith("activity.json") ? Promise.reject(new Error("EBUSY")) : nodeIO.read(path),
+      },
+      store.clock,
+    );
+    await blocked.saveTask("nefx", { ...(await task("seed")), id: "late", title: "Late" });
+    expect(await store.loadTask("nefx", "late")).not.toBeNull();
+    expect(await store.readActivity("nefx")).toHaveLength(1);
+  });
+});
+
 describe("since you were last here", () => {
+  it("counts from when the last visit ended for a read that is not a visit", () => {
+    const visit = { seenAt: 2_000_000, since: 1_000_000 };
+    // Inside the visit: the same mark the person sees.
+    expect(visitMark(visit, 2_000_000 + 60_000)).toBe(1_000_000);
+    // After it ended, what they saw then is no longer news.
+    expect(visitMark(visit, 2_000_000 + VISIT_GAP_MS + 1)).toBe(2_000_000);
+    expect(visitMark(null, 5)).toBeNull();
+  });
+
+  it("stops counting a cleared blocker once its blocker is open again", async () => {
+    await add("Retry policy");
+    await add("Ledger", "retry-policy");
+    await add("Broker access", "ledger");
+    await add("Retry check", "ledger");
+    await edit("broker-access", { op: "addLink", to: "retry-check", type: "blocks", note: "" });
+    const mark = clock;
+    await edit("broker-access", { op: "update", status: "done" });
+    const count = async () =>
+      activitySince(await store.readActivity("nefx"), await store.listTasks("nefx"), mark)
+        .blockersCleared;
+    expect(await count()).toBe(1);
+    await edit("broker-access", { op: "update", status: "active" });
+    expect(await count()).toBe(0);
+  });
+
   it("keeps the mark through a refresh and moves it only after the Dashboard was left", () => {
     const first = visitAt(null, 1_000_000);
     expect(first).toEqual({ visit: { seenAt: 1_000_000, since: null }, changed: true });

@@ -210,6 +210,8 @@ export interface BranchRecord {
   /** The workspace copy it was read in. */
   workspace: string | null;
   checkedAt: number;
+  /** The last read found the repository here without the branch (merged and deleted, or renamed). */
+  gone?: boolean | undefined;
 }
 
 export interface BranchPr {

@@ -298,6 +298,103 @@ describe("readDashboard", () => {
     expect(after?.since.notPushed).toBe(0);
   });
 
+  it("counts a branch two features share once, by its newest fact", async () => {
+    await seed();
+    // Both features work on one trunk branch; the later checkpoint says it was pushed.
+    await patch("jitter-fix", { repoState: [repo({ branch: "beta", ahead: 3, at: clock })] });
+    await patch("pdf-spike", { repoState: [repo({ branch: "beta", ahead: 3, at: clock + 10 })] });
+    const both = await read();
+    expect(both?.since.notPushed).toBe(3);
+    expect(both?.notRemote).toMatchObject([{ branch: "beta", ahead: 3, feature: "Exports" }]);
+    expect(both?.notRemoteCount).toBe(1);
+    // Each feature still shows the branch on its own row, with the same state.
+    expect(both?.features.map((feature) => feature.branches.notPushed)).toEqual([3, 3]);
+
+    await patch("jitter-fix", { repoState: [repo({ branch: "beta", ahead: 0, at: clock + 20 })] });
+    const pushed = await read();
+    expect(pushed?.notRemote).toEqual([]);
+    expect(pushed?.features.map((feature) => feature.branches.notPushed)).toEqual([0, 0]);
+  });
+
+  it("lets a later checkpoint outrank an older read, and drops a branch that is gone", async () => {
+    await seed();
+    const open = {
+      number: 7,
+      title: "PDF",
+      url: "https://x/7",
+      state: "open",
+      target: "main",
+    } as const;
+    await patch("exports", {
+      branchRecords: { "web\nfeat/pdf": kept({ ahead: 0, pr: open, checkedAt: clock }) },
+    });
+    await patch("pdf-spike", {
+      repoState: [repo({ name: "web", branch: "feat/pdf", ahead: 3, dirty: 1, at: clock + 5000 })],
+    });
+    // The thread committed after the read: its checkpoint is the news, the open PR still stands.
+    expect((await read())?.notRemote).toMatchObject([
+      { name: "web", source: "checkpoint", ahead: 3, dirty: 1, pr: { number: 7 } },
+    ]);
+
+    // The last read found the repository without the branch: nothing local is left to push.
+    await patch("exports", {
+      branchRecords: {
+        "web\nfeat/pdf": kept({ ahead: 2, pushed: null, gone: true, checkedAt: clock + 9000 }),
+      },
+    });
+    const gone = await read();
+    expect(gone?.notRemote).toEqual([]);
+    expect(gone?.since.notPushed).toBe(0);
+  });
+
+  it("does not offer paused work, and does offer active work under a finished feature", async () => {
+    await seed();
+    const acted = (text: string, at: number) => ({
+      lastAction: { text, sessionId: "s1", workspaceLabel: "main", at },
+    });
+    await patch("pdf-spike", acted("Tried headless render", clock + 2000));
+    await patch("jitter-fix", acted("Seeded jitter", clock + 1000));
+    await edit("exports", { op: "update", status: "paused" });
+    expect((await read())?.resume?.id).toBe("jitter-fix");
+    expect((await read())?.also).toEqual([]);
+
+    await edit("exports", { op: "update", status: "done" });
+    expect((await read())?.resume?.id).toBe("pdf-spike");
+  });
+
+  it("lists a recommendation typed blocker, and orders features by work anywhere under them", async () => {
+    await seed();
+    await edit("jitter-fix", {
+      op: "addDecision",
+      title: "Use one retry topic",
+      description: "",
+      options: "",
+      refs: [],
+      level: 3,
+      type: "blocker",
+      recommendation: { area: "Messaging" },
+    });
+    await edit("jitter-fix", {
+      op: "addDecision",
+      title: "Rename the queue",
+      description: "",
+      options: "",
+      refs: [],
+      level: 3,
+      recommendation: { area: "Messaging" },
+    });
+    const dash = await read();
+    expect(dash?.attention.map((row) => row.decision?.title)).toEqual(["Use one retry topic"]);
+
+    // Work on a task moves its feature up, though the feature's own record was not touched.
+    await edit("pdf-spike", { op: "addItem", kind: "todo", text: "x" });
+    await patch("pdf-spike", { lastActionAt: clock + 60_000 });
+    expect((await read())?.features.map((feature) => feature.id)).toEqual([
+      "exports",
+      "retry-policy",
+    ]);
+  });
+
   it("lists recently finished work with what is on record for it", async () => {
     await seed();
     await patch("pdf-spike", {
@@ -339,8 +436,9 @@ describe("readDashboard", () => {
     clock += VISIT_GAP_MS + 1000;
     const left = clock;
     await edit("broker-access", { op: "update", status: "done" });
-    // A read from a window nobody is looking at does not end the visit that was left.
-    expect((await read(false))?.since).toMatchObject({ first: true });
+    // A read from a window nobody is looking at counts from when the visit ended, and is not
+    // itself a visit: the next look still starts from there.
+    expect((await read(false))?.since).toMatchObject({ first: false, finished: 1 });
     const back = await read();
     expect(back?.since).toMatchObject({ first: false, finished: 1, blockersCleared: 1, added: [] });
     expect(back?.since.at).toBeLessThan(left);
