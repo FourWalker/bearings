@@ -9,7 +9,7 @@ import type {
 } from "@t3tools/contracts";
 import { promptLinkDeepLink } from "@t3tools/shared/promptLinks";
 import { T, useGT } from "gt-react";
-import { ArrowLeftIcon, MessageSquarePlusIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, GitBranchIcon, MessageSquarePlusIcon, XIcon } from "lucide-react";
 
 import { BoardPinToggle } from "./BoardPinBar";
 import { useState } from "react";
@@ -77,6 +77,7 @@ import {
 } from "./BoardTaskEditors";
 import { BoardTaskTack } from "./BoardTaskTack";
 import { Card, Muted } from "./BoardCard";
+import { BranchesCard, BranchesTab } from "./BoardBranches";
 import { FlowCard, PhaseChip, PhaseSections, PhasesCard, WhereCard } from "./BoardPhases";
 import { homePhaseOf, isPhased, resumeOf } from "./boardPhase.logic";
 import { PlotterCardDraw } from "./PlotterCardDraw";
@@ -157,6 +158,14 @@ export function BoardTaskView(props: BoardTaskViewProps) {
           ] as const,
         ]),
     ["plan", gt("Plan & Docs")],
+    ...(task.level < 3
+      ? [
+          [
+            "branches",
+            gt("Branches ({count})", { count: detail.data?.repoTree?.length ?? 0 }),
+          ] as const,
+        ]
+      : []),
     ["handoff", gt("Handoff")],
     ...(!master && (task.level < 3 || kids.length > 0)
       ? [["subtasks", gt("Tasks ({count})", { count: kids.length })] as const]
@@ -183,6 +192,16 @@ export function BoardTaskView(props: BoardTaskViewProps) {
     if (which === "threads")
       return <ThreadsTab {...props} detail={data} rollUp={master} onOpenHere={openHere} />;
     if (which === "subtasks") return <SubtasksTab {...props} onTab={setTab} />;
+    if (which === "branches")
+      return (
+        <BranchesTab
+          index={index}
+          task={task}
+          environmentId={props.environmentId}
+          boardId={props.board.id}
+          onOpenTask={props.actions.onOpenTask}
+        />
+      );
     if (data === null)
       return detail.error !== null ? (
         <p className="text-destructive text-sm">{detail.error}</p>
@@ -190,7 +209,7 @@ export function BoardTaskView(props: BoardTaskViewProps) {
         <Skeleton className="h-40" />
       );
     if (which === "plan") return <PlanTab {...props} detail={data} onTab={setTab} />;
-    if (which === "handoff") return <HandoffTab {...props} detail={data} />;
+    if (which === "handoff") return <HandoffTab {...props} detail={data} onTab={setTab} />;
     return <DecisionsTab {...props} detail={data} />;
   };
   return (
@@ -614,6 +633,14 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
           onOpenTask={props.actions.onOpenTask}
         />
       </div>
+      <BranchesCard
+        index={index}
+        task={task}
+        environmentId={props.environmentId}
+        boardId={props.board.id}
+        onOpenTask={props.actions.onOpenTask}
+        onOpenTab={() => props.onTab("branches")}
+      />
       <div className="grid gap-4 @4xl/task:grid-cols-[3fr_1fr_1fr]">
         <section className="grid content-start gap-3">
           <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
@@ -1257,7 +1284,12 @@ function RepoBadges(props: {
   );
 }
 
-function HandoffTab(props: BoardTaskViewProps & { readonly detail: BoardTaskDetail }) {
+function HandoffTab(
+  props: BoardTaskViewProps & {
+    readonly detail: BoardTaskDetail;
+    readonly onTab: (tab: Tab) => void;
+  },
+) {
   const gt = useGT();
   const { detail } = props;
   const { edit } = useBoardEdit();
@@ -1322,7 +1354,19 @@ function HandoffTab(props: BoardTaskViewProps & { readonly detail: BoardTaskDeta
           ))}
         </Card>
       ) : null}
-      {detail.repoTree && detail.repoTree.length > 0 ? (
+      {props.task.level < 3 ? (
+        <Card>
+          <p className="text-sm">
+            {gt("The repo state of its tasks has its own tab, with live status and pull requests.")}
+          </p>
+          <div>
+            <Button size="xs" variant="outline" onClick={() => props.onTab("branches")}>
+              <GitBranchIcon />
+              {gt("Open Branches")}
+            </Button>
+          </div>
+        </Card>
+      ) : detail.repoTree && detail.repoTree.length > 0 ? (
         <Card title={gt("Repo state of its tasks")}>
           {detail.repoTree.map((group) => (
             <div key={`${group.name}:${group.branch}`} className="grid gap-1">

@@ -12,7 +12,14 @@ import type {
 /** The board app's views: a column per master task, one level at a time, or a column per service. */
 export type BoardViewMode = "tree" | "1" | "2" | "3" | "svc" | "register" | "goals";
 export type BoardFilter = "active" | "paused" | "done" | "all";
-export type BoardTaskTab = "overview" | "threads" | "plan" | "handoff" | "subtasks" | "decisions";
+export type BoardTaskTab =
+  | "overview"
+  | "threads"
+  | "plan"
+  | "branches"
+  | "handoff"
+  | "subtasks"
+  | "decisions";
 export type RecommendationFilter = "open" | "decided" | "all";
 
 export interface BoardSearch {
@@ -37,6 +44,7 @@ const TABS: ReadonlyArray<string> = [
   "overview",
   "threads",
   "plan",
+  "branches",
   "handoff",
   "subtasks",
   "decisions",
