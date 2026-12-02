@@ -3851,6 +3851,7 @@ export const layer = Layer.unwrap(
     const peerLinks = yield* PeerLinks.PeerLinks;
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
     const boardIntentsService = yield* BoardIntents.BoardIntents;
+    const boardBriefingService = yield* BoardBriefing.BoardBriefing;
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const sql = yield* SqlClient.SqlClient;
@@ -3952,7 +3953,12 @@ export const layer = Layer.unwrap(
               ),
               Layer.provide(OtlpEndpointCheck.layer),
               // Project Board fork.
-              Layer.provide(Layer.merge(BoardService.layer, BoardBriefing.layer)),
+              Layer.provide(
+                Layer.merge(
+                  BoardService.layer,
+                  Layer.succeed(BoardBriefing.BoardBriefing, boardBriefingService),
+                ),
+              ),
               Layer.provide(
                 Layer.succeed(
                   PullRequestReviewGuideService.PullRequestReviewGuideService,

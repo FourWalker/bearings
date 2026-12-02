@@ -3,6 +3,7 @@ import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
+import * as BoardBriefing from "../../../board/BoardBriefing.ts";
 import * as BoardChats from "../../../board/BoardChats.ts";
 import * as BoardIntents from "../../../board/BoardIntents.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -87,9 +88,20 @@ const BoardShowTool = Tool.make("board_show", {
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const BoardBriefingTool = Tool.make("board_briefing", {
+  ...shared,
+  dependencies: [...shared.dependencies, BoardBriefing.BoardBriefing],
+  description:
+    "Write a new Tack briefing for this board now, with one model call, and return it. Use it only when the person asks to refresh or redo the briefing; the Dashboard shows it, and it is written once a day on its own.",
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 /** Board tools act as the calling thread's chat, so outside MCP clients never see them. */
 export const BoardToolkit = Toolkit.make(
   BoardShowTool,
+  BoardBriefingTool,
   Tool.make("board_setup", definition("board_setup")).annotate(
     McpSchema.EnabledWhen,
     McpInvocationContext.hiddenFromOutsideClients,

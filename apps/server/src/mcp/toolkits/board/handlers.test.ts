@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import * as BoardChats from "../../../board/BoardChats.ts";
+import * as BoardBriefing from "../../../board/BoardBriefing.ts";
 import * as BoardIntents from "../../../board/BoardIntents.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
@@ -61,6 +62,7 @@ it.effect("runs the board tools as the calling thread, on the board that holds i
       Layer.provide(Layer.merge(threads, projects)),
     );
     const sent: Array<unknown> = [];
+    const refreshed: Array<string> = [];
     const handlers = (thread: boolean) =>
       McpToolAccess.HandlersLayer.layer(BoardHandlers.layer).pipe(
         Layer.provideMerge(
@@ -72,6 +74,20 @@ it.effect("runs the board tools as the calling thread, on the board that holds i
                 Effect.sync(() => {
                   sent.push(command);
                   return { shown: false, reason: "no-client" } as const;
+                }),
+            }),
+            Layer.mock(BoardBriefing.BoardBriefing)({
+              refresh: (input) =>
+                Effect.sync(() => {
+                  refreshed.push(input.boardId);
+                  return {
+                    text: "**SFTP** has a plan.",
+                    at: 1,
+                    model: null,
+                    failed: { at: 2, detail: "Rate limited." },
+                    changes: 0,
+                    running: false,
+                  };
                 }),
             }),
             Layer.succeed(McpInvocationContext.McpInvocationContext, scope(thread)),
@@ -105,6 +121,13 @@ it.effect("runs the board tools as the calling thread, on the board that holds i
         text: expect.stringMatching(/^No T3 window answered.*link instead: \S+sftp/),
       });
       expect(sent).toEqual([{ type: "board.open", boardId: "nefx", taskId: "sftp", view: "3" }]);
+      // The Dashboard's Refresh briefing, run for the board that holds the thread's folder.
+      expect(yield* call("board_briefing", {})).toMatchObject({
+        text: expect.stringMatching(
+          /^\*\*SFTP\*\* has a plan\. The new run failed \(Rate limited\.\)/,
+        ),
+      });
+      expect(refreshed).toEqual(["nefx"]);
     }).pipe(Effect.provide(handlers(true)));
 
     const record = yield* Effect.promise(() => store.readSession("nefx", threadId));

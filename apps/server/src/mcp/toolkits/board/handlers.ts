@@ -2,6 +2,7 @@ import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import { boardTaskUrl } from "@t3tools/issue-tracker-board/shared/boardIssue";
 import * as Effect from "effect/Effect";
 
+import * as BoardBriefing from "../../../board/BoardBriefing.ts";
 import * as BoardChats from "../../../board/BoardChats.ts";
 import * as BoardIntents from "../../../board/BoardIntents.ts";
 import { ThreadManagementService } from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -98,11 +99,35 @@ const show = Effect.fn("BoardHandlers.show")(function* (params: {
   };
 });
 
+/** The same run as the Dashboard's Refresh briefing: one per board at a time. */
+const briefing = Effect.fn("BoardHandlers.briefing")(function* () {
+  const scope = yield* McpInvocationContext.McpInvocationContext;
+  const caller = yield* McpInvocationContext.requireThreadScope(scope, "The board tools");
+  const chat = yield* (yield* BoardChats.BoardChats).forThread(caller.thread.threadId);
+  const boardId = chat.board?.id;
+  if (boardId === undefined) return yield* invalid("This thread's folder is not on a board.");
+  const written = yield* (yield* BoardBriefing.BoardBriefing)
+    .refresh({ boardId })
+    .pipe(
+      Effect.mapError(
+        (error) =>
+          new OrchestratorMcpFailure({ code: "orchestration_error", message: error.detail }),
+      ),
+    );
+  if (written.text === null)
+    return { text: `No briefing could be written: ${written.failed?.detail ?? "unknown error"}.` };
+  const failed = written.failed
+    ? ` The new run failed (${written.failed.detail}); this is the previous briefing.`
+    : "";
+  return { text: `${written.text}${failed} The Dashboard shows it.` };
+});
+
 const writes = (name: string) => McpToolAccess.actsAsCaller(run(name));
 const reads = (name: string) => McpToolAccess.readsAsCaller(run(name));
 
 const handlers = {
   board_show: McpToolAccess.readsAsCaller(show),
+  board_briefing: McpToolAccess.actsAsCaller(briefing),
   board_setup: writes("board_setup"),
   board_link: writes("board_link"),
   board_update: writes("board_update"),

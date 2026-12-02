@@ -19,6 +19,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 
 import { type BoardIndex, type BoardPanel, type BoardTaskTab, subtreeOf } from "./board.logic";
+import { BoardBriefingCard } from "./BoardBriefingCard";
 import { Card, Muted } from "./BoardCard";
 import {
   type DashboardTone,
@@ -55,7 +56,8 @@ function Tone(props: { readonly tone: DashboardTone | null; readonly children: R
 
 /**
  * Project Board fork: the board's opening view. Every card is live board, git and thread data from
- * one read (`board.dashboard`) plus what this window knows of its threads; nothing here asks a model.
+ * one read (`board.dashboard`) plus what this window knows of its threads; only the Tack briefing
+ * card, its own read, ever asks a model.
  */
 export function BoardDashboard(props: {
   readonly environmentId: EnvironmentId;
@@ -795,6 +797,7 @@ export function BoardDashboard(props: {
       {since}
       <div className="grid items-start gap-4 @5xl/board:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 gap-4">
+          <BoardBriefingCard environmentId={props.environmentId} boardId={board.id} seen={seen} />
           {continueCard}
           {featuresCard}
           {notRemote}

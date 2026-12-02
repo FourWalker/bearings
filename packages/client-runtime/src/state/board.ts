@@ -66,6 +66,17 @@ export function createBoardEnvironmentAtoms<R, E>(
       tag: WS_METHODS.boardDashboard,
       refreshIntervalMs: 10_000,
     }),
+    /** The Tack briefing, read apart from the Dashboard so it never holds the Dashboard up. */
+    briefing: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:board:briefing",
+      tag: WS_METHODS.boardBriefing,
+      refreshIntervalMs: 10_000,
+    }),
+    /** Writes a new briefing now; the same run as Tack's board_briefing tool. */
+    refreshBriefing: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:board:refresh-briefing",
+      tag: WS_METHODS.boardRefreshBriefing,
+    }),
     /** One change to a task; the open board and task view refresh once it's saved. */
     editTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:board:edit-task",
