@@ -19,6 +19,7 @@ import {
   saveBriefing,
 } from "@t3tools/board-core";
 import { defaultBoardHome, nodeIO } from "@t3tools/board-core/node";
+import { resolveBoardBriefingModelSelection } from "@t3tools/shared/serverSettings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -82,7 +83,7 @@ export const make = Effect.fn("BoardBriefing.make")(function* (store: BoardStore
 
   const generate = Effect.fn("BoardBriefing.generate")(function* (snapshot: string) {
     const settings = yield* settingsService.getSettings;
-    const modelSelection = settings.textGenerationModelSelection;
+    const modelSelection = resolveBoardBriefingModelSelection(settings);
     // Providers run in a working directory; the briefing must not read a checkout or its rules.
     const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-board-briefing-" });
     const generated = yield* textGeneration.generateBoardBriefing({

@@ -218,3 +218,28 @@ it.effect(
       }).pipe(Effect.provide(layer));
     }),
 );
+
+it.effect("writes with the briefing model when one is set, else the text generation model", () =>
+  Effect.gen(function* () {
+    const { store } = yield* seedBoard;
+    const haiku = { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-haiku-4-5" };
+    const layer = Layer.effect(BoardBriefing.BoardBriefing, BoardBriefing.make(store)).pipe(
+      Layer.provide(
+        Layer.mock(TextGeneration.TextGeneration)({
+          generateBoardBriefing: () => Effect.succeed({ briefing: "Briefing." }),
+        }),
+      ),
+      Layer.provide(
+        ServerSettings.layerTest({
+          textGenerationModelSelection: selection,
+          boardBriefingModelSelection: haiku,
+        }),
+      ),
+      Layer.provide(NodeServices.layer),
+    );
+    const written = yield* Effect.flatMap(briefings, (b) => b.refresh({ boardId: "pay" })).pipe(
+      Effect.provide(layer),
+    );
+    expect(written.model).toEqual(haiku);
+  }),
+);
