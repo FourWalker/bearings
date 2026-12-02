@@ -3,6 +3,7 @@ export * from "./text.ts";
 export * from "./plan.ts";
 export * from "./phase.ts";
 export * from "./activity.ts";
+export * from "./briefing.ts";
 export * from "./dashboard.ts";
 export * from "./branch.ts";
 export * from "./branchStatus.ts";

@@ -163,23 +163,69 @@ export interface ActivitySince {
   }>;
 }
 
+/** The chain from the feature down to `task`, the feature first. */
+const chainTo = (task: Task, byId: ReadonlyMap<string, Task>): Task[] => {
+  const chain: Task[] = [];
+  for (let cur: Task | undefined = task; cur && !chain.includes(cur);) {
+    chain.unshift(cur);
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+  }
+  return chain;
+};
+
 /**
- * What the record holds after `since` that is still true of `tasks`: a finished task that was
- * reopened, a closed phase that was reopened, or an asked decision already settled is not counted.
+ * The entries after `since` that are still true of `tasks`, each once: a finished task that was
+ * reopened, a closed phase that was reopened, or an asked decision already settled is left out.
  */
+export function activityStillTrue(
+  record: ReadonlyArray<Activity>,
+  tasks: ReadonlyArray<Task>,
+  since: number,
+): Activity[] {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const seen = new Set<string>();
+  return record.filter((entry) => {
+    const task = byId.get(entry.taskId);
+    const key = `${entry.kind}
+${entry.taskId}
+${entry.ref ?? ""}`;
+    if (entry.at <= since || !task || seen.has(key)) return false;
+    seen.add(key);
+    const decision = task.decisions?.find((d) => d.id === entry.ref);
+    switch (entry.kind) {
+      case "created":
+        return true;
+      case "finished":
+        return task.status === "done";
+      case "blockerCleared": {
+        const blockers = (task.links ?? []).filter((l) => l.type === "blocked_by");
+        // Still true: the link stands, that blocker is still done, and no other one is open.
+        return (
+          task.status !== "done" &&
+          blockers.some((l) => l.to === entry.ref) &&
+          blockers.every((l) => byId.get(l.to)?.status === "done" || !byId.has(l.to))
+        );
+      }
+      case "decisionAsked":
+        return decision?.status === "open";
+      case "decisionSettled":
+        return !!decision && decision.status !== "open";
+      case "phaseClosed":
+        return activePhases(task).some((p) => p.id === entry.ref && p.closedAt);
+      case "softRelease":
+        return task.owner?.state === "soft";
+    }
+    return false;
+  });
+}
+
+/** What the record holds after `since` that is still true of `tasks` (see `activityStillTrue`). */
 export function activitySince(
   record: ReadonlyArray<Activity>,
   tasks: ReadonlyArray<Task>,
   since: number,
 ): ActivitySince {
   const byId = new Map(tasks.map((t) => [t.id, t]));
-  const seen = new Set<string>();
-  const once = (entry: Activity) => {
-    const key = `${entry.kind}\n${entry.taskId}\n${entry.ref ?? ""}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  };
   const counts = {
     finished: 0,
     blockersCleared: 0,
@@ -188,63 +234,38 @@ export function activitySince(
     phasesClosed: 0,
     softReleases: 0,
   };
+  const counted = {
+    finished: "finished",
+    blockerCleared: "blockersCleared",
+    decisionAsked: "decisionsAsked",
+    decisionSettled: "decisionsSettled",
+    phaseClosed: "phasesClosed",
+    softRelease: "softReleases",
+  } as const;
   const added = new Map<
     string,
     { featureId: string; feature: string; phase: string | null; count: number }
   >();
-  for (const entry of record) {
-    const task = byId.get(entry.taskId);
-    if (entry.at <= since || !task || !once(entry)) continue;
-    const decision = task.decisions?.find((d) => d.id === entry.ref);
-    switch (entry.kind) {
-      case "created": {
-        const chain: Task[] = [];
-        for (let cur: Task | undefined = task; cur && !chain.includes(cur);) {
-          chain.unshift(cur);
-          cur = cur.parentId ? byId.get(cur.parentId) : undefined;
-        }
-        const [feature, under] = chain;
-        // A new feature is on the feature list itself; only what was added under one is counted.
-        if (!feature || !under) break;
-        const phase = activePhases(feature).find((p) => p.id === under.phaseId)?.name ?? null;
-        const key = `${feature.id}\n${phase ?? ""}`;
-        const row = added.get(key) ?? {
-          featureId: feature.id,
-          feature: feature.title,
-          phase,
-          count: 0,
-        };
-        row.count++;
-        added.set(key, row);
-        break;
-      }
-      case "finished":
-        if (task.status === "done") counts.finished++;
-        break;
-      case "blockerCleared": {
-        const blockers = (task.links ?? []).filter((l) => l.type === "blocked_by");
-        // Still true: the link stands, that blocker is still done, and no other one is open.
-        if (
-          task.status !== "done" &&
-          blockers.some((l) => l.to === entry.ref) &&
-          blockers.every((l) => byId.get(l.to)?.status === "done" || !byId.has(l.to))
-        )
-          counts.blockersCleared++;
-        break;
-      }
-      case "decisionAsked":
-        if (decision?.status === "open") counts.decisionsAsked++;
-        break;
-      case "decisionSettled":
-        if (decision && decision.status !== "open") counts.decisionsSettled++;
-        break;
-      case "phaseClosed":
-        if (activePhases(task).some((p) => p.id === entry.ref && p.closedAt)) counts.phasesClosed++;
-        break;
-      case "softRelease":
-        if (task.owner?.state === "soft") counts.softReleases++;
-        break;
+  for (const entry of activityStillTrue(record, tasks, since)) {
+    if (entry.kind !== "created") {
+      counts[counted[entry.kind]]++;
+      continue;
     }
+    const task = byId.get(entry.taskId);
+    const [feature, under] = task ? chainTo(task, byId) : [];
+    // A new feature is on the feature list itself; only what was added under one is counted.
+    if (!feature || !under) continue;
+    const phase = activePhases(feature).find((p) => p.id === under.phaseId)?.name ?? null;
+    const key = `${feature.id}
+${phase ?? ""}`;
+    const row = added.get(key) ?? {
+      featureId: feature.id,
+      feature: feature.title,
+      phase,
+      count: 0,
+    };
+    row.count++;
+    added.set(key, row);
   }
   return { ...counts, added: [...added.values()] };
 }
