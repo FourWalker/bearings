@@ -10,9 +10,7 @@ import type { BranchPr, BranchRecord, Task } from "./types.ts";
 import { repoTreeOf } from "./view.ts";
 
 /** What T3's status reader says about the checkout at `dir`; null when it can't say. */
-export type LiveCheckout = (
-  dir: string,
-) => Promise<{
+export type LiveCheckout = (dir: string) => Promise<{
   readonly branch: string | null;
   readonly dirty: number;
   readonly pr: BranchPr | null;
@@ -105,8 +103,11 @@ export async function readBranchStatus(
         workspace: board.roots.find((root) => isInside(dir, root.path))?.label ?? null,
         checkedAt: now,
       };
+      const { checkedAt: _was, ...before } = records[key] ?? { checkedAt: 0 };
+      const { checkedAt: _now, ...after } = record;
+      // Only a new fact is saved: a read that finds the same state writes nothing.
+      if (JSON.stringify(before) !== JSON.stringify(after)) changed = true;
       records[key] = record;
-      changed = true;
     }
     rows.push({
       name: group.name,

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import { type LiveCheckout, readBranchStatus } from "./branchStatus.ts";
 import { createTask } from "./edit.ts";
 import { type BoardGit, type BranchInfo, noGit } from "./io.ts";
-import { nodeIO } from "./nodeIO.ts";
+import { nodeIO, repoName } from "./nodeIO.ts";
 import { BoardStore } from "./store.ts";
 import { norm } from "./text.ts";
 import type { Task } from "./types.ts";
@@ -121,5 +121,14 @@ describe("readBranchStatus", () => {
     await NodeFSP.rm(repoDir, { recursive: true, force: true });
     const away = await read({ ...noGit, branchInfo: async () => info }, live);
     expect(away?.rows[0]).toMatchObject({ status: "kept", gone: false, record: { head: "ccc" } });
+  });
+});
+
+describe("repoName", () => {
+  it("names a worktree for its main checkout", () => {
+    expect(repoName("C:/w/t3-fba0e7fd", "C:/src/board-ws/.git")).toBe("board-ws");
+    expect(repoName("C:/src/api", "C:/src/api/.git")).toBe("api");
+    expect(repoName("C:/src/api", "C:/srv/api.git")).toBe("api");
+    expect(repoName("C:/src/api", null)).toBe("api");
   });
 });

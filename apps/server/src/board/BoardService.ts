@@ -293,10 +293,14 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
           Effect.orElseSucceed(() => null),
         ),
       );
-    const status = yield* Effect.tryPromise({
-      try: () => readBranchStatus(store, input.boardId, input.taskId, git, live),
-      catch: failed,
-    });
+    // It keeps the last good read on the item, so it saves under the same lock as edits.
+    const status = yield* editLock.withLock(
+      input.boardId,
+      Effect.tryPromise({
+        try: () => readBranchStatus(store, input.boardId, input.taskId, git, live),
+        catch: failed,
+      }),
+    );
     if (status === null)
       return yield* new BoardReadError({ reason: "not-found", detail: "No such task." });
     return status satisfies BoardBranchStatus;

@@ -110,6 +110,13 @@ export const dirtyCount = (porcelain: string): number =>
   porcelain.split("\n").filter((line) => line && !/^"?(?:.*\/)?\.local-run\//.test(line.slice(3)))
     .length;
 
+/** A worktree is named for its main checkout, so every copy of a repository reads as one repository. */
+export const repoName = (top: string, commonDir: string | null): string => {
+  const common = commonDir ? norm(commonDir).replace(/\/$/, "") : "";
+  if (!common) return base(top);
+  return base(common.endsWith("/.git") ? common.slice(0, -5) : common.replace(/\.git$/, ""));
+};
+
 export const nodeGit: BoardGit = {
   since: async (dir, head, files) => {
     if (!(await gitOk(dir, ["cat-file", "-e", `${head}^{commit}`]))) return "unreachable";
@@ -184,7 +191,10 @@ export const nodeGit: BoardGit = {
     const status = (await git(dir, ["status", "--porcelain"])) ?? "";
     return {
       repo: norm(top),
-      name: base(top),
+      name: repoName(
+        top,
+        await git(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
+      ),
       branch: (await git(dir, ["rev-parse", "--abbrev-ref", "HEAD"])) ?? "?",
       head: (await git(dir, ["rev-parse", "--short", "HEAD"])) ?? "?",
       upstream,
