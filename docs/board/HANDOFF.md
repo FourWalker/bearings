@@ -211,13 +211,13 @@ the detail; update the board task after it.
   is set on any real board yet.
 - Releases: `0.1.13-board.7` (tag `v0.1.13-board.7` at `f4fdbe1a0f`, on upstream 0.1.13) is the
   day-to-day build, in the Bearings `main-programs` slot. The latest trial is `0.1.13-board.10`
-  (tag at `e967c2858d`, `next` slot); the next is `.11`. Bump the four package.json versions,
+  (tag at `80c4263ec8`, `next` slot); the next is `.11`. Bump the four package.json versions,
   commit, tag, build into `C:\Claude-Works\Release\Bearings\<version>`, then set the slot. The
   build needs pnpm on PATH as well as `node_modules/.bin`:
   `%LOCALAPPDATA%\vite-plus\data\package_manager\pnpm\12.14.0\pnpm\bin`. Copying trial data from a
   build that is running: `statev2.sqlite` needs `VACUUM INTO` from a read-only connection (a plain
   copy can tear it; node:sqlite's `backup` fails read-only); `server-owner.sqlite` is only the
-  ownership lock and is not copied; Electron's `Cookies` stay locked and are skipped.
+  ownership lock and `server-runtime.json` names the running server, so neither is copied; Electron's `Cookies` stay locked and are skipped. A copy taken while the old build runs holds its unfinished turns, which the new server would continue: re-copy with it closed (`node .local-run/scripts/recopy-trial-data.mjs <from> <to>`).
 - Branches: the Bearings board merges finished work directly into `beta` (Board settings). `main`
   and `beta` both sit at `6184110b4d` (2026-11-28); `main` moves when the owner promotes a build.
 - Release folders (owner's layout): `C:\Claude-Works\Release\Bearings` holds one folder per version,
