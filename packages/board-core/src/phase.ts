@@ -185,6 +185,9 @@ export function setPhaseClosed(task: Task, phaseId: string, closed: number | nul
   const phase = activePhases(task).find((p) => p.id === phaseId);
   if (!phase) return flowOf(task) === "phases" ? "No such phase." : "It runs in Standard flow.";
   if (closed && phase.closedAt) return `"${phase.name}" is already closed.`;
+  const current = currentPhase(task);
+  if (closed && current && current.id !== phase.id)
+    return `Close Phase ${activePhases(task).indexOf(current) + 1} ("${current.name}") first: phases close in order.`;
   if (!closed && !phase.closedAt) return `"${phase.name}" is open.`;
   if (closed) phase.closedAt = closed;
   else delete phase.closedAt;

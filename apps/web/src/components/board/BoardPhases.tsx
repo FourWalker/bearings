@@ -517,7 +517,7 @@ export function PhasesCard(props: {
                 </div>
                 <Badge variant={standingVariant(row.standing)}>{label(row)}</Badge>
                 <span className="flex-1" />
-                {canEdit && row.standing !== "closed" ? (
+                {canEdit && row.standing === "current" ? (
                   <Button size="xs" variant="outline" onClick={() => setClosing(row.phase.id)}>
                     {gt("Close phase…")}
                   </Button>

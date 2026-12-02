@@ -325,6 +325,10 @@ describe("editTask", () => {
     await expect(edit("billing", { op: "closePhase", phaseId: schema.id })).rejects.toThrow(
       "already closed",
     );
+    // Phases close in order: a later phase can't be closed while an earlier one is open.
+    await expect(edit("billing", { op: "closePhase", phaseId: rollout.id })).rejects.toThrow(
+      'Close Phase 2 ("Consumers") first',
+    );
 
     // Reopening restores the state; a phase order adds no blocked-by links.
     expect((await edit("billing", { op: "reopenPhase", phaseId: schema.id })).message).toBe(
