@@ -75,3 +75,18 @@ export function setBranchLink(
 /** Whether a hand unlink hides this repo state's branch. */
 export const branchDropped = (task: Task, r: Pick<RepoState, "name" | "branch">): boolean =>
   (task.branchesDropped ?? []).includes(keyOf(r.name, r.branch));
+
+/**
+ * The one wording of a soft release: the pushed commit a teammate can pull, and how many newer
+ * commits are still only local. `where` names the workspace copy holding them.
+ */
+export function softReleaseLine(
+  r: { readonly pushed?: string | null | undefined; readonly ahead: number | null },
+  where?: string | null,
+): string {
+  const n = r.ahead ?? 0;
+  const commits = `${n} ${n === 1 ? "commit" : "commits"}`;
+  if (!r.pushed)
+    return `Nothing pushed yet${n ? ` · ${commits} only in ${where || "this copy"}` : ""}`;
+  return `Soft release at ${r.pushed} · ${n ? `${n} newer ${n === 1 ? "commit" : "commits"} to push` : "nothing newer locally"}`;
+}

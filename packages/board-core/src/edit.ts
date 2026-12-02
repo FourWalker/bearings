@@ -15,7 +15,7 @@ import {
   setStepDone,
   stepDone,
 } from "./plan.ts";
-import { setBranchLink } from "./branch.ts";
+import { setBranchLink, softReleaseLine } from "./branch.ts";
 import {
   activePhases,
   currentPhase,
@@ -1554,7 +1554,9 @@ export async function editTask(
       node.owner = { ...owner, state: "soft", softAt: now, pickup };
       ownerHistory(store, node, "soft-release", actor, { from: owner.label });
       await store.saveTask(boardId, node);
-      return { message: `Soft-released "${node.title}": another workspace can take over.` };
+      return {
+        message: `Soft-released "${node.title}": ${pickup.map((r) => `${r.name} ${r.branch}, ${softReleaseLine(r)}`).join("; ")}. Another workspace can take over.`,
+      };
     }
     case "reclaim": {
       const node = await ownerNodeOf(store, boardId, task);

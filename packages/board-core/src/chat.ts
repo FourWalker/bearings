@@ -33,7 +33,7 @@ import {
   syncDelegatedSteps,
 } from "./edit.ts";
 import type { BoardGit } from "./io.ts";
-import { noteBranches, setBranchLink } from "./branch.ts";
+import { noteBranches, setBranchLink, softReleaseLine } from "./branch.ts";
 import { PHASE_NAME_CHARS, PHASE_TEXT_CHARS, flowOf, phaseLine } from "./phase.ts";
 import {
   type Goal,
@@ -1886,7 +1886,7 @@ ${this.related}`
       if (o.state === "soft" || a.override === "takeover") {
         const from = o.label;
         if (o.state === "soft" && o.pickup?.length)
-          pickupNote = `Picked up "${holder.title}" from workspace ${from}, soft-released at:\n${o.pickup.map((r) => `- ${repoLine(r)}`).join("\n")}\nBefore continuing: in this workspace, for each repo fetch and check out that branch, confirm HEAD matches (or is a fast-forward of) that commit, and stop if there are uncommitted changes or the branch has diverged. Then continue with the next step.`;
+          pickupNote = `Picked up "${holder.title}" from workspace ${from}, soft-released at:\n${o.pickup.map((r) => `- ${r.name} · ${r.branch} · ${softReleaseLine(r)} (${repoLine(r)})`).join("\n")}\nBefore continuing: in this workspace, for each repo fetch and check out that branch, confirm HEAD matches (or is a fast-forward of) that commit, and stop if there are uncommitted changes or the branch has diverged. Then continue with the next step.`;
         this.ownerHistory(holder, o.state === "soft" ? "takeover-after-soft-release" : "takeover", {
           from,
           to: s.workspaceLabel,
@@ -2848,7 +2848,7 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
     await this.saveTask(holder);
     await this.rebuildContext();
     return reply(
-      `Soft-released "${holder.title}". Another workspace can take over from:\n${repos.map((r) => `- ${repoLine(r)}`).join("\n")}\nThis ${"thread"} should stop working on it unless it reclaims it (board_release reclaim).`,
+      `Soft-released "${holder.title}". Another workspace can take over from:\n${repos.map((r) => `- ${r.name} · ${r.branch} · ${softReleaseLine(r)}`).join("\n")}\nThis ${"thread"} should stop working on it unless it reclaims it (board_release reclaim).`,
     );
   }
 

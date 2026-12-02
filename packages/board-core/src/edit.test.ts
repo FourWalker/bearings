@@ -15,7 +15,7 @@ import {
   looksSecret,
   setSlot,
 } from "./edit.ts";
-import { noteBranches } from "./branch.ts";
+import { noteBranches, softReleaseLine } from "./branch.ts";
 import { noGit } from "./io.ts";
 import { currentPhase, phaseProgress } from "./phase.ts";
 import { nodeIO } from "./nodeIO.ts";
@@ -654,6 +654,73 @@ describe("structure and ownership", () => {
       "assigned",
       "reclaim",
       "release",
+    ]);
+  });
+
+  it("words a soft release by its pushed commit, and names the service still holding work", async () => {
+    expect(softReleaseLine({ pushed: "a1b2c3d", ahead: 2 })).toBe(
+      "Soft release at a1b2c3d · 2 newer commits to push",
+    );
+    expect(softReleaseLine({ pushed: "a1b2c3d", ahead: 0 })).toBe(
+      "Soft release at a1b2c3d · nothing newer locally",
+    );
+    expect(softReleaseLine({ pushed: null, ahead: 1 }, "main")).toBe(
+      "Nothing pushed yet · 1 commit only in main",
+    );
+
+    const registry = await store.loadRegistry();
+    await store.saveRegistry({
+      ...registry,
+      boards: registry.boards.map((b) => ({
+        ...b,
+        services: [
+          { id: "api", name: "API", match: ["api"] },
+          { id: "web", name: "Web", match: ["web"] },
+        ],
+      })),
+    });
+    for (const dir of ["api", "web"]) await NodeFSP.mkdir(NodePath.join(tmp, dir));
+    await createTask(store, "nefx", { title: "Billing" }, actor);
+    await createTask(
+      store,
+      "nefx",
+      { title: "Retries", parentId: "billing", services: ["api", "web"] },
+      actor,
+    );
+    await edit("retries", { op: "setOwner", root: tmp });
+    let webAhead = 2;
+    const git = {
+      ...noGit,
+      state: async (dir: string) => {
+        const name = NodePath.basename(dir);
+        const ahead = name === "web" ? webAhead : 0;
+        return {
+          repo: norm(dir),
+          name,
+          branch: "feat/retry",
+          head: `${name}-head`,
+          upstream: "origin/feat/retry",
+          pushed: ahead ? `${name}-old` : `${name}-head`,
+          ahead,
+          behind: 0,
+          dirty: 0,
+          lastCommitAt: 0,
+          at: 1,
+        };
+      },
+    };
+    // One service still has unpushed work: only that one is named.
+    await expect(
+      editTask(store, "nefx", "retries", { op: "softRelease" }, actor, git),
+    ).rejects.toThrow("Not ready for a soft release: web: 2 commit(s) on feat/retry not pushed.");
+    webAhead = 0;
+    const { message } = await editTask(store, "nefx", "retries", { op: "softRelease" }, actor, git);
+    expect(message).toBe(
+      'Soft-released "Retries": api feat/retry, Soft release at api-head · nothing newer locally; web feat/retry, Soft release at web-head · nothing newer locally. Another workspace can take over.',
+    );
+    expect((await task("retries")).owner?.pickup?.map((r) => r.pushed)).toEqual([
+      "api-head",
+      "web-head",
     ]);
   });
 
