@@ -20,6 +20,7 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 
 import { type BoardIndex, type BoardPanel, type BoardTaskTab, subtreeOf } from "./board.logic";
 import { BoardBriefingCard } from "./BoardBriefingCard";
+import { DevNotesCard } from "./DevNotesCard";
 import { Card, Muted } from "./BoardCard";
 import {
   type DashboardTone,
@@ -69,6 +70,8 @@ export function BoardDashboard(props: {
   readonly onOpenTask: (task: BoardTask, tab?: BoardTaskTab) => void;
   readonly onOpenThread: (chat: BoardChat) => void;
   readonly onStar: BoardNoteActions["onStar"];
+  /** Opens Dev Notes on a note's id, or `new`. */
+  readonly onOpenNotes: (value: string) => void;
 }) {
   const gt = useGT();
   const { board, index } = props;
@@ -803,6 +806,13 @@ export function BoardDashboard(props: {
           {notRemote}
         </div>
         <div className="grid min-w-0 gap-4">
+          <DevNotesCard
+            environmentId={props.environmentId}
+            board={board}
+            index={index}
+            featureId={null}
+            onOpen={props.onOpenNotes}
+          />
           {attention}
           {starredCard}
           {threadsCard}

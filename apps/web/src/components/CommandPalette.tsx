@@ -78,6 +78,7 @@ import {
   PaletteIcon,
   RotateCcwIcon,
   SettingsIcon,
+  NotebookPenIcon,
   SquareKanbanIcon,
   MonitorIcon,
   PinIcon,
@@ -1865,6 +1866,32 @@ function OpenCommandPaletteDialog(props: {
         await navigate({
           to: "/board",
           search: (previous) => ({ env: previous.env, board: previous.board }),
+        });
+      },
+    });
+    actionItems.push({
+      kind: "action",
+      value: "action:project-board-dev-notes",
+      title: gt("Open Dev Notes"),
+      searchTerms: ["notes", "notebook", "dev notes", "private", "scratch"],
+      icon: <NotebookPenIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({
+          to: "/board",
+          search: (previous) => ({ env: previous.env, board: previous.board, notes: "list" }),
+        });
+      },
+    });
+    actionItems.push({
+      kind: "action",
+      value: "action:project-board-dev-note-new",
+      title: gt("New Dev Note"),
+      searchTerms: ["note", "notebook", "dev notes", "write", "jot"],
+      icon: <NotebookPenIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({
+          to: "/board",
+          search: (previous) => ({ env: previous.env, board: previous.board, notes: "new" }),
         });
       },
     });

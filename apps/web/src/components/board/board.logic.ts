@@ -41,6 +41,8 @@ export interface BoardSearch {
   /** The New board dialog is open. */
   readonly create?: boolean | undefined;
   readonly recommendationFilter?: RecommendationFilter | undefined;
+  /** Dev Notes is open: on a note's id, `list`, or `new` to start one. */
+  readonly notes?: string | undefined;
 }
 
 const VIEWS: ReadonlyArray<string> = [
@@ -91,6 +93,7 @@ export function boardSearchFromUrl(search: Record<string, unknown>): BoardSearch
       recommendationFilter === "all"
         ? recommendationFilter
         : undefined,
+    notes: text(search.notes),
   };
 }
 

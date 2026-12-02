@@ -12,6 +12,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   BellIcon,
   MessageCircleIcon,
+  NotebookPenIcon,
   PanelRightCloseIcon,
   PanelRightOpenIcon,
   PlusIcon,
@@ -109,6 +110,7 @@ import { useBoardPanelOpen } from "./tackSettings";
 import { BoardSettingsButton } from "./BoardSettingsDialog";
 import { BoardCreateDialog } from "./BoardCreateDialog";
 import { BoardDashboard } from "./BoardDashboard";
+import { DevNotesDialog, NOTEBOOK } from "./DevNotesDialog";
 import { BoardGoals } from "./BoardGoals";
 import { BoardTaskView } from "./BoardTaskView";
 import { ChoiceSelect } from "./BoardTaskEditors";
@@ -247,6 +249,7 @@ export function BoardPage() {
         modalId={search.open ?? null}
         tab={search.tab}
         recommendationFilter={search.recommendationFilter ?? "open"}
+        notes={search.notes}
         onChanged={view.refresh}
         onOpenThread={openThread}
         onContinue={(task, target) => void continueTask(task, target)}
@@ -465,6 +468,8 @@ function BoardScreen(props: {
   readonly modalId: string | null;
   readonly tab?: BoardTaskTab | undefined;
   readonly recommendationFilter: RecommendationFilter;
+  /** Dev Notes is open on this note, list or new note. */
+  readonly notes: string | undefined;
   /** Re-reads the board after an edit. */
   readonly onChanged: () => void;
   readonly onOpenThread: (chat: BoardChat) => void;
@@ -523,6 +528,7 @@ function BoardScreen(props: {
   const starred = board.tasks.filter((task) => task.starredAt !== null);
   const starReview = useStarReview(board.id, starred.length);
   const canEdit = useAtomValue(boardEnvironment.editTask.permissionAtom(props.environmentId));
+  const canNotes = useAtomValue(boardEnvironment.saveDevNote.permissionAtom(props.environmentId));
   const editTask = useAtomCommand(boardEnvironment.editTask, { reportFailure: false });
   const star = async (tasks: ReadonlyArray<BoardTask>, on: boolean) => {
     for (const task of tasks) {
@@ -678,6 +684,7 @@ function BoardScreen(props: {
           search: (previous) => ({ ...previous, open: id, tab: "threads" }),
         })
       }
+      onOpenNotes={canNotes ? openNotes : undefined}
     />
   );
 
@@ -690,6 +697,22 @@ function BoardScreen(props: {
     />
   );
   const columns = props.mode === "tree" ? treeColumns(index, props.filter, tree.options) : [];
+  const openNotes = (value: string | undefined) =>
+    void navigate({ search: (previous) => ({ ...previous, notes: value }) });
+  // Dev Notes are the owner's: a guest link has no notebook to open.
+  const notebook = !canNotes ? null : (
+    <DevNotesDialog
+      environmentId={props.environmentId}
+      board={board}
+      index={index}
+      value={props.notes}
+      onValue={openNotes}
+      onOpenTask={(task) => {
+        openNotes(undefined);
+        openTask(task);
+      }}
+    />
+  );
 
   const modal = (
     <Dialog
@@ -719,6 +742,7 @@ function BoardScreen(props: {
         <div className="@container/task min-h-0 flex-1">{taskView(pageTask, closePage)}</div>
         {modal}
         {starReviewDialog}
+        {notebook}
       </div>
     );
 
@@ -769,6 +793,17 @@ function BoardScreen(props: {
             boardId={board.id}
             roots={board.workspaces.map((workspace) => workspace.root)}
           />
+          {canNotes ? (
+            <Button
+              data-board-dev-notes
+              size="xs"
+              variant="ghost-muted"
+              onClick={() => openNotes(NOTEBOOK)}
+            >
+              <NotebookPenIcon />
+              {gt("Dev Notes")}
+            </Button>
+          ) : null}
           <BoardSettingsButton
             environmentId={props.environmentId}
             boardId={board.id}
@@ -891,6 +926,7 @@ function BoardScreen(props: {
                 onOpenTask={openTask}
                 onOpenThread={props.onOpenThread}
                 onStar={actions.onStar}
+                onOpenNotes={openNotes}
               />
             ) : props.mode === "register" ? (
               <BoardRecommendations
@@ -985,6 +1021,7 @@ function BoardScreen(props: {
       ) : null}
       {modal}
       {starReviewDialog}
+      {notebook}
     </div>
   );
   if (props.assistantProjectId === null || tackPlace === "float") return page;

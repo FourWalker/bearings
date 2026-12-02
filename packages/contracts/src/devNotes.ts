@@ -53,6 +53,10 @@ export type DevNotesListInput = typeof DevNotesListInput.Type;
 export const DevNoteInput = Schema.Struct({ id: NoteId });
 export type DevNoteInput = typeof DevNoteInput.Type;
 
+/** `version`: the `updatedAt` the client last listed, so a newer save is read afresh, not cached. */
+export const DevNoteReadInput = Schema.Struct({ id: NoteId, version: Schema.Number });
+export type DevNoteReadInput = typeof DevNoteReadInput.Type;
+
 export const DevNoteCreateInput = Schema.Struct({ link: Schema.NullOr(DevNoteLink) });
 export type DevNoteCreateInput = typeof DevNoteCreateInput.Type;
 

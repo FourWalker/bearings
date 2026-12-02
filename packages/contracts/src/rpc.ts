@@ -217,6 +217,7 @@ import {
   DevNoteCreateInput,
   DevNoteInput,
   DevNotePinInput,
+  DevNoteReadInput,
   DevNoteSaveInput,
   DevNoteSummary,
   DevNotesError,
@@ -1658,7 +1659,7 @@ const WsDevNotesListRpc = Rpc.make(WS_METHODS.devNotesList, {
 });
 
 const WsDevNotesReadRpc = Rpc.make(WS_METHODS.devNotesRead, {
-  payload: DevNoteInput,
+  payload: DevNoteReadInput,
   success: DevNote,
   error: DevNotesRpcError,
 });

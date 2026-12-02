@@ -81,6 +81,7 @@ import { BranchesCard, BranchesTab } from "./BoardBranches";
 import { FlowCard, PhaseChip, PhaseSections, PhasesCard, WhereCard } from "./BoardPhases";
 import { homePhaseOf, isPhased, resumeOf } from "./boardPhase.logic";
 import { PlotterCardDraw } from "./PlotterCardDraw";
+import { DevNotesCard } from "./DevNotesCard";
 import { useTaskTackSize } from "./useTaskChat";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 
@@ -107,6 +108,8 @@ export interface BoardTaskViewProps {
   readonly tab?: Tab | undefined;
   readonly onTabChange?: ((tab: Tab) => void) | undefined;
   readonly onOpenCreated: (taskId: string) => void;
+  /** Opens Dev Notes on a note's id, or `new`; a feature page shows its notes card with it. */
+  readonly onOpenNotes?: ((value: string) => void) | undefined;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -1789,6 +1792,15 @@ function SideColumn(
   const flags = flagsOf(index, task);
   return (
     <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
+      {task.level === 1 && props.onOpenNotes !== undefined ? (
+        <DevNotesCard
+          environmentId={props.environmentId}
+          board={props.board}
+          index={index}
+          featureId={task.id}
+          onOpen={props.onOpenNotes}
+        />
+      ) : null}
       <Card title={gt("Last action")}>
         {last === null ? (
           <Muted>
