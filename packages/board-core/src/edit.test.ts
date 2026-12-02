@@ -208,6 +208,64 @@ describe("editTask", () => {
     expect((await task("billing")).flow).toBeUndefined();
   });
 
+  it("gives new work a home phase and re-picks it when the work moves", async () => {
+    await createTask(store, "nefx", { title: "Billing" }, actor);
+    await edit("billing", { op: "setFlow", flow: "phases" });
+    for (const name of ["Design", "Build", "Rollout"])
+      await edit("billing", { op: "addPhase", name });
+    const [design, build, rollout] = (await task("billing")).phases ?? [];
+    if (!design || !build || !rollout) throw new Error("three phases expected");
+
+    // At the feature level: the current phase, or one the person picks by id, name or number.
+    await edit("billing", { op: "createChild", title: "Schema" });
+    expect((await task("schema")).phaseId).toBe(design.id);
+    await edit("billing", { op: "createChild", title: "Ledger", phaseId: build.id });
+    expect((await task("ledger")).phaseId).toBe(build.id);
+    await createTask(
+      store,
+      "nefx",
+      { title: "Docs", parentId: "billing", phase: "phase 3" },
+      actor,
+    );
+    expect((await task("docs")).phaseId).toBe(rollout.id);
+    await expect(
+      createTask(store, "nefx", { title: "Nope", parentId: "billing", phase: "Launch" }, actor),
+    ).rejects.toThrow('no phase "Launch". Its phases: 1 Design, 2 Build, 3 Rollout');
+
+    // Found during Phase 2 work (a thread on a task in the Build module): it lands in Build.
+    await createTask(store, "nefx", { title: "Posting", parentId: "ledger" }, actor);
+    await createTask(
+      store,
+      "nefx",
+      { title: "Bug in totals", parentId: "billing", foundDuring: "posting" },
+      actor,
+    );
+    expect((await task("bug-in-totals")).phaseId).toBe(build.id);
+    await edit("posting", { op: "update", status: "done" });
+    await edit("posting", { op: "reportBug", title: "Fix posting" });
+    // The fix is a sibling under Ledger, a Standard module: no phase there.
+    expect((await task("fix-posting")).phaseId).toBeUndefined();
+    // Starting work in a later phase leaves the current phase alone.
+    expect((await task("billing")).phases?.every((p) => !p.closedAt)).toBe(true);
+
+    // Moved to another phase, out of every phase, and to a parent without phases.
+    await edit("schema", { op: "setPhase", phaseId: "Rollout" });
+    expect((await task("schema")).phaseId).toBe(rollout.id);
+    await expect(edit("schema", { op: "setPhase", phaseId: "nope" })).rejects.toThrow(
+      "no such phase",
+    );
+    await edit("schema", { op: "setPhase", phaseId: "" });
+    expect((await task("schema")).phaseId).toBeUndefined();
+    await expect(edit("posting", { op: "setPhase", phaseId: "1" })).rejects.toThrow(
+      "Standard flow",
+    );
+    await createTask(store, "nefx", { title: "Payouts" }, actor);
+    await edit("ledger", { op: "move", parentId: "payouts" });
+    expect((await task("ledger")).phaseId).toBeUndefined();
+    await edit("ledger", { op: "move", parentId: "billing" });
+    expect((await task("ledger")).phaseId).toBe(design.id);
+  });
+
   it("edits a task's fields, items, plan, handoff and master plan", async () => {
     await createTask(store, "nefx", { title: "Billing" }, actor);
     const { createdId } = await edit("billing", { op: "createChild", title: "Retries" });

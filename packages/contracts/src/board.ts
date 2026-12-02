@@ -494,8 +494,12 @@ export const BoardTaskEdit = Schema.Union([
     op: Schema.Literal("createChild"),
     title: Schema.String,
     fromStep: Schema.optional(Schema.String),
+    /** The phase it goes in; missing means the current phase. */
+    phaseId: Schema.optional(Schema.String),
   }),
   Schema.Struct({ op: Schema.Literal("reportBug"), title: Schema.String }),
+  /** Moves the item to another of its parent's phases; "" takes it out of every phase. */
+  Schema.Struct({ op: Schema.Literal("setPhase"), phaseId: Schema.String }),
   Schema.Struct({
     op: Schema.Literal("addDecision"),
     title: Schema.String,

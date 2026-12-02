@@ -15,7 +15,15 @@ import {
   setStepDone,
   stepDone,
 } from "./plan.ts";
-import { movePhase, phaseFields, phasesRefusal, removePhase } from "./phase.ts";
+import {
+  activePhases,
+  homePhase,
+  movePhase,
+  phaseFields,
+  phaseNamed,
+  phasesRefusal,
+  removePhase,
+} from "./phase.ts";
 import { type BoardStore, cleanMerge, decisionType, levelOf } from "./store.ts";
 import { doneEvidence } from "./verify.ts";
 import { base, isInside, norm, sameRoot, slug, stamp } from "./text.ts";
@@ -273,7 +281,15 @@ export type TaskEdit =
       readonly to: string;
       readonly type: LinkType | "blocks" | "led_to";
     }
-  | { readonly op: "createChild"; readonly title: string; readonly fromStep?: string | undefined }
+  | {
+      readonly op: "createChild";
+      readonly title: string;
+      readonly fromStep?: string | undefined;
+      /** The phase it goes in; missing means the current phase. */
+      readonly phaseId?: string | undefined;
+    }
+  /** Moves the item to another of its parent's phases; "" takes it out of every phase. */
+  | { readonly op: "setPhase"; readonly phaseId: string }
   | { readonly op: "reportBug"; readonly title: string }
   | {
       readonly op: "addDecision";
@@ -478,6 +494,33 @@ export interface NewTask {
   readonly plan?: string | undefined;
   /** A parent plan step this task takes over. */
   readonly fromStep?: string | undefined;
+  /** The parent's phase it belongs to (id, name or number); missing applies the home rule. */
+  readonly phase?: string | undefined;
+  /** The item whose work it was found during, e.g. the creating thread's task: its phase is kept. */
+  readonly foundDuring?: string | null | undefined;
+}
+
+/** `id` and its ancestors, nearest first. */
+async function chainOf(
+  store: BoardStore,
+  boardId: string,
+  id: string | null | undefined,
+): Promise<Task[]> {
+  const chain: Task[] = [];
+  for (let at = id; at && chain.length < 3;) {
+    const t = await store.loadTask(boardId, at);
+    if (!t) break;
+    chain.push(t);
+    at = t.parentId;
+  }
+  return chain;
+}
+
+/** A moved item keeps no phase of its old parent: it takes its new parent's current phase. */
+function rehome(task: Task, parent: Task | null | undefined): void {
+  const home = parent ? homePhase(parent, undefined, []) : null;
+  if (typeof home !== "string" && home?.id) task.phaseId = home.id;
+  else delete task.phaseId;
 }
 
 /** Creates a master task, or a module or task under `parentId`. */
@@ -494,6 +537,10 @@ export async function createTask(
     throw new BoardEditError(
       `"${parent.title}" is a Level 3 task and can't have subtasks. Promote it first, then create subtasks under it.`,
     );
+  const home = parent
+    ? homePhase(parent, input.phase, await chainOf(store, boardId, input.foundDuring))
+    : null;
+  if (typeof home === "string") throw new BoardEditError(home);
   const now = store.clock.now();
   const level = (parent ? levelOf(parent) + 1 : 1) as Level;
   const task: Task = {
@@ -509,6 +556,7 @@ export async function createTask(
     level,
     parentId: parent?.id ?? null,
   };
+  if (home?.id) task.phaseId = home.id;
   if (level === 1) task.kind = input.kind === "backlog" ? "backlog" : "feature";
   if (input.services) task.services = [...input.services];
   else if (parent?.services?.length) task.services = [...parent.services];
@@ -818,6 +866,7 @@ export async function moveTask(
   const old = task.parentId ? all.find((x) => x.id === task.parentId) : undefined;
   if (old && old.id !== parent?.id)
     task.origin = [...(task.origin ?? []), { id: old.id, title: old.title }];
+  if (task.parentId !== (parent?.id ?? null)) rehome(task, parent);
   task.parentId = parent?.id ?? null;
   for (const x of [task, ...below(task.id)]) {
     x.level = Math.min(3, Math.max(1, levelOf(x) + delta)) as Level;
@@ -841,6 +890,7 @@ export async function promoteTask(
     ...(parent ? [{ id: parent.id, title: parent.title }] : []),
   ];
   task.parentId = parent?.parentId ?? null;
+  rehome(task, task.parentId ? await store.loadTask(boardId, task.parentId) : null);
   task.level = (level - 1) as Level;
   for (const d of task.decisions ?? []) if (d.level === level) d.level = task.level;
   if (task.level === 1 && !task.kind) task.kind = "feature";
@@ -1142,6 +1192,24 @@ export async function editTask(
     case "movePhase":
     case "removePhase":
       return editPhases(store, boardId, task, edit);
+    case "setPhase": {
+      const parent = task.parentId ? await store.loadTask(boardId, task.parentId) : null;
+      if (!edit.phaseId) {
+        delete task.phaseId;
+        await store.saveTask(boardId, task);
+        return { message: "Taken out of its phase." };
+      }
+      const phase = parent ? phaseNamed(parent, edit.phaseId) : undefined;
+      if (!parent || !phase)
+        throw new BoardEditError(
+          parent && activePhases(parent).length
+            ? `"${parent.title}" has no such phase.`
+            : "Its parent runs in Standard flow, without phases.",
+        );
+      task.phaseId = phase.id;
+      await store.saveTask(boardId, task);
+      return { message: `Moved to "${phase.name}".` };
+    }
     case "setMergeRequest": {
       if (levelOf(task) === 3)
         throw new BoardEditError("A merge request is recorded on the module or feature.");
@@ -1260,7 +1328,7 @@ export async function editTask(
       const child = await createTask(
         store,
         boardId,
-        { title: edit.title, parentId: task.id, fromStep: edit.fromStep },
+        { title: edit.title, parentId: task.id, fromStep: edit.fromStep, phase: edit.phaseId },
         actor,
       );
       return { message: `Created "${child.title}".`, createdId: child.id };
@@ -1274,6 +1342,7 @@ export async function editTask(
           parentId: levelOf(task) === 3 ? task.parentId : task.id,
           bug: true,
           fixes: task.id,
+          foundDuring: task.id,
           services: [
             ...new Set([...(task.services ?? []), ...(task.mainService ? [task.mainService] : [])]),
           ],

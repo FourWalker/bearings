@@ -2255,6 +2255,8 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
           fixes: a.fixes ? str(a.fixes) : undefined,
           plan: a.plan ? str(a.plan) : undefined,
           fromStep: a.fromStep ? str(a.fromStep) : undefined,
+          phase: a.phase ? str(a.phase) : undefined,
+          foundDuring: this.sess?.taskId,
         },
         this.actor(),
       );

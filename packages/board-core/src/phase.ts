@@ -70,3 +70,46 @@ export function movePhase(task: Task, phaseId: string, to: number): string | nul
   task.phases = phases;
   return null;
 }
+
+/** Phases in force: none in Standard flow, so a Standard item ignores its kept records. */
+export const activePhases = (task: Task): ReadonlyArray<Phase> =>
+  flowOf(task) === "phases" ? (task.phases ?? []) : [];
+
+/** The first phase the owner hasn't closed; null in Standard flow or when every phase is closed. */
+export const currentPhase = (task: Task): Phase | null =>
+  activePhases(task).find((p) => !p.closedAt) ?? null;
+
+/** The phase `asked` names on `parent`: its id, its name, or its number ("2", "Phase 2"). */
+export function phaseNamed(parent: Task, asked: string): Phase | undefined {
+  const phases = activePhases(parent);
+  const text = asked.trim().toLowerCase();
+  const n = /^(?:phase\s*)?(\d+)$/.exec(text)?.[1];
+  return (
+    phases.find((p) => p.id === asked.trim()) ??
+    phases.find((p) => p.name.toLowerCase() === text) ??
+    (n ? phases[Number(n) - 1] : undefined)
+  );
+}
+
+/**
+ * The phase a new child of `parent` belongs to, or why `asked` can't be used: the one asked for,
+ * else the phase of the work it was found during (a bug found in a Phase 2 thread lands in Phase
+ * 2), else the current phase. `chain` is the found-during item and its ancestors, nearest first.
+ */
+export function homePhase(
+  parent: Task,
+  asked: string | undefined,
+  chain: ReadonlyArray<Task>,
+): { readonly id: string | undefined } | string {
+  const phases = activePhases(parent);
+  if (asked?.trim()) {
+    const phase = phaseNamed(parent, asked);
+    return phase
+      ? { id: phase.id }
+      : phases.length
+        ? `"${parent.title}" has no phase "${asked}". Its phases: ${phases.map((p, i) => `${i + 1} ${p.name}`).join(", ")}.`
+        : `"${parent.title}" runs in Standard flow, without phases.`;
+  }
+  const found = chain.find((t) => t.parentId === parent.id)?.phaseId;
+  return { id: phases.some((p) => p.id === found) ? found : currentPhase(parent)?.id };
+}
