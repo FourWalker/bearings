@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 
 import { BoardChat } from "./chat.ts";
+import { readDashboard } from "./dashboard.ts";
 import { editTask } from "./edit.ts";
 import { closeGoal, loadGoal, saveGoal } from "./goal.ts";
 import { type BoardGit, noGit } from "./io.ts";
@@ -16,7 +17,7 @@ import { BoardStore } from "./store.ts";
 import { norm } from "./text.ts";
 import { BOARD_TOOL_NAMES } from "./tools.ts";
 import { MODEL_SETTLED, OFFLINE_MS, readBoardView, readTaskDetail } from "./view.ts";
-import type { Registry, Session, Task } from "./types.ts";
+import type { Registry, RepoState, Session, Task } from "./types.ts";
 
 let home: string;
 let ws: string;
@@ -1682,5 +1683,123 @@ describe("readBoardView", () => {
     );
     expect(later?.unlinked.map((c) => c.live)).toEqual(["offline", "offline"]);
     expect(await readBoardView(store, "nope", 0)).toBeNull();
+  });
+});
+
+describe("the Dashboard and a thread's prompt", () => {
+  const morning = 1_700_000_000_000 + 86_400_000;
+
+  it("leaves a thread's start context byte-for-byte the same after the Dashboard is viewed", async () => {
+    const store = await seedBoard();
+    const seed = await openChat(store, "t1", ws);
+    await seed.turnStart("Build transfers");
+    await seed.createTask({ title: "Transfers", topLevel: true });
+    await seed.createTask({ title: "Retries", parentId: "transfers" });
+    await seed.linkTask({ taskId: "retries" });
+    await seed.savePlan({ markdown: "- [x] A1 Seed\n- [ ] A2 Backoff" });
+    await seed.checkpoint({ markdown: "Objective: retries\nNext step: backoff" });
+    await editTask(store, "nefx", "retries", { op: "star", on: true }, { by: "t3-app" });
+    const other = await openChat(store, "t2", ws);
+    await other.turnStart("Anything open?");
+
+    // What each thread is handed as it starts: a fresh open of its record.
+    const starts = async () =>
+      Promise.all(
+        ["t1", "t2"].map(async (id) => {
+          const chat = await openChat(store, id, ws);
+          return `${chat.context}\n\n${chat.rules}`;
+        }),
+      );
+    const before = await starts();
+    expect(before[0]).toContain("### Living handoff");
+    expect(before[1]).toContain("Retries");
+    // The control: with no Dashboard read in between, a start repeats exactly.
+    expect(await starts()).toEqual(before);
+
+    await readDashboard(store, "nefx", morning, true);
+    await readDashboard(store, "nefx", morning + 60_000, true);
+    // The visit was stamped, so the read did write, just not anywhere a prompt reads.
+    expect(await NodeFSP.readFile(`${home}/visits.json`, "utf8")).toContain("nefx");
+    const after = await starts();
+    expect(after).toEqual(before);
+    for (const text of after) expect(text).not.toMatch(/dashboard|last here|last visit/i);
+  });
+
+  it("answers the morning questions from board files alone, with no assistant thread", async () => {
+    const store = await seedBoard();
+    const chat = await openChat(store, "t1", ws);
+    await chat.turnStart("Build transfers");
+    await chat.createTask({ title: "Transfers", topLevel: true });
+    await chat.createTask({ title: "Schema", parentId: "transfers" });
+    await chat.createTask({ title: "Retries", parentId: "transfers" });
+    const person = (id: string, change: Parameters<typeof editTask>[3]) =>
+      editTask(store, "nefx", id, change, { by: "t3-app" });
+    for (const name of ["Schema", "Consumers"]) await person("transfers", { op: "addPhase", name });
+    await person("transfers", { op: "setFlow", flow: "phases" });
+    const [schema, consumers] = ((await store.loadTask("nefx", "transfers")) as Task).phases ?? [];
+    await person("schema", { op: "setPhase", phaseId: schema?.id ?? "" });
+    await person("retries", { op: "setPhase", phaseId: consumers?.id ?? "" });
+    await person("schema", { op: "update", status: "done" });
+    await person("transfers", { op: "closePhase", phaseId: schema?.id ?? "" });
+
+    // Phase 2 work: the thread finds a bug, and it lands in Phase 2.
+    await chat.linkTask({ taskId: "retries" });
+    await chat.savePlan({ markdown: "- [x] A1 Backoff\n- [ ] A2 Run the consumer check" });
+    await chat.createTask({
+      title: "Duplicate retry on timeout",
+      parentId: "transfers",
+      bug: true,
+      createAnyway: true,
+    });
+    expect(await store.loadTask("nefx", "duplicate-retry-on-timeout")).toMatchObject({
+      bug: true,
+      phaseId: consumers?.id,
+    });
+    // One service is pushed, the other has local edits.
+    const repo = (name: string, fields: Partial<RepoState> = {}): RepoState => ({
+      repo: `${ws}/${name}`,
+      name,
+      branch: "feat/transfers",
+      head: "a1b2c3d",
+      upstream: "origin/feat/transfers",
+      pushed: "a1b2c3d",
+      ahead: 0,
+      behind: 0,
+      dirty: 0,
+      lastCommitAt: 0,
+      at: 1_700_000_100_000,
+      ...fields,
+    });
+    const retries = (await store.loadTask("nefx", "retries")) as Task;
+    const local = { head: "e4f5a6b", pushed: "9d8c7b6", ahead: 1, dirty: 2 };
+    await store.saveTask(
+      "nefx",
+      { ...retries, repoState: [repo("api"), repo("web", local)] },
+      false,
+    );
+    await chat.turnComplete("Backoff is in; the consumer check is next.");
+
+    // Next morning, with no assistant thread on the board: one read answers.
+    expect((await store.listSessions("nefx")).some((s) => s.assistant)).toBe(false);
+    const dash = await readDashboard(store, "nefx", 1_700_000_000_000 + 86_400_000, true);
+    expect(dash?.features).toMatchObject([
+      {
+        id: "transfers",
+        phases: ["closed", "current"],
+        phase: { n: 2, name: "Consumers" },
+        open: [{ id: "retries" }, { id: "duplicate-retry-on-timeout" }],
+      },
+    ]);
+    expect(dash?.resume).toMatchObject({
+      id: "retries",
+      phase: { n: 2, of: 2, name: "Consumers" },
+      next: { id: "A2", text: "Run the consumer check" },
+      chat: { sessionId: "t1" },
+    });
+    expect(dash?.features[0]?.branches).toMatchObject({ count: 2, notPushed: 1, uncommitted: 2 });
+    // The service with local edits is listed as not on the remote; the pushed one is not.
+    expect(dash?.notRemote).toMatchObject([
+      { name: "web", branch: "feat/transfers", head: "e4f5a6b", ahead: 1, dirty: 2 },
+    ]);
   });
 });
