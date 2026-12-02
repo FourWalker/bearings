@@ -17,12 +17,14 @@ import {
 } from "./plan.ts";
 import {
   activePhases,
+  currentPhase,
   homePhase,
   movePhase,
   phaseFields,
   phaseNamed,
   phasesRefusal,
   removePhase,
+  setPhaseClosed,
 } from "./phase.ts";
 import { type BoardStore, cleanMerge, decisionType, levelOf } from "./store.ts";
 import { doneEvidence } from "./verify.ts";
@@ -366,6 +368,9 @@ export type TaskEdit =
   /** `to` is the phase's new 0-based position. */
   | { readonly op: "movePhase"; readonly phaseId: string; readonly to: number }
   | { readonly op: "removePhase"; readonly phaseId: string }
+  /** The owner's call: nothing else closes a phase, and a closed one can be reopened. */
+  | { readonly op: "closePhase"; readonly phaseId: string }
+  | { readonly op: "reopenPhase"; readonly phaseId: string }
   /** The build the work landed in, and for a bug the build it was found in; "" clears one. */
   | {
       readonly op: "setBuild";
@@ -1014,7 +1019,16 @@ function copyOf(task: Task, roots: ReadonlyArray<Root>): string | undefined {
 
 type PhaseEdit = Extract<
   TaskEdit,
-  { op: "setFlow" | "addPhase" | "updatePhase" | "movePhase" | "removePhase" }
+  {
+    op:
+      | "setFlow"
+      | "addPhase"
+      | "updatePhase"
+      | "movePhase"
+      | "removePhase"
+      | "closePhase"
+      | "reopenPhase";
+  }
 >;
 
 async function editPhases(
@@ -1060,6 +1074,21 @@ async function editPhases(
     case "movePhase": {
       const why = movePhase(task, edit.phaseId, edit.to);
       if (why) throw new BoardEditError(why);
+      break;
+    }
+    case "closePhase":
+    case "reopenPhase": {
+      const phase = setPhaseClosed(
+        task,
+        edit.phaseId,
+        edit.op === "closePhase" ? store.clock.now() : null,
+      );
+      if (typeof phase === "string") throw new BoardEditError(phase);
+      const now = currentPhase(task);
+      message =
+        edit.op === "reopenPhase"
+          ? `Reopened "${phase.name}".${now ? ` "${now.name}" is current.` : ""}`
+          : `Closed "${phase.name}". ${now ? `"${now.name}" is current.` : "Every phase is closed."}`;
       break;
     }
     case "removePhase": {
@@ -1191,6 +1220,8 @@ export async function editTask(
     case "updatePhase":
     case "movePhase":
     case "removePhase":
+    case "closePhase":
+    case "reopenPhase":
       return editPhases(store, boardId, task, edit);
     case "setPhase": {
       const parent = task.parentId ? await store.loadTask(boardId, task.parentId) : null;

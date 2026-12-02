@@ -16,6 +16,7 @@ import {
   setSlot,
 } from "./edit.ts";
 import { noGit } from "./io.ts";
+import { currentPhase, phaseProgress } from "./phase.ts";
 import { nodeIO } from "./nodeIO.ts";
 import { nextStep } from "./plan.ts";
 import { BoardStore } from "./store.ts";
@@ -264,6 +265,69 @@ describe("editTask", () => {
     expect((await task("ledger")).phaseId).toBeUndefined();
     await edit("ledger", { op: "move", parentId: "billing" });
     expect((await task("ledger")).phaseId).toBe(design.id);
+  });
+
+  it("keeps the current phase until the owner closes it, and a closed phase reopens", async () => {
+    await createTask(store, "nefx", { title: "Billing" }, actor);
+    await edit("billing", { op: "setFlow", flow: "phases" });
+    for (const name of ["Schema", "Consumers", "Rollout"])
+      await edit("billing", { op: "addPhase", name });
+    const [schema, consumers, rollout] = (await task("billing")).phases ?? [];
+    if (!schema || !consumers || !rollout) throw new Error("three phases expected");
+    await edit("billing", { op: "createChild", title: "Fields" });
+    await edit("billing", { op: "createChild", title: "Contract" });
+    await edit("billing", { op: "createChild", title: "Migrate", phaseId: consumers.id });
+    await createTask(store, "nefx", { title: "Retry loop", parentId: "migrate" }, actor);
+    await createTask(store, "nefx", { title: "Metrics", parentId: "migrate" }, actor);
+    await edit("billing", { op: "createChild", title: "Flags", phaseId: rollout.id });
+    const progress = async () =>
+      phaseProgress(await task("billing"), await store.listTasks("nefx")).map((p) => ({
+        name: p.phase.name,
+        standing: p.standing,
+        done: `${p.done}/${p.total}`,
+        open: p.open.map((k) => k.id),
+        early: p.early.map((k) => k.id),
+      }));
+
+    // The last task finishing does not close the phase.
+    await edit("fields", { op: "update", status: "done" });
+    await edit("contract", { op: "update", status: "done" });
+    // Work in Phase 3 leaves Phase 1 current; it shows as early work.
+    await edit("flags", { op: "update", status: "done" });
+    expect(await progress()).toEqual([
+      { name: "Schema", standing: "current", done: "2/2", open: [], early: [] },
+      {
+        name: "Consumers",
+        standing: "next",
+        done: "0/2",
+        open: ["metrics", "retry-loop"],
+        early: [],
+      },
+      { name: "Rollout", standing: "later", done: "1/1", open: [], early: ["flags"] },
+    ]);
+    expect(currentPhase(await task("billing"))?.id).toBe(schema.id);
+
+    // Closing keeps open tasks in it and open; the next phase becomes current.
+    await edit("contract", { op: "update", status: "active" });
+    const { message } = await edit("billing", { op: "closePhase", phaseId: schema.id });
+    expect(message).toBe('Closed "Schema". "Consumers" is current.');
+    expect((await task("contract")).status).toBe("active");
+    expect((await progress())[0]).toMatchObject({ standing: "closed", open: ["contract"] });
+    expect((await progress())[1]?.standing).toBe("current");
+    await expect(edit("billing", { op: "closePhase", phaseId: schema.id })).rejects.toThrow(
+      "already closed",
+    );
+
+    // Reopening restores the state; a phase order adds no blocked-by links.
+    expect((await edit("billing", { op: "reopenPhase", phaseId: schema.id })).message).toBe(
+      'Reopened "Schema". "Schema" is current.',
+    );
+    expect((await task("billing")).phases?.[0]?.closedAt).toBeUndefined();
+    expect((await store.listTasks("nefx")).flatMap((t) => t.links ?? [])).toEqual([]);
+    // In Standard flow there is no current phase, and the records stay.
+    await edit("billing", { op: "setFlow", flow: "standard" });
+    expect(currentPhase(await task("billing"))).toBeNull();
+    expect(await progress()).toEqual([]);
   });
 
   it("edits a task's fields, items, plan, handoff and master plan", async () => {

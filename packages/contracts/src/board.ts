@@ -568,6 +568,9 @@ export const BoardTaskEdit = Schema.Union([
   /** `to` is the phase's new 0-based position. */
   Schema.Struct({ op: Schema.Literal("movePhase"), phaseId: Schema.String, to: NonNegativeInt }),
   Schema.Struct({ op: Schema.Literal("removePhase"), phaseId: Schema.String }),
+  /** The owner's call: nothing else closes a phase, and a closed one can be reopened. */
+  Schema.Struct({ op: Schema.Literal("closePhase"), phaseId: Schema.String }),
+  Schema.Struct({ op: Schema.Literal("reopenPhase"), phaseId: Schema.String }),
   /** The build the work landed in, and for a bug the build it was found in; "" clears one. */
   Schema.Struct({
     op: Schema.Literal("setBuild"),
