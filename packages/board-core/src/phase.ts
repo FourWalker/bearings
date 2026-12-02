@@ -193,3 +193,29 @@ export function setPhaseClosed(task: Task, phaseId: string, closed: number | nul
   else delete phase.closedAt;
   return phase;
 }
+
+/**
+ * One short line for an agent about phases: the parent's phase this item is in, and, for an item
+ * in Phases flow, its current phase. Empty when no phase is in force, so Standard boards add nothing.
+ */
+export function phaseLine(task: Task, parent: Task | null, all: ReadonlyArray<Task>): string {
+  const parts: string[] = [];
+  const theirs = parent ? activePhases(parent) : [];
+  const at = theirs.findIndex((p) => p.id === task.phaseId);
+  const mine = theirs[at];
+  if (parent && mine) {
+    const now = currentPhase(parent);
+    const nowAt = now ? theirs.indexOf(now) + 1 : 0;
+    parts.push(
+      `Phase: ${at + 1}/${theirs.length} "${mine.name}" of "${parent.title}"${now?.id === mine.id ? " (current)" : now ? ` (current: ${nowAt} "${now.name}")` : " (all closed)"}.`,
+    );
+  }
+  const rows = phaseProgress(task, all);
+  if (rows.length) {
+    const row = rows.find((r) => r.standing === "current");
+    parts.push(
+      `Phases: ${row ? `current ${row.n}/${rows.length} "${row.phase.name}", ${row.done}/${row.total} done` : `all ${rows.length} closed`}; only the person closes one.`,
+    );
+  }
+  return parts.join(" ");
+}

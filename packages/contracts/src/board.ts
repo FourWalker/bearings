@@ -115,6 +115,14 @@ export const BoardPhase = Schema.Struct({
 });
 export type BoardPhase = typeof BoardPhase.Type;
 
+export const BoardProposedPhase = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  why: Schema.String,
+  from: Schema.optional(Schema.String),
+  at: Schema.Number,
+});
+
 export const BoardTask = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
@@ -186,6 +194,8 @@ export const BoardTask = Schema.Struct({
   phases: Schema.optional(Schema.Array(BoardPhase)),
   /** The parent's phase this item belongs to. */
   phaseId: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Phases threads proposed, waiting for the person. */
+  proposedPhases: Schema.optional(Schema.Array(BoardProposedPhase)),
   /** The first build that held its finished work, and for a bug the build it was found in. */
   landedIn: Schema.optional(Schema.NullOr(Schema.String)),
   foundIn: Schema.optional(Schema.NullOr(Schema.String)),
@@ -571,6 +581,9 @@ export const BoardTaskEdit = Schema.Union([
   /** The owner's call: nothing else closes a phase, and a closed one can be reopened. */
   Schema.Struct({ op: Schema.Literal("closePhase"), phaseId: Schema.String }),
   Schema.Struct({ op: Schema.Literal("reopenPhase"), phaseId: Schema.String }),
+  /** A thread's proposed phase: added at the end of the phases, or dismissed. */
+  Schema.Struct({ op: Schema.Literal("acceptProposedPhase"), proposalId: Schema.String }),
+  Schema.Struct({ op: Schema.Literal("dismissProposedPhase"), proposalId: Schema.String }),
   /** The build the work landed in, and for a bug the build it was found in; "" clears one. */
   Schema.Struct({
     op: Schema.Literal("setBuild"),

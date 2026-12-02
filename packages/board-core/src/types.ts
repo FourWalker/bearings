@@ -181,6 +181,16 @@ export interface Phase {
   closedAt?: number | undefined;
 }
 
+/** A phase a thread suggested; the person adds it to the phases or dismisses it. */
+export interface ProposedPhase {
+  id: string;
+  name: string;
+  why: string;
+  /** The item whose thread proposed it. */
+  from?: string | undefined;
+  at: number;
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -256,6 +266,8 @@ export interface Task {
   phases?: Phase[] | undefined;
   /** The parent's phase this item belongs to. */
   phaseId?: string | undefined;
+  /** Features and modules: phases threads proposed, waiting for the person. */
+  proposedPhases?: ProposedPhase[] | undefined;
   /** The first build whose commit held this task's finished work. */
   landedIn?: string | undefined;
   /** A bug: the build it was found in. */

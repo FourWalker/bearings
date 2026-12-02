@@ -54,6 +54,11 @@ export const SCHEMA = {
         type: "string",
         description: "Parent plan step id this subtask takes over (marks it in the parent plan).",
       },
+      phase: {
+        type: "string",
+        description:
+          "Parent in Phases flow: its phase (number or name). Omitted: your task's phase, else the current one.",
+      },
       createAnyway: {
         type: "boolean",
         description: "Create it although the board listed similar existing work.",
@@ -453,6 +458,13 @@ export const SCHEMA = {
       mergeRequest: {
         type: "string",
         description: 'Link of the merge request opened for this module\'s work; "" clears it.',
+      },
+      proposePhase: {
+        type: "object",
+        description:
+          "Suggest a new phase to the feature or module in Phases flow above the task; the person adds or dismisses it.",
+        properties: { name: { type: "string" }, why: { type: "string" } },
+        required: ["name", "why"],
       },
       review: {
         type: "object",

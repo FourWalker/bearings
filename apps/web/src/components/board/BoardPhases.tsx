@@ -597,6 +597,43 @@ export function PhasesCard(props: {
           ) : null}
         </div>
       ))}
+      {(task.proposedPhases ?? []).map((proposal) => (
+        <div
+          key={proposal.id}
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-info/45 bg-info/8 p-3"
+        >
+          <p className="min-w-0 flex-1 basis-64 text-sm">
+            <Badge variant="info">{gt("Proposed")}</Badge> <b>{proposal.name}</b>
+            {proposal.why ? <span className="text-muted-foreground"> · {proposal.why}</span> : null}
+            {proposal.from ? (
+              <span className="text-muted-foreground">
+                {" "}
+                ·{" "}
+                {gt("by a thread on {task}", {
+                  task: props.index.byId.get(proposal.from)?.title ?? proposal.from,
+                })}
+              </span>
+            ) : null}
+          </p>
+          {canEdit ? (
+            <div className="flex gap-2">
+              <Button
+                size="xs"
+                onClick={() => void edit({ op: "acceptProposedPhase", proposalId: proposal.id })}
+              >
+                {gt("Add to the plan")}
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => void edit({ op: "dismissProposedPhase", proposalId: proposal.id })}
+              >
+                {gt("Dismiss")}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ))}
       <AddRow
         placeholder={gt("New phase…")}
         button={gt("Add phase")}

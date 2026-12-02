@@ -5,6 +5,7 @@
  *
  * @module board-core/search
  */
+import { activePhases } from "./phase.ts";
 import { KNOWLEDGE_KIND } from "./edit.ts";
 import { planPhases } from "./plan.ts";
 import { type BoardStore, levelOf } from "./store.ts";
@@ -364,12 +365,18 @@ export async function findOnBoard(
     }
     return p.join(" › ");
   };
+  const phaseOf = (x: Task) => {
+    const parent = x.parentId ? byId.get(x.parentId) : undefined;
+    const phases = parent ? activePhases(parent) : [];
+    const at = phases.findIndex((ph) => ph.id === x.phaseId);
+    return at < 0 ? "" : ` · phase ${at + 1} "${phases[at]?.name}"`;
+  };
   const line = (
     x: Task,
     steps: ReadonlyArray<{ id: string; text: string }> = [],
     more: Partial<Pick<SearchHit, "files" | "replaces" | "below" | "entries">> = {},
   ) =>
-    `- ${x.id} [L${levelOf(x)}${levelOf(x) === 1 ? ` ${x.kind ?? "feature"}` : ""}, ${x.status === "done" ? "done: reference only" : x.status}] ${pathOf(x)}${x.services?.length ? ` · services: ${x.services.join(", ")}` : ""}${steps.length ? ` · planned as ${steps.map((step) => `${step.id} – ${clip(step.text, 60)}`).join("; ")}` : ""}${more.files?.length ? ` · touched ${more.files.slice(0, 3).map(base).join(", ")}` : ""}${more.replaces?.length ? ` · replaces ${more.replaces.join(", ")} (superseded)` : ""}${more.below?.length ? ` · ${more.below.length} matching tasks below: ${more.below.slice(0, 5).join(", ")}` : ""}${knownOf(more.entries ?? [])}`;
+    `- ${x.id} [L${levelOf(x)}${levelOf(x) === 1 ? ` ${x.kind ?? "feature"}` : ""}, ${x.status === "done" ? "done: reference only" : x.status}] ${pathOf(x)}${phaseOf(x)}${x.services?.length ? ` · services: ${x.services.join(", ")}` : ""}${steps.length ? ` · planned as ${steps.map((step) => `${step.id} – ${clip(step.text, 60)}`).join("; ")}` : ""}${more.files?.length ? ` · touched ${more.files.slice(0, 3).map(base).join(", ")}` : ""}${more.replaces?.length ? ` · replaces ${more.replaces.join(", ")} (superseded)` : ""}${more.below?.length ? ` · ${more.below.length} matching tasks below: ${more.below.slice(0, 5).join(", ")}` : ""}${knownOf(more.entries ?? [])}`;
   const service = options.service ?? "";
   const inService = all.filter(
     (x) => !service || (x.services ?? []).includes(service) || x.mainService === service,

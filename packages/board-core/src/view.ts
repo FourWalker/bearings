@@ -29,6 +29,7 @@ import type {
   Slot,
   Owner,
   Phase,
+  ProposedPhase,
   RepoState,
   Session,
   Task,
@@ -145,6 +146,8 @@ export interface BoardViewTask {
   readonly phases: ReadonlyArray<Phase>;
   /** The parent's phase this item belongs to. */
   readonly phaseId: string | null;
+  /** Phases threads proposed, waiting for the person. */
+  readonly proposedPhases: ReadonlyArray<ProposedPhase>;
   /** The first build that held its finished work, and for a bug the build it was found in. */
   readonly landedIn: string | null;
   readonly foundIn: string | null;
@@ -426,6 +429,7 @@ export async function readBoardView(
         flow: flowOf(t),
         phases: t.phases ?? [],
         phaseId: t.phaseId ?? null,
+        proposedPhases: t.proposedPhases ?? [],
         landedIn: t.landedIn ?? null,
         foundIn: t.foundIn ?? null,
         inSlots: (t.inSlots ?? []).filter((id) => board.slots?.some((slot) => slot.id === id)),

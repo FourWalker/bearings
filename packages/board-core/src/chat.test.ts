@@ -141,6 +141,53 @@ describe("BoardChat", () => {
     expect(sess.source).toEqual({ kind: "t3-thread", threadId: "t1", provider: "codex" });
   });
 
+  it("tells a thread its phase, files its new work there, and lets it propose a phase", async () => {
+    const store = await seedBoard();
+    const chat = await openChat(store, "t1", ws);
+    await chat.turnStart("Build transfers");
+    await chat.createTask({ title: "Transfers", topLevel: true });
+    await chat.createTask({ title: "Retries", parentId: "transfers" });
+    await chat.createTask({ title: "Backoff", parentId: "retries" });
+    await chat.linkTask({ taskId: "backoff" });
+    // A Standard board adds no phase text to what a thread reads.
+    expect(chat.context).not.toMatch(/Phases?:/);
+    expect((await chat.readTask({ taskId: "transfers" })).text).not.toMatch(/Phases?:/);
+    expect(
+      (await chat.updateTask({ proposePhase: { name: "Observability", why: "alerts" } })).text,
+    ).toContain("no feature or module above this task runs in Phases flow");
+
+    const person = (change: Parameters<typeof editTask>[3]) =>
+      editTask(store, "nefx", "transfers", change, { by: "t3-app" });
+    for (const name of ["Schema", "Consumers"]) await person({ op: "addPhase", name });
+    await person({ op: "setFlow", flow: "phases" });
+    const [schema, consumers] = ((await store.loadTask("nefx", "transfers")) as Task).phases ?? [];
+    await editTask(store, "nefx", "retries", { op: "setPhase", phaseId: "2" }, { by: "t3-app" });
+    await chat.linkTask({ taskId: "retries" });
+    expect(chat.context).toContain('Phase: 2/2 "Consumers" of "Transfers" (current: 1 "Schema").');
+    expect((await chat.readTask({ taskId: "transfers" })).text).toContain(
+      'Phases: current 1/2 "Schema", 0/0 done; only the person closes one.',
+    );
+
+    // Work this thread finds lands in its own phase, not the current one; or the one it names.
+    await chat.createTask({ title: "Dead letters", parentId: "transfers", createAnyway: true });
+    expect(((await store.loadTask("nefx", "dead-letters")) as Task).phaseId).toBe(consumers?.id);
+    await chat.createTask({ title: "Fields", parentId: "transfers", phase: "Schema" });
+    expect(((await store.loadTask("nefx", "fields")) as Task).phaseId).toBe(schema?.id);
+    expect((await chat.findTasks({ query: "dead letters" })).text).toContain('phase 2 "Consumers"');
+
+    // A proposal waits on the feature until the person adds or dismisses it.
+    expect(
+      (await chat.updateTask({ proposePhase: { name: "Observability", why: "alerts first" } }))
+        .text,
+    ).toContain('Proposed phase "Observability" on "Transfers"');
+    const proposal = ((await store.loadTask("nefx", "transfers")) as Task).proposedPhases?.[0];
+    expect(proposal).toMatchObject({ name: "Observability", why: "alerts first", from: "retries" });
+    await person({ op: "acceptProposedPhase", proposalId: proposal?.id ?? "" });
+    const after = (await store.loadTask("nefx", "transfers")) as Task;
+    expect(after.proposedPhases).toBeUndefined();
+    expect(after.phases?.map((ph) => ph.name)).toEqual(["Schema", "Consumers", "Observability"]);
+  });
+
   it("lists a chat on a task whose step it ticks, and leaves its link where it is", async () => {
     const store = await seedBoard();
     const chat = await openChat(store, "t1", ws);

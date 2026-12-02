@@ -33,6 +33,7 @@ import {
   syncDelegatedSteps,
 } from "./edit.ts";
 import type { BoardGit } from "./io.ts";
+import { PHASE_NAME_CHARS, PHASE_TEXT_CHARS, flowOf, phaseLine } from "./phase.ts";
 import {
   type Goal,
   type GoalDecision,
@@ -805,6 +806,13 @@ export class BoardChat {
       })),
     );
   }
+  /** The item's phase line; reads the board only when a phase is in force. */
+  async phaseLineOf(t: Task, anc: ReadonlyArray<Task>): Promise<string> {
+    const parent = anc[0] ?? null;
+    if (flowOf(t) !== "phases" && !(parent && flowOf(parent) === "phases" && t.phaseId)) return "";
+    return phaseLine(t, parent, flowOf(t) === "phases" ? await this.listTasks() : []);
+  }
+
   async describeTask(t: Task, full: boolean): Promise<string> {
     const plan = await this.readPlan(t.id);
     const next = nextStep(plan);
@@ -822,6 +830,7 @@ export class BoardChat {
     const lines = [
       `Task "${t.title}" (Level ${lv} ${LEVEL_NAME[lv]}, id: ${t.id}, status: ${t.status}) on the ${this.board?.name ?? "?"} board.`,
       anc.length ? `Path: ${crumb}` : "",
+      await this.phaseLineOf(t, anc),
       t.description
         ? `Purpose: ${t.description}`
         : "Purpose: (not written yet — ask or infer, then save it with board_update.description)",
@@ -1165,6 +1174,7 @@ ${this.related}`
       `### Task: ${t.title} (id ${t.id}, Level ${levelOf(t)}, ${t.status})`,
       t.description && `Purpose: ${clip(t.description, 350)}`,
       anc.length > 0 && `Under: ${anc.map((a) => a.title).join(" › ")}`,
+      await this.phaseLineOf(t, anc),
       owner && `Owner: workspace ${owner.label}${owner.state === "soft" ? " (soft-released)" : ""}`,
       mergeLine(this.board, [t, ...anc]),
       buildLine(this.board, t),
@@ -2070,6 +2080,28 @@ ${this.related}`
       if (a.foundIn.trim()) t.foundIn = a.foundIn.trim();
       else delete t.foundIn;
     }
+    let proposed = "";
+    if (typeof a.proposePhase === "object" && a.proposePhase !== null) {
+      const p = a.proposePhase as Record<string, unknown>;
+      const name = str(p.name).trim().slice(0, PHASE_NAME_CHARS);
+      if (!name) return reply("proposePhase needs a name.");
+      const chain = [t, ...(await this.store.ancestorsOf(this.boardId, t))];
+      const holder = chain.find((x) => levelOf(x) < 3 && flowOf(x) === "phases");
+      if (!holder)
+        return reply("Not proposed: no feature or module above this task runs in Phases flow.");
+      holder.proposedPhases = [
+        ...(holder.proposedPhases ?? []),
+        {
+          id: this.newId("pp-", false, 99),
+          name,
+          why: str(p.why).trim().slice(0, PHASE_TEXT_CHARS),
+          from: t.id,
+          at: this.now(),
+        },
+      ];
+      if (holder !== t) await this.saveTask(holder);
+      proposed = ` Proposed phase "${name}" on "${holder.title}": it waits for the person to add or dismiss it.`;
+    }
     if (typeof a.mergeRequest === "string") {
       const url = a.mergeRequest.trim();
       if (url && !/^https?:\/\/\S+$/.test(url))
@@ -2123,7 +2155,7 @@ ${this.related}`
     await this.saveTask(t);
     await this.rebuildContext();
     return reply(
-      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}${!wasDone && t.status === "done" ? `${this.leftoversOf(t)}${await this.moveUpAtDone(t)}${this.knowledgeHint()}` : ""}`,
+      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${proposed}${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}${!wasDone && t.status === "done" ? `${this.leftoversOf(t)}${await this.moveUpAtDone(t)}${this.knowledgeHint()}` : ""}`,
     );
   }
 

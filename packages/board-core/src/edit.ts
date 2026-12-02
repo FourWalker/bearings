@@ -371,6 +371,9 @@ export type TaskEdit =
   /** The owner's call: nothing else closes a phase, and a closed one can be reopened. */
   | { readonly op: "closePhase"; readonly phaseId: string }
   | { readonly op: "reopenPhase"; readonly phaseId: string }
+  /** A thread's proposed phase: added at the end of the phases, or dismissed. */
+  | { readonly op: "acceptProposedPhase"; readonly proposalId: string }
+  | { readonly op: "dismissProposedPhase"; readonly proposalId: string }
   /** The build the work landed in, and for a bug the build it was found in; "" clears one. */
   | {
       readonly op: "setBuild";
@@ -1027,7 +1030,9 @@ type PhaseEdit = Extract<
       | "movePhase"
       | "removePhase"
       | "closePhase"
-      | "reopenPhase";
+      | "reopenPhase"
+      | "acceptProposedPhase"
+      | "dismissProposedPhase";
   }
 >;
 
@@ -1086,6 +1091,28 @@ async function editPhases(
     case "movePhase": {
       const why = movePhase(task, edit.phaseId, edit.to);
       if (why) throw new BoardEditError(why);
+      break;
+    }
+    case "acceptProposedPhase":
+    case "dismissProposedPhase": {
+      const proposal = task.proposedPhases?.find((p) => p.id === edit.proposalId);
+      if (!proposal) throw new BoardEditError("No such proposed phase.");
+      task.proposedPhases = task.proposedPhases?.filter((p) => p.id !== proposal.id);
+      if (!task.proposedPhases?.length) delete task.proposedPhases;
+      if (edit.op === "acceptProposedPhase")
+        task.phases = [
+          ...(task.phases ?? []),
+          {
+            id: newId(store, "ph-", false, 99),
+            name: proposal.name,
+            goal: proposal.why,
+            doneWhen: "",
+          },
+        ];
+      message =
+        edit.op === "acceptProposedPhase"
+          ? `Phase "${proposal.name}" added.`
+          : `Proposed phase "${proposal.name}" dismissed.`;
       break;
     }
     case "closePhase":
@@ -1234,6 +1261,8 @@ export async function editTask(
     case "removePhase":
     case "closePhase":
     case "reopenPhase":
+    case "acceptProposedPhase":
+    case "dismissProposedPhase":
       return editPhases(store, boardId, task, edit);
     case "setPhase": {
       const parent = task.parentId ? await store.loadTask(boardId, task.parentId) : null;
