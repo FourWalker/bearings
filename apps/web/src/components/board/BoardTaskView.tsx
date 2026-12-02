@@ -390,6 +390,7 @@ function TaskHeader(props: BoardTaskViewProps & { readonly detail: BoardTaskDeta
           </Badge>
         )}
         <BoardStar
+          index={index}
           task={task}
           onStar={canEdit ? (_, on) => void edit({ op: "star", on }) : undefined}
         />

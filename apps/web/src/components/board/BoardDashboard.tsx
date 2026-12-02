@@ -341,7 +341,11 @@ export function BoardDashboard(props: {
                   }
                 }}
               >
-                {task === undefined ? <span /> : <BoardStar task={task} onStar={props.onStar} />}
+                {task === undefined ? (
+                  <span />
+                ) : (
+                  <BoardStar index={index} task={task} onStar={props.onStar} />
+                )}
                 <div className="grid min-w-0">
                   <span className="truncate font-medium text-sm">{feature.title}</span>
                   <span className={NOTE}>
@@ -662,7 +666,9 @@ export function BoardDashboard(props: {
             const task = index.byId.get(item.id);
             return (
               <div key={item.id} className={cn(ROW, "items-center")}>
-                {task === undefined ? null : <BoardStar task={task} onStar={props.onStar} />}
+                {task === undefined ? null : (
+                  <BoardStar index={index} task={task} onStar={props.onStar} />
+                )}
                 <div className="grid min-w-0 flex-1">
                   {taskLink(item.id, item.title, undefined, "truncate text-sm")}
                   <span className={cn(NOTE, "truncate")}>

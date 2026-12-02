@@ -1,7 +1,7 @@
 import type { BoardTask } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { indexBoard } from "./board.logic";
+import { indexBoard, starStateOf } from "./board.logic";
 import {
   type TreeOptions,
   orderTasks,
@@ -164,4 +164,47 @@ it("stamps a shut card with what matters most, and reviews finished stars first"
     ["old", true],
     ["open", false],
   ]);
+});
+
+describe("starStateOf", () => {
+  const states = (tasks: ReadonlyArray<BoardTask>) => {
+    const board = indexBoard(tasks);
+    return Object.fromEntries(tasks.map((item) => [item.id, starStateOf(board, item)]));
+  };
+  const tree = [task("core"), module("binding", "core"), leaf("browse", "binding")];
+
+  it("shows starred, holds a star below, and not starred", () => {
+    expect(states([tree[0]!, tree[1]!, leaf("browse", "binding", { starredAt: 7 })])).toEqual({
+      core: "below",
+      binding: "below",
+      browse: "on",
+    });
+    expect(states(tree)).toEqual({ core: "off", binding: "off", browse: "off" });
+  });
+
+  it("lets a direct star win, and falls back to the outlined star when it is removed", () => {
+    const starred = leaf("browse", "binding", { starredAt: 7 });
+    expect(states([tree[0]!, module("binding", "core", { starredAt: 3 }), starred])).toMatchObject({
+      binding: "on",
+    });
+    expect(states([tree[0]!, tree[1]!, starred])).toMatchObject({ binding: "below" });
+  });
+
+  it("clears the outlined star when the last starred child is unstarred or moved away", () => {
+    expect(states(tree)).toMatchObject({ core: "off", binding: "off" });
+    const moved = [task("core"), task("tack"), module("binding", "core")];
+    expect(states([...moved, leaf("browse", "tack", { starredAt: 7 })])).toEqual({
+      core: "off",
+      tack: "below",
+      binding: "off",
+      browse: "on",
+    });
+  });
+
+  it("stops at a parent loop", () => {
+    expect(states([module("a", "b", { starredAt: 1 }), module("b", "a")])).toEqual({
+      a: "on",
+      b: "below",
+    });
+  });
 });

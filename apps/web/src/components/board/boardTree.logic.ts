@@ -6,9 +6,12 @@ import {
   type BoardIndex,
   dotOf,
   flagsOf,
+  starStateOf,
   subtreeOf,
   treeRoots,
 } from "./board.logic";
+
+const STAR_RANK = { on: 0, below: 1, off: 2 } as const;
 
 /** Project Board fork: the Tree view's deck: what shows, in which order, and what is starred. */
 export const TREE_ORDERS = ["last", "done", "blocked", "name", "completion", "deps"] as const;
@@ -44,9 +47,6 @@ function completionOf(index: BoardIndex, task: BoardTask): number {
   if (kids.length > 0) return kids.filter((kid) => kid.status === "done").length / kids.length;
   return task.steps.total > 0 ? task.steps.done / task.steps.total : 0;
 }
-
-const starBelow = (index: BoardIndex, task: BoardTask) =>
-  subtreeOf(index, task).some((other) => other !== task && other.starredAt !== null);
 
 /** Blockers before what they block, among the listed tasks; the rest keep their order. */
 function byDependencies(list: ReadonlyArray<BoardTask>): ReadonlyArray<BoardTask> {
@@ -99,8 +99,9 @@ export function orderTasks(
       : options.order === "name"
         ? list.toSorted((a, b) => a.title.localeCompare(b.title))
         : keyed(list, rank);
-  return keyed(options.reversed ? ordered.toReversed() : ordered, (task) =>
-    task.starredAt !== null ? 0 : starBelow(index, task) ? 1 : 2,
+  return keyed(
+    options.reversed ? ordered.toReversed() : ordered,
+    (task) => STAR_RANK[starStateOf(index, task)],
   );
 }
 

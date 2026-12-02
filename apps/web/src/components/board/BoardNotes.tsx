@@ -13,6 +13,7 @@ import {
   type BoardGoalStanding,
   type BoardIndex,
   ancestorsOf,
+  starStateOf,
   chatStatusOf,
   dotOf,
   flagsOf,
@@ -373,26 +374,34 @@ function LastAction(props: { readonly task: BoardTask; readonly actions: BoardNo
   );
 }
 
-/** The star on a note or a task row: filled while the item is starred. */
+/** The star on a note or a task row: filled while starred, outlined while something below is. */
 export function BoardStar(props: {
+  readonly index: BoardIndex;
   readonly task: BoardTask;
   readonly onStar: BoardNoteActions["onStar"];
   readonly className?: string | undefined;
 }) {
   const gt = useGT();
   const { onStar } = props;
-  const on = props.task.starredAt !== null;
-  if (onStar === undefined && !on) return null;
+  const state = starStateOf(props.index, props.task);
+  const on = state === "on";
+  if (onStar === undefined && state === "off") return null;
   return (
     <button
       type="button"
-      data-board-star={on ? "on" : "off"}
+      data-board-star={state}
       disabled={onStar === undefined}
       aria-pressed={on}
-      aria-label={on ? gt("Remove the star") : gt("Star")}
+      aria-label={
+        on
+          ? gt("Remove the star")
+          : state === "below"
+            ? gt("Star (contains starred items)")
+            : gt("Star")
+      }
       className={cn(
         "grid size-5 shrink-0 place-items-center rounded outline-none ring-ring hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-inset",
-        on ? "text-board-attention" : "opacity-40 hover:opacity-100",
+        state === "off" ? "opacity-40 hover:opacity-100" : "text-board-attention",
         props.className,
       )}
       onClick={(event) => {
@@ -474,7 +483,7 @@ function NotePeek(props: {
         </span>
       ) : null}
       {count ? <span className="shrink-0 font-mono text-xs opacity-70">{count}</span> : null}
-      <BoardStar task={task} onStar={props.actions.onStar} />
+      <BoardStar index={index} task={task} onStar={props.actions.onStar} />
       <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 opacity-60" />
     </div>
   );
@@ -518,7 +527,7 @@ function NoteFrame(props: {
   readonly children: React.ReactNode;
 }) {
   const gt = useGT();
-  const { deck, task } = props;
+  const { deck, index, task } = props;
   const shut = deck?.open === false;
   const onOpen = shut ? deck.onToggle : () => props.actions.onOpenTask(task);
   return (
@@ -552,7 +561,7 @@ function NoteFrame(props: {
         <>
           {props.children}
           <div className="absolute end-1.5 top-1.5 flex items-center gap-0.5">
-            <BoardStar task={task} onStar={props.actions.onStar} />
+            <BoardStar index={index} task={task} onStar={props.actions.onStar} />
             {deck !== undefined ? (
               <button
                 type="button"
@@ -724,10 +733,11 @@ function BoardTaskRow(props: {
         </span>
       </button>
       <BoardStar
+        index={index}
         task={task}
         onStar={props.actions.onStar}
         className={
-          task.starredAt === null
+          starStateOf(index, task) === "off"
             ? "opacity-0 focus-visible:opacity-100 group-hover/row:opacity-60"
             : undefined
         }

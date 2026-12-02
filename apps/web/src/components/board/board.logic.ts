@@ -136,6 +136,8 @@ export interface BoardIndex {
   readonly attention: BoardAttention;
   /** Where each open Goal stands, by Goal id. */
   readonly goalStanding: ReadonlyMap<string, BoardGoalStanding>;
+  /** Ids of the tasks with a starred item somewhere below them. */
+  readonly starBelow: ReadonlySet<string>;
 }
 
 export function indexBoard(
@@ -158,7 +160,21 @@ export function indexBoard(
   const goalStanding = new Map(
     (live.goals ?? []).map((goal) => [goal.id, goalStandingOf({ byId, attention }, goal)]),
   );
-  return { tasks, byId, kidsOf: (id) => kids.get(id) ?? [], attention, goalStanding };
+  const starBelow = new Set<string>();
+  for (const task of tasks) {
+    if (task.starredAt === null) continue;
+    let parentId = task.parentId;
+    while (parentId !== null && parentId !== task.id && !starBelow.has(parentId)) {
+      starBelow.add(parentId);
+      parentId = byId.get(parentId)?.parentId ?? null;
+    }
+  }
+  return { tasks, byId, kidsOf: (id) => kids.get(id) ?? [], attention, goalStanding, starBelow };
+}
+
+/** A direct star wins; an item with a starred item below it shows the outlined star. */
+export function starStateOf(index: BoardIndex, task: BoardTask): "on" | "below" | "off" {
+  return task.starredAt !== null ? "on" : index.starBelow.has(task.id) ? "below" : "off";
 }
 
 export function subtreeOf(index: BoardIndex, task: BoardTask): ReadonlyArray<BoardTask> {
