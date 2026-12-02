@@ -274,6 +274,7 @@ import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as BoardIntents from "./board/BoardIntents.ts";
 import * as BoardBriefing from "./board/BoardBriefing.ts";
+import * as DevNotes from "./devNotes/DevNotes.ts";
 import * as BoardService from "./board/BoardService.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
 import { listLinkedPullRequestThreads } from "./pullRequest/linkedThreads.ts";
@@ -1527,6 +1528,7 @@ export const layerWsRpc = (
       const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
       const boards = yield* BoardService.BoardService;
       const briefings = yield* BoardBriefing.BoardBriefing;
+      const devNotes = yield* DevNotes.DevNotes;
       const boardIntents = yield* BoardIntents.BoardIntents;
       const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
       const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
@@ -2071,6 +2073,12 @@ export const layerWsRpc = (
         [WS_METHODS.boardDashboard]: (input) => boards.dashboard(input),
         [WS_METHODS.boardBriefing]: (input) => briefings.read(input),
         [WS_METHODS.boardRefreshBriefing]: (input) => briefings.refresh(input),
+        [WS_METHODS.devNotesList]: () => devNotes.list(),
+        [WS_METHODS.devNotesRead]: (input) => devNotes.read(input),
+        [WS_METHODS.devNotesCreate]: (input) => devNotes.create(input),
+        [WS_METHODS.devNotesSave]: (input) => devNotes.save(input),
+        [WS_METHODS.devNotesDelete]: (input) => devNotes.remove(input),
+        [WS_METHODS.devNotesPin]: (input) => devNotes.pin(input),
         [WS_METHODS.boardEditTask]: (input) => boards.editTask(input),
         [WS_METHODS.boardCreateTask]: (input) => boards.createTask(input),
         [WS_METHODS.boardSettings]: (input) => boards.settings(input),
@@ -3954,9 +3962,10 @@ export const layer = Layer.unwrap(
               Layer.provide(OtlpEndpointCheck.layer),
               // Project Board fork.
               Layer.provide(
-                Layer.merge(
+                Layer.mergeAll(
                   BoardService.layer,
                   Layer.succeed(BoardBriefing.BoardBriefing, boardBriefingService),
+                  DevNotes.layer,
                 ),
               ),
               Layer.provide(

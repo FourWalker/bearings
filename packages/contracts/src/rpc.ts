@@ -212,6 +212,17 @@ import {
   BoardViewInput,
 } from "./board.ts";
 import { BoardBriefing, BoardBriefingInput, BoardBriefingReadInput } from "./boardBriefing.ts";
+import {
+  DevNote,
+  DevNoteCreateInput,
+  DevNoteInput,
+  DevNotePinInput,
+  DevNoteSaveInput,
+  DevNoteSummary,
+  DevNotesError,
+  DevNotesList,
+  DevNotesListInput,
+} from "./devNotes.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
   ProviderMcpSignInCompleteInput,
@@ -756,6 +767,12 @@ export const WS_METHODS = {
   boardDashboard: "board.dashboard",
   boardBriefing: "board.briefing",
   boardRefreshBriefing: "board.refreshBriefing",
+  devNotesList: "devNotes.list",
+  devNotesRead: "devNotes.read",
+  devNotesCreate: "devNotes.create",
+  devNotesSave: "devNotes.save",
+  devNotesDelete: "devNotes.delete",
+  devNotesPin: "devNotes.pin",
   boardEditTask: "board.editTask",
   boardCreateTask: "board.createTask",
   boardSettings: "board.settings",
@@ -1629,6 +1646,45 @@ const WsBoardRefreshBriefingRpc = Rpc.make(WS_METHODS.boardRefreshBriefing, {
   payload: BoardBriefingInput,
   success: BoardBriefing,
   error: BoardRpcError,
+});
+
+const DevNotesRpcError = Schema.Union([DevNotesError, EnvironmentAuthorizationError]);
+
+/** Project Board fork: Dev Notes, the person's private notebook; titles and pins only. */
+const WsDevNotesListRpc = Rpc.make(WS_METHODS.devNotesList, {
+  payload: DevNotesListInput,
+  success: DevNotesList,
+  error: DevNotesRpcError,
+});
+
+const WsDevNotesReadRpc = Rpc.make(WS_METHODS.devNotesRead, {
+  payload: DevNoteInput,
+  success: DevNote,
+  error: DevNotesRpcError,
+});
+
+const WsDevNotesCreateRpc = Rpc.make(WS_METHODS.devNotesCreate, {
+  payload: DevNoteCreateInput,
+  success: DevNote,
+  error: DevNotesRpcError,
+});
+
+const WsDevNotesSaveRpc = Rpc.make(WS_METHODS.devNotesSave, {
+  payload: DevNoteSaveInput,
+  success: DevNoteSummary,
+  error: DevNotesRpcError,
+});
+
+const WsDevNotesDeleteRpc = Rpc.make(WS_METHODS.devNotesDelete, {
+  payload: DevNoteInput,
+  success: Schema.Void,
+  error: DevNotesRpcError,
+});
+
+const WsDevNotesPinRpc = Rpc.make(WS_METHODS.devNotesPin, {
+  payload: DevNotePinInput,
+  success: Schema.Void,
+  error: DevNotesRpcError,
 });
 
 const BoardEditRpcError = Schema.Union([BoardEditFailure, EnvironmentAuthorizationError]);
@@ -2705,6 +2761,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsBoardDashboardRpc,
   WsBoardBriefingRpc,
   WsBoardRefreshBriefingRpc,
+  WsDevNotesListRpc,
+  WsDevNotesReadRpc,
+  WsDevNotesCreateRpc,
+  WsDevNotesSaveRpc,
+  WsDevNotesDeleteRpc,
+  WsDevNotesPinRpc,
   WsBoardEditTaskRpc,
   WsBoardCreateTaskRpc,
   WsBoardSettingsRpc,

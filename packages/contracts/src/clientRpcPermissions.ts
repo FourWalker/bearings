@@ -62,6 +62,11 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.boardEditTask]: AuthOrchestrationOperateScope,
   [WS_METHODS.boardCreateTask]: AuthOrchestrationOperateScope,
   [WS_METHODS.boardRefreshBriefing]: AuthOrchestrationOperateScope,
+  // Dev Notes are the owner's private notebook: guest links never read or write them.
+  [WS_METHODS.devNotesCreate]: AuthSettingsWriteScope,
+  [WS_METHODS.devNotesSave]: AuthSettingsWriteScope,
+  [WS_METHODS.devNotesDelete]: AuthSettingsWriteScope,
+  [WS_METHODS.devNotesPin]: AuthSettingsWriteScope,
   // A board's workspaces, rules and Board Mode shape every thread on it: settings, as elsewhere.
   [WS_METHODS.boardArchivedThreads]: AuthSettingsWriteScope,
   [WS_METHODS.boardOpenFile]: AuthSettingsWriteScope,

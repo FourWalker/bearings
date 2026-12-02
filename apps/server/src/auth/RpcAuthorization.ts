@@ -167,6 +167,13 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.boardDashboard]: AuthOrchestrationReadScope,
   [WS_METHODS.boardBriefing]: AuthOrchestrationReadScope,
   [WS_METHODS.boardRefreshBriefing]: AuthOrchestrationOperateScope,
+  // Dev Notes are private to the owner, so even reading them needs a scope guest links lack.
+  [WS_METHODS.devNotesList]: AuthSettingsWriteScope,
+  [WS_METHODS.devNotesRead]: AuthSettingsWriteScope,
+  [WS_METHODS.devNotesCreate]: AuthSettingsWriteScope,
+  [WS_METHODS.devNotesSave]: AuthSettingsWriteScope,
+  [WS_METHODS.devNotesDelete]: AuthSettingsWriteScope,
+  [WS_METHODS.devNotesPin]: AuthSettingsWriteScope,
   [WS_METHODS.boardEditTask]: AuthOrchestrationOperateScope,
   [WS_METHODS.boardCreateTask]: AuthOrchestrationOperateScope,
   [WS_METHODS.boardSettings]: AuthOrchestrationReadScope,

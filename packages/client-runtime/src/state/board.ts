@@ -77,6 +77,45 @@ export function createBoardEnvironmentAtoms<R, E>(
       label: "environment-data:board:refresh-briefing",
       tag: WS_METHODS.boardRefreshBriefing,
     }),
+    /** Dev Notes titles, links and pins; another device's edits show within a minute. */
+    devNotes: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:dev-notes:list",
+      tag: WS_METHODS.devNotesList,
+      refreshIntervalMs: 60_000,
+    }),
+    /** One note's body, read when it opens or is pinned in view; never polled. */
+    devNote: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:dev-notes:read",
+      tag: WS_METHODS.devNotesRead,
+    }),
+    createDevNote: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:dev-notes:create",
+      tag: WS_METHODS.devNotesCreate,
+    }),
+    /** Saves as the person types; saves to one note apply in order. */
+    saveDevNote: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:dev-notes:save",
+      tag: WS_METHODS.devNotesSave,
+      scheduler: createAtomCommandScheduler(),
+      concurrency: {
+        mode: "serial",
+        key: ({
+          environmentId,
+          input,
+        }: {
+          readonly environmentId: string;
+          readonly input: { readonly id: string };
+        }) => `${environmentId}\u0000${input.id}`,
+      },
+    }),
+    deleteDevNote: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:dev-notes:delete",
+      tag: WS_METHODS.devNotesDelete,
+    }),
+    pinDevNote: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:dev-notes:pin",
+      tag: WS_METHODS.devNotesPin,
+    }),
     /** One change to a task; the open board and task view refresh once it's saved. */
     editTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:board:edit-task",

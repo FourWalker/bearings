@@ -131,6 +131,7 @@ import * as IssueService from "./issue/IssueService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as BoardBriefing from "./board/BoardBriefing.ts";
+import * as DevNotes from "./devNotes/DevNotes.ts";
 import * as BoardService from "./board/BoardService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
@@ -894,6 +895,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(IssueTrackerConnections.IssueTrackerConnections)({}),
   Layer.mock(BoardService.BoardService)({}),
   Layer.mock(BoardBriefing.BoardBriefing)({}),
+  Layer.mock(DevNotes.DevNotes)({}),
   Layer.mock(TextGeneration.TextGeneration)({}),
   Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
   Layer.mock(RelayClient.RelayClient)({}),
