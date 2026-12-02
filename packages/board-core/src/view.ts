@@ -14,6 +14,7 @@ import {
 } from "./plan.ts";
 import { KNOWLEDGE_KIND, moveUpRefusal, moveUpTarget } from "./edit.ts";
 import { goalOpen, listGoals } from "./goal.ts";
+import { flowOf } from "./phase.ts";
 import { evidenceLine } from "./verify.ts";
 import { type BoardStore, decisionType, mergeOf } from "./store.ts";
 import { norm } from "./text.ts";
@@ -21,11 +22,13 @@ import type {
   Decision,
   DecisionType,
   CheckResult,
+  Flow,
   Item,
   Level,
   MergeMode,
   Slot,
   Owner,
+  Phase,
   RepoState,
   Session,
   Task,
@@ -137,6 +140,11 @@ export interface BoardViewTask {
     | null;
   /** A feature's or module's own open merge request. */
   readonly mergeRequest: string | null;
+  /** Features and modules: their flow and phases, in the order they are worked. */
+  readonly flow: Flow;
+  readonly phases: ReadonlyArray<Phase>;
+  /** The parent's phase this item belongs to. */
+  readonly phaseId: string | null;
   /** The first build that held its finished work, and for a bug the build it was found in. */
   readonly landedIn: string | null;
   readonly foundIn: string | null;
@@ -415,6 +423,9 @@ export async function readBoardView(
         doneNote: t.status === "done" ? (t.doneNote ?? null) : null,
         merge: mergeFor(t),
         mergeRequest: t.mergeRequest ?? null,
+        flow: flowOf(t),
+        phases: t.phases ?? [],
+        phaseId: t.phaseId ?? null,
         landedIn: t.landedIn ?? null,
         foundIn: t.foundIn ?? null,
         inSlots: (t.inSlots ?? []).filter((id) => board.slots?.some((slot) => slot.id === id)),

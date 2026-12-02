@@ -15,6 +15,7 @@ import {
   setStepDone,
   stepDone,
 } from "./plan.ts";
+import { movePhase, phaseFields, phasesRefusal, removePhase } from "./phase.ts";
 import { type BoardStore, cleanMerge, decisionType, levelOf } from "./store.ts";
 import { doneEvidence } from "./verify.ts";
 import { base, isInside, norm, sameRoot, slug, stamp } from "./text.ts";
@@ -22,6 +23,7 @@ import type {
   Board,
   Decision,
   DecisionType,
+  Flow,
   ItemKind,
   Level,
   LinkType,
@@ -331,6 +333,23 @@ export type TaskEdit =
   /** The open merge request for a feature's or module's work; "" clears it. */
   | { readonly op: "setMergeRequest"; readonly url: string }
   | { readonly op: "saveInstructions"; readonly text: string }
+  | { readonly op: "setFlow"; readonly flow: Flow }
+  | {
+      readonly op: "addPhase";
+      readonly name: string;
+      readonly goal?: string | undefined;
+      readonly doneWhen?: string | undefined;
+    }
+  | {
+      readonly op: "updatePhase";
+      readonly phaseId: string;
+      readonly name?: string | undefined;
+      readonly goal?: string | undefined;
+      readonly doneWhen?: string | undefined;
+    }
+  /** `to` is the phase's new 0-based position. */
+  | { readonly op: "movePhase"; readonly phaseId: string; readonly to: number }
+  | { readonly op: "removePhase"; readonly phaseId: string }
   /** The build the work landed in, and for a bug the build it was found in; "" clears one. */
   | {
       readonly op: "setBuild";
@@ -943,6 +962,70 @@ function copyOf(task: Task, roots: ReadonlyArray<Root>): string | undefined {
     .toSorted((a, b) => b.path.length - a.path.length)[0]?.path;
 }
 
+type PhaseEdit = Extract<
+  TaskEdit,
+  { op: "setFlow" | "addPhase" | "updatePhase" | "movePhase" | "removePhase" }
+>;
+
+async function editPhases(
+  store: BoardStore,
+  boardId: string,
+  task: Task,
+  edit: PhaseEdit,
+): Promise<EditResult> {
+  const refusal = phasesRefusal(task);
+  if (refusal) throw new BoardEditError(refusal);
+  let message = "Saved.";
+  switch (edit.op) {
+    case "setFlow":
+      if (edit.flow === "phases") task.flow = "phases";
+      else delete task.flow;
+      message = edit.flow === "phases" ? "Phases flow." : "Standard flow; its phases are kept.";
+      break;
+    case "addPhase": {
+      const fields = phaseFields(edit);
+      if (typeof fields === "string") throw new BoardEditError(fields);
+      task.phases = [
+        ...(task.phases ?? []),
+        {
+          id: newId(store, "ph-", false, 99),
+          name: fields.name ?? "",
+          goal: fields.goal ?? "",
+          doneWhen: fields.doneWhen ?? "",
+        },
+      ];
+      message = `Phase "${fields.name}" added.`;
+      break;
+    }
+    case "updatePhase": {
+      const phase = task.phases?.find((p) => p.id === edit.phaseId);
+      if (!phase) throw new BoardEditError("No such phase.");
+      const fields = phaseFields(edit);
+      if (typeof fields === "string") throw new BoardEditError(fields);
+      if (fields.name !== undefined) phase.name = fields.name;
+      if (fields.goal !== undefined) phase.goal = fields.goal;
+      if (fields.doneWhen !== undefined) phase.doneWhen = fields.doneWhen;
+      break;
+    }
+    case "movePhase": {
+      const why = movePhase(task, edit.phaseId, edit.to);
+      if (why) throw new BoardEditError(why);
+      break;
+    }
+    case "removePhase": {
+      const name = task.phases?.find((p) => p.id === edit.phaseId)?.name;
+      const moved = removePhase(task, edit.phaseId, await store.childrenOf(boardId, task.id));
+      if (typeof moved === "string") throw new BoardEditError(moved);
+      for (const kid of moved) await store.saveTask(boardId, kid, false);
+      const to = task.phases?.find((p) => p.id === moved[0]?.phaseId)?.name;
+      message = `Phase "${name}" removed.${moved.length ? ` ${moved.length} moved to ${to ? `"${to}"` : "no phase"}.` : ""}`;
+      break;
+    }
+  }
+  await store.saveTask(boardId, task);
+  return { message };
+}
+
 /** Applies one change a person made to a task in an app. `git` reads repo state for a soft release. */
 export async function editTask(
   store: BoardStore,
@@ -1053,6 +1136,12 @@ export async function editTask(
       await store.saveTask(boardId, task);
       return { message: text ? "Instructions saved." : "Instructions cleared." };
     }
+    case "setFlow":
+    case "addPhase":
+    case "updatePhase":
+    case "movePhase":
+    case "removePhase":
+      return editPhases(store, boardId, task, edit);
     case "setMergeRequest": {
       if (levelOf(task) === 3)
         throw new BoardEditError("A merge request is recorded on the module or feature.");

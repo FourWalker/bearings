@@ -21,6 +21,7 @@ import { nextStep } from "./plan.ts";
 import { BoardStore } from "./store.ts";
 import { norm } from "./text.ts";
 import type { Task } from "./types.ts";
+import { readBoardView } from "./view.ts";
 
 let tmp: string;
 let store: BoardStore;
@@ -145,6 +146,66 @@ describe("editTask", () => {
     expect((await task("billing")).instructions).toBeUndefined();
     await edit("refunds", { op: "saveInstructions", text: " " });
     expect((await task("refunds")).instructions).toBeUndefined();
+  });
+
+  it("keeps a feature's flow and phase records, and a removed phase's children move back one", async () => {
+    await createTask(store, "nefx", { title: "Billing" }, actor);
+    await createTask(store, "nefx", { title: "Refunds", parentId: "billing" }, actor);
+    await createTask(store, "nefx", { title: "Ledger", parentId: "billing" }, actor);
+    const viewed = async (id: string) =>
+      (await readBoardView(store, "nefx", 0))?.tasks.find((t) => t.id === id);
+
+    // An existing item loads as Standard with no phases and no migration.
+    expect(await viewed("billing")).toMatchObject({ flow: "standard", phases: [], phaseId: null });
+
+    await edit("billing", { op: "setFlow", flow: "phases" });
+    for (const name of ["Design", "Build", "Rollout"])
+      await edit("billing", { op: "addPhase", name, goal: `${name} goal`, doneWhen: "checked" });
+    const [design, build, rollout] = (await task("billing")).phases ?? [];
+    if (!design || !build || !rollout) throw new Error("three phases expected");
+    for (const [kid, phase] of [
+      ["refunds", build],
+      ["ledger", build],
+    ] as const)
+      await store.saveTask("nefx", { ...(await task(kid)), phaseId: phase.id });
+
+    // A rename and a reorder keep each record's identity.
+    await edit("billing", { op: "updatePhase", phaseId: build.id, name: "Migrate" });
+    await edit("billing", { op: "movePhase", phaseId: rollout.id, to: 0 });
+    const shown = await viewed("billing");
+    expect(shown?.flow).toBe("phases");
+    expect(shown?.phases.map((p) => [p.id, p.name])).toEqual([
+      [rollout.id, "Rollout"],
+      [design.id, "Design"],
+      [build.id, "Migrate"],
+    ]);
+    expect((await viewed("refunds"))?.phaseId).toBe(build.id);
+
+    await expect(edit("billing", { op: "movePhase", phaseId: build.id, to: 3 })).rejects.toThrow(
+      "from 1 to 3",
+    );
+    await expect(edit("billing", { op: "addPhase", name: " " })).rejects.toThrow("needs a name");
+    await createTask(store, "nefx", { title: "Backoff", parentId: "refunds" }, actor);
+    await expect(edit("backoff", { op: "setFlow", flow: "phases" })).rejects.toThrow(
+      "feature or module",
+    );
+
+    // Removing "Migrate" sends its children to the phase before it.
+    const { message } = await edit("billing", { op: "removePhase", phaseId: build.id });
+    expect(message).toBe('Phase "Migrate" removed. 2 moved to "Design".');
+    expect((await task("refunds")).phaseId).toBe(design.id);
+    // The first phase's children go to the next one; the last phase's children to none.
+    await edit("billing", { op: "movePhase", phaseId: design.id, to: 0 });
+    await edit("billing", { op: "removePhase", phaseId: design.id });
+    expect((await task("ledger")).phaseId).toBe(rollout.id);
+    await edit("billing", { op: "removePhase", phaseId: rollout.id });
+    expect((await task("ledger")).phaseId).toBeUndefined();
+
+    // Back to Standard keeps the records, so switching again restores them.
+    await edit("billing", { op: "addPhase", name: "Again" });
+    await edit("billing", { op: "setFlow", flow: "standard" });
+    expect(await task("billing")).toMatchObject({ phases: [{ name: "Again" }] });
+    expect((await task("billing")).flow).toBeUndefined();
   });
 
   it("edits a task's fields, items, plan, handoff and master plan", async () => {

@@ -168,6 +168,19 @@ export interface DoneEvidence {
   at: number;
 }
 
+/** How a feature's or module's children are worked: in any order, or phase by phase. */
+export type Flow = "standard" | "phases";
+
+/** One stage of a feature or module in Phases flow; its children name it by `phaseId`. */
+export interface Phase {
+  id: string;
+  name: string;
+  goal: string;
+  doneWhen: string;
+  /** Set when the owner closed it; a reopened phase drops it. */
+  closedAt?: number | undefined;
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -237,6 +250,12 @@ export interface Task {
   instructions?: string | undefined;
   /** Features and modules: the open merge request for their work. */
   mergeRequest?: string | undefined;
+  /** Features and modules: missing means Standard. Phases are kept when it is set back. */
+  flow?: Flow | undefined;
+  /** Features and modules: their phases, in the order they are worked. */
+  phases?: Phase[] | undefined;
+  /** The parent's phase this item belongs to. */
+  phaseId?: string | undefined;
   /** The first build whose commit held this task's finished work. */
   landedIn?: string | undefined;
   /** A bug: the build it was found in. */

@@ -104,6 +104,17 @@ const RepoStanding = {
   aheadOfTarget: Schema.optional(Schema.NullOr(Schema.Number)),
 };
 
+export const BoardFlow = Schema.Literals(["standard", "phases"]);
+
+export const BoardPhase = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  goal: Schema.String,
+  doneWhen: Schema.String,
+  closedAt: Schema.optional(Schema.Number),
+});
+export type BoardPhase = typeof BoardPhase.Type;
+
 export const BoardTask = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
@@ -170,6 +181,11 @@ export const BoardTask = Schema.Struct({
     ),
   ),
   mergeRequest: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Features and modules: their flow and phases in working order; absent from older servers. */
+  flow: Schema.optional(BoardFlow),
+  phases: Schema.optional(Schema.Array(BoardPhase)),
+  /** The parent's phase this item belongs to. */
+  phaseId: Schema.optional(Schema.NullOr(Schema.String)),
   /** The first build that held its finished work, and for a bug the build it was found in. */
   landedIn: Schema.optional(Schema.NullOr(Schema.String)),
   foundIn: Schema.optional(Schema.NullOr(Schema.String)),
@@ -531,6 +547,23 @@ export const BoardTaskEdit = Schema.Union([
   /** The open merge request for a feature's or module's work; "" clears it. */
   Schema.Struct({ op: Schema.Literal("setMergeRequest"), url: Schema.String }),
   Schema.Struct({ op: Schema.Literal("saveInstructions"), text: Schema.String }),
+  Schema.Struct({ op: Schema.Literal("setFlow"), flow: BoardFlow }),
+  Schema.Struct({
+    op: Schema.Literal("addPhase"),
+    name: Schema.String,
+    goal: Schema.optional(Schema.String),
+    doneWhen: Schema.optional(Schema.String),
+  }),
+  Schema.Struct({
+    op: Schema.Literal("updatePhase"),
+    phaseId: Schema.String,
+    name: Schema.optional(Schema.String),
+    goal: Schema.optional(Schema.String),
+    doneWhen: Schema.optional(Schema.String),
+  }),
+  /** `to` is the phase's new 0-based position. */
+  Schema.Struct({ op: Schema.Literal("movePhase"), phaseId: Schema.String, to: NonNegativeInt }),
+  Schema.Struct({ op: Schema.Literal("removePhase"), phaseId: Schema.String }),
   /** The build the work landed in, and for a bug the build it was found in; "" clears one. */
   Schema.Struct({
     op: Schema.Literal("setBuild"),
