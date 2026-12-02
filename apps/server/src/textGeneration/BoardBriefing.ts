@@ -23,7 +23,8 @@ Return only the briefing paragraph.`;
 
 /** One paragraph, at most BOARD_BRIEFING_MAX_CHARS, cut at a sentence end when it runs long. */
 export function sanitizeBoardBriefing(raw: string): string {
-  const text = raw.replace(/\s+/g, " ").trim();
+  // The card renders only **bold**; models still wrap branch names in code spans.
+  const text = raw.replace(/`/g, "").replace(/\s+/g, " ").trim();
   if (text.length <= BOARD_BRIEFING_MAX_CHARS) return text;
   const cut = text.slice(0, BOARD_BRIEFING_MAX_CHARS);
   const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
