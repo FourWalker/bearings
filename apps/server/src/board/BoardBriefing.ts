@@ -108,10 +108,17 @@ export const make = Effect.fn("BoardBriefing.make")(function* (store: BoardStore
     if (snapshot === null)
       return yield* new BoardReadError({ reason: "not-found", detail: "No such board." });
     const next: StoredBriefing =
-      daily && previous.at !== null && snapshot.changes === 0
+      daily && previous.at !== null && snapshot.changes === 0 && previous.basis === snapshot.basis
         ? { ...previous, day }
         : yield* generate(snapshot.text).pipe(
-            Effect.map((written) => ({ ...previous, ...written, at: now, day, failed: null })),
+            Effect.map((written) => ({
+              ...previous,
+              ...written,
+              at: now,
+              basis: snapshot.basis,
+              day,
+              failed: null,
+            })),
             Effect.catch((cause) =>
               Effect.succeed({
                 ...previous,

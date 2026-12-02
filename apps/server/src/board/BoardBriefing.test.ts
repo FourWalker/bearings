@@ -5,7 +5,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { BoardStore, createTask, norm, readBriefing } from "@t3tools/board-core";
+import { BoardStore, createTask, editTask, norm, readBriefing } from "@t3tools/board-core";
 import { nodeIO } from "@t3tools/board-core/node";
 import { ProviderInstanceId, TextGenerationError } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
@@ -241,5 +241,34 @@ it.effect("writes with the briefing model when one is set, else the text generat
       Effect.provide(layer),
     );
     expect(written.model).toEqual(haiku);
+  }),
+);
+
+it.effect("the next day's run writes again when the board moved without a logged change", () =>
+  Effect.gen(function* () {
+    const { store, nextDay } = yield* seedBoard;
+    const calls = yield* Ref.make(0);
+    const layer = withGeneration(store, () =>
+      Ref.updateAndGet(calls, (n) => n + 1).pipe(
+        Effect.map((n) => ({ briefing: `Briefing ${n}.` })),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      const service = yield* briefings;
+      yield* service.refresh({ boardId: "pay" });
+      yield* nextDay;
+      // Pausing a feature is in the snapshot but is not an activity record kind.
+      yield* Effect.promise(() =>
+        editTask(
+          store,
+          "pay",
+          "retry-policy",
+          { op: "update", status: "paused" },
+          { by: "t3-app" },
+        ),
+      );
+      yield* service.read({ boardId: "pay", seen: true });
+      expect(yield* service.refresh({ boardId: "pay" })).toMatchObject({ text: "Briefing 2." });
+    }).pipe(Effect.provide(layer));
   }),
 );

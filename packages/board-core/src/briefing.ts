@@ -30,6 +30,20 @@ export interface BriefingSnapshot {
   readonly changes: number;
   /** The snapshot as the model reads it. */
   readonly text: string;
+  /** A fingerprint of the board's state in `text`, without its changes: equal means nothing moved. */
+  readonly basis: string;
+}
+
+const CHANGES_HEADING = "\n\nChanges in the last ";
+
+/** FNV-1a over the text: short enough to store, and only compared for equality. */
+function fingerprint(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
 const CHANGE_LINE: Record<Activity["kind"], (e: Activity) => string> = {
@@ -134,7 +148,7 @@ export function briefingText(
     lines.push(`- (+${dash.notRemoteCount - BRIEFING_LIMITS.branches} more)`);
 
   section(
-    `Changes in the last ${plural(hours, "hour")}`,
+    `${CHANGES_HEADING.trimStart()}${plural(hours, "hour")}`,
     changes.slice(-BRIEFING_LIMITS.changes).map((e) => CHANGE_LINE[e.kind](e)),
     "nothing changed",
   );
@@ -175,11 +189,14 @@ export async function readBriefingSnapshot(
   const from = since ?? now - DAY_MS;
   const all = await store.listTasks(boardId);
   const changes = activityStillTrue(await store.readActivity(boardId), all, from);
+  const text = briefingText(dash, blockedOf(all), changes, from);
+  const cut = text.indexOf(CHANGES_HEADING);
   return {
     at: now,
     since: from,
     changes: changes.length,
-    text: briefingText(dash, blockedOf(all), changes, from),
+    text,
+    basis: fingerprint(cut === -1 ? text : text.slice(0, cut)),
   };
 }
 
@@ -192,6 +209,8 @@ export interface StoredBriefing {
   readonly text: string | null;
   readonly at: number | null;
   readonly model: { readonly instanceId: string; readonly model: string } | null;
+  /** The snapshot's `basis` the text was written from. */
+  readonly basis: string | null;
   /** The server's local day ("2026-12-02") of the last daily run, written or skipped. */
   readonly day: string | null;
   /** The last run that failed since `at`; the text and time above stay as they were. */
@@ -202,6 +221,7 @@ export const NO_BRIEFING: StoredBriefing = {
   text: null,
   at: null,
   model: null,
+  basis: null,
   day: null,
   failed: null,
 };
@@ -227,6 +247,7 @@ export async function readBriefing(store: BoardStore, boardId: string): Promise<
     text: str(raw.text),
     at: num(raw.at),
     model: instanceId && modelId ? { instanceId, model: modelId } : null,
+    basis: str(raw.basis),
     day: str(raw.day),
     failed: failedAt === null ? null : { at: failedAt, detail: str(failed?.detail) ?? "" },
   };
