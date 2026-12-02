@@ -265,8 +265,8 @@ export async function readDashboard(
         source: state ? "checkpoint" : "none",
         head: group.head,
         subject: null,
-        // A checkpoint names no pushed commit: with nothing ahead of its upstream, HEAD is it.
-        pushed: state?.upstream && state.ahead === 0 ? group.head : null,
+        // Older checkpoints name no pushed commit: with nothing ahead of its upstream, HEAD is it.
+        pushed: state?.pushed ?? (state?.upstream && state.ahead === 0 ? group.head : null),
         ahead: state?.ahead ?? null,
         dirty: state?.dirty ?? null,
         pr: null,

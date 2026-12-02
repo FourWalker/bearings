@@ -495,6 +495,11 @@ export function BoardDashboard(props: {
                         {gt("{count} uncommitted", { count: row.dirty ?? 0 })}
                       </Tone>
                     ) : null}
+                    {row.pushed && row.pushed !== row.head ? (
+                      <span className={NOTE}>
+                        {gt("pullable @ {commit}", { commit: row.pushed.slice(0, 7) })}
+                      </span>
+                    ) : null}
                     {row.source === "checkpoint" ? (
                       <span className={NOTE}>{gt("at its last checkpoint")}</span>
                     ) : null}

@@ -546,6 +546,7 @@ type RepoStanding = Pick<RepoState, "upstream" | "ahead" | "behind" | "dirty"> &
   /** The merge target at that checkpoint; null when no merge mode was set then. */
   readonly target: string | null;
   readonly aheadOfTarget: number | null;
+  readonly pushed: string | null;
 };
 
 const standingOf = (r: RepoState): RepoStanding => ({
@@ -555,6 +556,7 @@ const standingOf = (r: RepoState): RepoStanding => ({
   dirty: r.dirty,
   target: r.target ?? null,
   aheadOfTarget: r.aheadOfTarget ?? null,
+  pushed: r.pushed ?? null,
 });
 
 export interface RepoGroup {

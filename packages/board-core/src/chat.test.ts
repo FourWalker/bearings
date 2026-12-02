@@ -1799,7 +1799,14 @@ describe("the Dashboard and a thread's prompt", () => {
     expect(dash?.features[0]?.branches).toMatchObject({ count: 2, notPushed: 1, uncommitted: 2 });
     // The service with local edits is listed as not on the remote; the pushed one is not.
     expect(dash?.notRemote).toMatchObject([
-      { name: "web", branch: "feat/transfers", head: "e4f5a6b", ahead: 1, dirty: 2 },
+      {
+        name: "web",
+        branch: "feat/transfers",
+        head: "e4f5a6b",
+        pushed: "9d8c7b6",
+        ahead: 1,
+        dirty: 2,
+      },
     ]);
   });
 });

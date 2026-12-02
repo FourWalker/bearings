@@ -102,6 +102,8 @@ const RepoStanding = {
   /** The merge target at that checkpoint and HEAD's commits not in it; absent from older servers. */
   target: Schema.optional(Schema.NullOr(Schema.String)),
   aheadOfTarget: Schema.optional(Schema.NullOr(Schema.Number)),
+  /** The commit the upstream ref was at (what a teammate can pull); absent from older servers. */
+  pushed: Schema.optional(Schema.NullOr(Schema.String)),
 };
 
 export const BoardFlow = Schema.Literals(["standard", "phases"]);
