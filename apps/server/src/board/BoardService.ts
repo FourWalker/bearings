@@ -23,7 +23,10 @@ import {
   type BoardSummary,
   type BoardTaskDetail,
   type BoardTaskDetailInput,
+  type BoardBranchStatus,
   type BoardView,
+  type GitManagerServiceError,
+  type VcsStatusResult,
   type OrchestrationV2ThreadTranscript,
   type Project,
   ProjectId,
@@ -32,6 +35,8 @@ import {
 import {
   BoardChat,
   BoardEditError,
+  type LiveCheckout,
+  readBranchStatus,
   base,
   createBoard as createNewBoard,
   createTask as createBoardTask,
@@ -76,6 +81,11 @@ export class BoardService extends Context.Service<
     readonly taskDetail: (
       input: BoardTaskDetailInput,
     ) => Effect.Effect<BoardTaskDetail, BoardReadError>;
+    /** `checkout` is T3's status read of a checkout: its branch, changes and pull request. */
+    readonly branchStatus: (
+      input: BoardTaskDetailInput,
+      checkout: (cwd: string) => Effect.Effect<VcsStatusResult, GitManagerServiceError>,
+    ) => Effect.Effect<BoardBranchStatus, BoardReadError>;
     readonly editTask: (
       input: BoardEditTaskInput,
     ) => Effect.Effect<BoardEditResult, BoardEditFailure>;
@@ -257,6 +267,39 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
     if (detail === null)
       return yield* new BoardReadError({ reason: "not-found", detail: "No such task." });
     return detail satisfies BoardTaskDetail;
+  });
+
+  const branchStatus = Effect.fn("BoardService.branchStatus")(function* (
+    input: BoardTaskDetailInput,
+    checkout: (cwd: string) => Effect.Effect<VcsStatusResult, GitManagerServiceError>,
+  ) {
+    const context = yield* Effect.context<never>();
+    const live: LiveCheckout = (dir) =>
+      Effect.runPromiseWith(context)(
+        checkout(dir).pipe(
+          Effect.map((status) => ({
+            branch: status.refName,
+            dirty: status.workingTree.files.length,
+            pr: status.pr
+              ? {
+                  number: status.pr.number,
+                  title: status.pr.title,
+                  url: status.pr.url,
+                  state: status.pr.state,
+                  target: status.pr.baseRef,
+                }
+              : null,
+          })),
+          Effect.orElseSucceed(() => null),
+        ),
+      );
+    const status = yield* Effect.tryPromise({
+      try: () => readBranchStatus(store, input.boardId, input.taskId, git, live),
+      catch: failed,
+    });
+    if (status === null)
+      return yield* new BoardReadError({ reason: "not-found", detail: "No such task." });
+    return status satisfies BoardBranchStatus;
   });
 
   // The person's edits, made in an app: one board at a time, so two quick edits to one task
@@ -599,6 +642,7 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
     unassigned,
     view,
     taskDetail,
+    branchStatus,
     editTask,
     createTask,
     settings,

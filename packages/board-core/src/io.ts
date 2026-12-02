@@ -29,6 +29,20 @@ export interface BoardIO {
   readonly stat: (path: string) => Promise<{ readonly mtimeMs: number }>;
 }
 
+/** One local branch as git knows it here, without a network call. */
+export interface BranchInfo {
+  readonly head: string;
+  readonly subject: string;
+  readonly author: string;
+  /** Commit time, ms. */
+  readonly at: number;
+  /** Its upstream ("origin/feat/x"), and the commit that upstream ref is at; null when none. */
+  readonly upstream: string | null;
+  readonly pushed: string | null;
+  /** Commits on the branch its upstream lacks; null without an upstream. */
+  readonly ahead: number | null;
+}
+
 export interface BoardGit {
   /** The repo containing `dir`, or null when `dir` is not in a git repo. */
   readonly state: (dir: string) => Promise<RepoState | null>;
@@ -47,6 +61,8 @@ export interface BoardGit {
   ) => Promise<"same" | "changed" | "unreachable" | null>;
   /** Commits on HEAD at `dir` that branch `target` lacks; null when the repo has no such branch. */
   readonly aheadOf?: (dir: string, target: string) => Promise<number | null>;
+  /** Local branch `branch` of the repo at `dir`; null when the repo has no such branch. */
+  readonly branchInfo?: (dir: string, branch: string) => Promise<BranchInfo | null>;
   /** The short commit `ref` names in the repo at `dir`, or null when it names none there. */
   readonly commit?: (dir: string, ref: string) => Promise<string | null>;
   /** Whether `commit` is in the history of `ref`; null when the repo at `dir` lacks either. */

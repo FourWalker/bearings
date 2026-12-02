@@ -375,7 +375,7 @@ describe("editTask", () => {
     }
     await edit("billing", { op: "linkBranch", repo: "web", branch: "feat/retry-ui" });
     const tree = async () =>
-      (await readTaskDetail(store, "nefx", "billing", 0))?.repoTree?.map((g) => ({
+      (await readTaskDetail(store, "nefx", "billing"))?.repoTree?.map((g) => ({
         key: `${g.name} ${g.branch}`,
         tasks: g.tasks.map((t) => t.id).toSorted(),
         phases: g.phases,

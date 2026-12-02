@@ -69,6 +69,8 @@ export interface RepoState {
   branch: string;
   head: string;
   upstream: string | null;
+  /** The commit the upstream ref is at (the last pushed commit); missing on older records. */
+  pushed?: string | null | undefined;
   ahead: number | null;
   behind: number | null;
   dirty: number;
@@ -195,6 +197,29 @@ export interface BranchLink {
   service?: string | undefined;
 }
 
+/** The last good read of a branch, kept so a merged and deleted branch still shows its record. */
+export interface BranchRecord {
+  head: string;
+  subject: string;
+  author: string;
+  commitAt: number;
+  pushed: string | null;
+  ahead: number | null;
+  dirty: number | null;
+  pr: BranchPr | null;
+  /** The workspace copy it was read in. */
+  workspace: string | null;
+  checkedAt: number;
+}
+
+export interface BranchPr {
+  number: number;
+  title: string;
+  url: string;
+  state: "open" | "closed" | "merged";
+  target: string;
+}
+
 /** A phase a thread suggested; the person adds it to the phases or dismisses it. */
 export interface ProposedPhase {
   id: string;
@@ -284,6 +309,8 @@ export interface Task {
   branches?: BranchLink[] | undefined;
   /** "repo\nbranch" keys unlinked by hand: checkpoints don't record them again. */
   branchesDropped?: string[] | undefined;
+  /** Features and modules: the last good read of each branch, by "repo\nbranch". */
+  branchRecords?: Record<string, BranchRecord> | undefined;
   /** Features and modules: phases threads proposed, waiting for the person. */
   proposedPhases?: ProposedPhase[] | undefined;
   /** The first build whose commit held this task's finished work. */

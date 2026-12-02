@@ -288,6 +288,49 @@ export const BoardTaskDetailInput = Schema.Struct({
 });
 export type BoardTaskDetailInput = typeof BoardTaskDetailInput.Type;
 
+export const BoardBranchPr = Schema.Struct({
+  number: Schema.Number,
+  title: Schema.String,
+  url: Schema.String,
+  state: Schema.Literals(["open", "closed", "merged"]),
+  target: Schema.String,
+});
+
+/** A feature's or module's branches, read on demand ("Check now"), never pushed with the board. */
+export const BoardBranchStatus = Schema.Struct({
+  checkedAt: Schema.Number,
+  rows: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      branch: Schema.String,
+      by: Schema.Literals(["thread", "person"]),
+      phases: Schema.Array(Schema.String),
+      tasks: Schema.Array(
+        Schema.Struct({ id: Schema.String, title: Schema.String, done: Schema.Boolean }),
+      ),
+      /** live: read now; kept: the last good read; unavailable: never read here. */
+      status: Schema.Literals(["live", "kept", "unavailable"]),
+      /** The repo is here but the branch is not (merged and deleted, or renamed). */
+      gone: Schema.Boolean,
+      record: Schema.NullOr(
+        Schema.Struct({
+          head: Schema.String,
+          subject: Schema.String,
+          author: Schema.String,
+          commitAt: Schema.Number,
+          pushed: Schema.NullOr(Schema.String),
+          ahead: Schema.NullOr(Schema.Number),
+          dirty: Schema.NullOr(Schema.Number),
+          pr: Schema.NullOr(BoardBranchPr),
+          workspace: Schema.NullOr(Schema.String),
+          checkedAt: Schema.Number,
+        }),
+      ),
+    }),
+  ),
+});
+export type BoardBranchStatus = typeof BoardBranchStatus.Type;
+
 /** One task's documents, read when its task view opens: the texts the board screen leaves out. */
 const Level = Schema.Literals([1, 2, 3]);
 const TaskRef = Schema.Struct({ id: Schema.String, title: Schema.String });

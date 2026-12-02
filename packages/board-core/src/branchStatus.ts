@@ -1,0 +1,131 @@
+/**
+ * Live status of an item's branches, read on demand. Commit facts come from local git (no network);
+ * changes and the PR from T3's status reader for the branch a checkout has out. The last good read
+ * is kept on the item, so a deleted branch, or one only another machine has, still shows it.
+ */
+import type { BoardGit } from "./io.ts";
+import { levelOf, type BoardStore } from "./store.ts";
+import { base, isInside, norm } from "./text.ts";
+import type { BranchPr, BranchRecord, Task } from "./types.ts";
+import { repoTreeOf } from "./view.ts";
+
+/** What T3's status reader says about the checkout at `dir`; null when it can't say. */
+export type LiveCheckout = (
+  dir: string,
+) => Promise<{
+  readonly branch: string | null;
+  readonly dirty: number;
+  readonly pr: BranchPr | null;
+} | null>;
+
+export interface BranchRow {
+  readonly name: string;
+  readonly branch: string;
+  readonly by: "thread" | "person";
+  readonly phases: ReadonlyArray<string>;
+  readonly tasks: ReadonlyArray<{
+    readonly id: string;
+    readonly title: string;
+    readonly done: boolean;
+  }>;
+  /** live: read now. kept: the last good read (the repo isn't here, or the branch is gone). */
+  readonly status: "live" | "kept" | "unavailable";
+  /** The repo is here but the branch no longer is (merged and deleted, or renamed). */
+  readonly gone: boolean;
+  readonly record: BranchRecord | null;
+}
+
+const keyOf = (name: string, branch: string) => `${name.toLowerCase()}\n${branch}`;
+
+/** Where repository `name` is checked out on this machine, if anywhere. */
+async function repoDirOf(
+  store: BoardStore,
+  git: BoardGit,
+  name: string,
+  recorded: ReadonlyArray<string>,
+  roots: ReadonlyArray<string>,
+): Promise<string | null> {
+  for (const dir of recorded) if (await store.io.exists(dir).catch(() => false)) return dir;
+  for (const dir of roots) {
+    if (!(await store.io.exists(dir).catch(() => false))) continue;
+    const top = await git.root(dir).catch(() => null);
+    if (top && base(top).toLowerCase() === name.toLowerCase()) return top;
+  }
+  return null;
+}
+
+export async function readBranchStatus(
+  store: BoardStore,
+  boardId: string,
+  taskId: string,
+  git: BoardGit,
+  live: LiveCheckout,
+): Promise<{ readonly checkedAt: number; readonly rows: ReadonlyArray<BranchRow> } | null> {
+  const board = (await store.loadRegistry()).boards.find((b) => b.id === boardId);
+  const item = await store.loadTask(boardId, taskId);
+  if (!board || !item) return null;
+  const all = await store.listTasks(boardId);
+  const below = (id: string): Task[] =>
+    all.filter((x) => x.parentId === id).flatMap((k) => [k, ...below(k.id)]);
+  const tree = levelOf(item) === 3 ? [item] : [item, ...below(item.id)];
+  const roots = board.roots.flatMap((root) => [
+    norm(root.path),
+    ...(board.services ?? []).flatMap((svc) => svc.match.map((m) => `${norm(root.path)}/${m}`)),
+  ]);
+  const now = store.clock.now();
+  const records = { ...item.branchRecords };
+  let changed = false;
+  const rows: BranchRow[] = [];
+  for (const group of repoTreeOf(tree, item)) {
+    const key = keyOf(group.name, group.branch);
+    const recorded = [
+      ...new Set(
+        tree.flatMap((t) =>
+          (t.repoState ?? []).filter((r) => r.name === group.name).map((r) => r.repo),
+        ),
+      ),
+    ];
+    const dir = await repoDirOf(store, git, group.name, recorded, roots);
+    const info =
+      dir && git.branchInfo ? await git.branchInfo(dir, group.branch).catch(() => null) : null;
+    let record = records[key] ?? null;
+    if (dir && info) {
+      const checkout = await live(dir).catch(() => null);
+      const out = checkout?.branch === group.branch ? checkout : null;
+      record = {
+        head: info.head,
+        subject: info.subject,
+        author: info.author,
+        commitAt: info.at,
+        pushed: info.pushed,
+        ahead: info.ahead,
+        dirty: out ? out.dirty : null,
+        // A PR is only read for the branch a checkout has out; otherwise the last one is kept.
+        pr: out ? out.pr : (record?.pr ?? null),
+        workspace: board.roots.find((root) => isInside(dir, root.path))?.label ?? null,
+        checkedAt: now,
+      };
+      records[key] = record;
+      changed = true;
+    }
+    rows.push({
+      name: group.name,
+      branch: group.branch,
+      by: group.by,
+      phases: group.phases,
+      tasks: group.tasks.map((t) => ({ id: t.id, title: t.title, done: t.done })),
+      status: dir && info ? "live" : record ? "kept" : "unavailable",
+      gone: !!dir && !info && !!git.branchInfo,
+      record,
+    });
+  }
+  if (changed) {
+    // Saved without the read's timestamps moving updatedAt: a status read is not work on the item.
+    const fresh = await store.loadTask(boardId, taskId);
+    if (fresh) {
+      fresh.branchRecords = records;
+      await store.saveTask(boardId, fresh, false);
+    }
+  }
+  return { checkedAt: now, rows };
+}

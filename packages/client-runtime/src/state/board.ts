@@ -50,6 +50,11 @@ export function createBoardEnvironmentAtoms<R, E>(
       tag: WS_METHODS.boardTaskDetail,
       refreshIntervalMs: 10_000,
     }),
+    /** A feature's or module's branches, read while its Branches tab is open; "Check now" refreshes. */
+    branchStatus: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:board:branch-status",
+      tag: WS_METHODS.boardBranchStatus,
+    }),
     /** One change to a task; the open board and task view refresh once it's saved. */
     editTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:board:edit-task",

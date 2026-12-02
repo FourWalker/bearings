@@ -205,6 +205,7 @@ import {
   BoardSummary,
   BoardTaskDetail,
   BoardTaskDetailInput,
+  BoardBranchStatus,
   BoardView,
   BoardViewInput,
 } from "./board.ts";
@@ -748,6 +749,7 @@ export const WS_METHODS = {
   boardUnassigned: "board.unassigned",
   boardView: "board.view",
   boardTaskDetail: "board.taskDetail",
+  boardBranchStatus: "board.branchStatus",
   boardEditTask: "board.editTask",
   boardCreateTask: "board.createTask",
   boardSettings: "board.settings",
@@ -1592,6 +1594,13 @@ const WsBoardViewRpc = Rpc.make(WS_METHODS.boardView, {
 const WsBoardTaskDetailRpc = Rpc.make(WS_METHODS.boardTaskDetail, {
   payload: BoardTaskDetailInput,
   success: BoardTaskDetail,
+  error: BoardRpcError,
+});
+
+/** Project Board fork: live status of a feature's or module's branches, read on demand. */
+const WsBoardBranchStatusRpc = Rpc.make(WS_METHODS.boardBranchStatus, {
+  payload: BoardTaskDetailInput,
+  success: BoardBranchStatus,
   error: BoardRpcError,
 });
 
@@ -2665,6 +2674,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBoardUnassignedRpc,
   WsBoardViewRpc,
   WsBoardTaskDetailRpc,
+  WsBoardBranchStatusRpc,
   WsBoardEditTaskRpc,
   WsBoardCreateTaskRpc,
   WsBoardSettingsRpc,

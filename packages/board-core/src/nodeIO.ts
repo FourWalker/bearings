@@ -136,6 +136,31 @@ export const nodeGit: BoardGit = {
     const known = counts.filter((count) => count !== null);
     return known.length ? Math.min(...known) : null;
   },
+  branchInfo: async (dir, branch) => {
+    const ref = `refs/heads/${branch}`;
+    const log = await git(dir, ["log", "-1", "--format=%h%x00%s%x00%an%x00%ct", ref, "--"]);
+    if (!log) return null;
+    const [head = "", subject = "", author = "", at = "0"] = log.split("\0");
+    const upstream = await git(dir, [
+      "rev-parse",
+      "--abbrev-ref",
+      "--symbolic-full-name",
+      `${ref}@{u}`,
+    ]);
+    const pushed = upstream
+      ? await git(dir, ["rev-parse", "--short", "--verify", "--quiet", upstream])
+      : null;
+    const ahead = upstream ? await git(dir, ["rev-list", "--count", `${upstream}..${ref}`]) : null;
+    return {
+      head,
+      subject,
+      author,
+      at: Number(at) * 1000,
+      upstream: upstream || null,
+      pushed: pushed || null,
+      ahead: ahead === null || ahead === "" ? null : Number(ahead),
+    };
+  },
   commit: (dir, ref) =>
     git(dir, ["rev-parse", "--short", "--verify", "--quiet", `${ref}^{commit}`]),
   contains: async (dir, commit, ref) =>
@@ -163,6 +188,9 @@ export const nodeGit: BoardGit = {
       branch: (await git(dir, ["rev-parse", "--abbrev-ref", "HEAD"])) ?? "?",
       head: (await git(dir, ["rev-parse", "--short", "HEAD"])) ?? "?",
       upstream,
+      pushed: upstream
+        ? await git(dir, ["rev-parse", "--short", "--verify", "--quiet", "@{u}"])
+        : null,
       ahead,
       behind,
       dirty: dirtyCount(status),
