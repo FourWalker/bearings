@@ -211,7 +211,7 @@ import {
   BoardView,
   BoardViewInput,
 } from "./board.ts";
-import { BoardBriefing, BoardBriefingInput } from "./boardBriefing.ts";
+import { BoardBriefing, BoardBriefingInput, BoardBriefingReadInput } from "./boardBriefing.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
   ProviderMcpSignInCompleteInput,
@@ -1617,9 +1617,9 @@ const WsBoardDashboardRpc = Rpc.make(WS_METHODS.boardDashboard, {
   error: BoardRpcError,
 });
 
-/** Project Board fork: the board's stored Tack briefing; never starts a run. */
+/** Project Board fork: the board's Tack briefing; a seen read starts the day's run without waiting. */
 const WsBoardBriefingRpc = Rpc.make(WS_METHODS.boardBriefing, {
-  payload: BoardBriefingInput,
+  payload: BoardBriefingReadInput,
   success: BoardBriefing,
   error: BoardRpcError,
 });

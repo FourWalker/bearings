@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off
 /**
  * The compact snapshot of a board a briefing is written from: the Dashboard's own read, plus
  * what is still blocked and what changed since the last briefing. Built by picking fields, so no
@@ -237,4 +238,22 @@ export function saveBriefing(
   briefing: StoredBriefing,
 ): Promise<void> {
   return store.writeJson(briefingPath(store, boardId), briefing);
+}
+
+/** The server's local calendar day of `ms`, as "2026-12-02": the briefing's day. */
+export function localDay(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** How many changes since `since` are still true: the card's "N changes since". */
+export async function briefingChanges(
+  store: BoardStore,
+  boardId: string,
+  since: number | null,
+): Promise<number> {
+  if (since === null) return 0;
+  const all = await store.listTasks(boardId);
+  return activityStillTrue(await store.readActivity(boardId), all, since).length;
 }
