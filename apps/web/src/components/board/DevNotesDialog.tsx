@@ -47,8 +47,9 @@ interface HeldText {
  */
 export function DevNotesDialog(props: {
   readonly environmentId: EnvironmentId;
-  readonly board: BoardView;
-  readonly index: BoardIndex;
+  /** Null on the board picker: the notebook opens, linking, pins and sharing wait for a board. */
+  readonly board: BoardView | null;
+  readonly index: BoardIndex | null;
   readonly value: string | undefined;
   /** `replace`: the new value takes the place of the current history entry. */
   readonly onValue: (next: string | undefined, replace?: boolean) => void;
@@ -76,8 +77,9 @@ export function DevNotesDialog(props: {
 
 function Notebook(props: {
   readonly environmentId: EnvironmentId;
-  readonly board: BoardView;
-  readonly index: BoardIndex;
+  /** Null on the board picker: the notebook opens, linking, pins and sharing wait for a board. */
+  readonly board: BoardView | null;
+  readonly index: BoardIndex | null;
   readonly value: string;
   readonly onValue: (next: string | undefined, replace?: boolean) => void;
   readonly onOpenTask: (task: BoardTask) => void;
@@ -226,10 +228,11 @@ function Notebook(props: {
 
 function linkLabel(
   gt: ReturnType<typeof useGT>,
-  board: BoardView,
+  board: BoardView | null,
   link: DevNoteLink | null,
 ): string {
   if (link === null) return gt("No task");
+  if (board === null) return gt("Linked to a task");
   if (link.boardId !== board.id) return gt("Linked to a task on another board");
   const task = board.tasks.find((candidate) => candidate.id === link.taskId);
   return task === undefined
@@ -283,8 +286,9 @@ function taskChoices(index: BoardIndex): ReadonlyArray<readonly [string, string]
 
 function NotePane(props: {
   readonly environmentId: EnvironmentId;
-  readonly board: BoardView;
-  readonly index: BoardIndex;
+  /** Null on the board picker: the notebook opens, linking, pins and sharing wait for a board. */
+  readonly board: BoardView | null;
+  readonly index: BoardIndex | null;
   readonly note: DevNoteSummary;
   readonly pins: ReadonlyArray<{ boardId: string; featureId: string | null; noteId: string }>;
   readonly canWrite: boolean;
@@ -348,21 +352,27 @@ function NotePane(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closing or switching notes saves what was typed since the last save
   useEffect(() => () => flushOnLeave(), []);
 
+  const place =
+    props.board !== null && props.index !== null
+      ? { board: props.board, index: props.index }
+      : null;
   const chooseLink = (taskId: string) => {
-    const next = taskId === NO_TASK ? null : { boardId: props.board.id, taskId };
+    if (place === null) return;
+    const next = taskId === NO_TASK ? null : { boardId: place.board.id, taskId };
     setLink(next);
     linkRef.current = next;
     pending.current = true;
     void flush();
   };
-  const feature = noteFeatureOf(props.index, props.board.id, { link });
+  const feature = place === null ? null : noteFeatureOf(place.index, place.board.id, { link });
   const pinnedHere = (featureId: string | null) =>
-    pinnedNoteId(props.pins, props.board.id, featureId) === props.note.id;
+    place !== null && pinnedNoteId(props.pins, place.board.id, featureId) === props.note.id;
   const togglePin = async (featureId: string | null, title: string) => {
+    if (place === null) return;
     const on = !pinnedHere(featureId);
     const result = await pin({
       environmentId: props.environmentId,
-      input: { boardId: props.board.id, featureId, noteId: on ? props.note.id : null },
+      input: { boardId: place.board.id, featureId, noteId: on ? props.note.id : null },
     });
     if (result._tag === "Failure") {
       toastManager.add({
@@ -404,8 +414,8 @@ function NotePane(props: {
   };
 
   const linkedTask =
-    link !== null && link.boardId === props.board.id
-      ? (props.index.byId.get(link.taskId) ?? null)
+    place !== null && link !== null && link.boardId === place.board.id
+      ? (place.index.byId.get(link.taskId) ?? null)
       : null;
   return (
     <section aria-label={gt("Note")} className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -426,16 +436,16 @@ function NotePane(props: {
             <span>{linkLabel(gt, props.board, link)}</span>
           ) : null}
         </div>
-        {props.canWrite ? (
+        {props.canWrite && place !== null ? (
           <ChoiceSelect
             label={gt("Link to a task")}
             width="md"
-            value={link !== null && link.boardId === props.board.id ? link.taskId : NO_TASK}
-            choices={[[NO_TASK, gt("Link to a task")], ...taskChoices(props.index)]}
+            value={link !== null && link.boardId === place.board.id ? link.taskId : NO_TASK}
+            choices={[[NO_TASK, gt("Link to a task")], ...taskChoices(place.index)]}
             onChange={chooseLink}
           />
         ) : null}
-        {props.canWrite ? (
+        {props.canWrite && place !== null ? (
           <Button
             size="xs"
             variant="outline"
@@ -481,13 +491,19 @@ function NotePane(props: {
         />
       )}
       <footer className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
-        <DevNoteShare
-          environmentId={props.environmentId}
-          board={props.board}
-          index={props.index}
-          link={link}
-          editor={editorRef}
-        />
+        {place !== null ? (
+          <DevNoteShare
+            environmentId={props.environmentId}
+            board={place.board}
+            index={place.index}
+            link={link}
+            editor={editorRef}
+          />
+        ) : (
+          <span className="text-muted-foreground text-xs">
+            {gt("Open a board to link, pin or share this note.")}
+          </span>
+        )}
         <span className="min-w-0 flex-1" />
         {props.canWrite ? (
           confirmDelete ? (

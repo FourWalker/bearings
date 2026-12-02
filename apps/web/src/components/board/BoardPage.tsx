@@ -165,6 +165,9 @@ export function BoardPage() {
   const canCreateBoard = useAtomValue(
     boardEnvironment.createBoard.permissionAtom(environmentId ?? null),
   );
+  const canNotesHere = useAtomValue(
+    boardEnvironment.saveDevNote.permissionAtom(environmentId ?? null),
+  );
   const setCreating = (create: boolean) =>
     void navigate({ search: (previous) => ({ ...previous, create: create || undefined }) });
 
@@ -351,6 +354,19 @@ export function BoardPage() {
               boards.refresh();
               void navigate({ search: { env: environmentId, board: id } });
             }}
+          />
+        ) : null}
+        {/* The palette can open Dev Notes before any board is chosen. */}
+        {environmentId !== null && boardId === null && canNotesHere ? (
+          <DevNotesDialog
+            environmentId={environmentId}
+            board={null}
+            index={null}
+            value={search.notes}
+            onValue={(notes, replace = false) =>
+              void navigate({ search: (previous) => ({ ...previous, notes }), replace })
+            }
+            onOpenTask={() => {}}
           />
         ) : null}
       </div>

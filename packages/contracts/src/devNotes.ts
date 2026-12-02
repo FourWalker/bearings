@@ -7,8 +7,8 @@ import * as Schema from "effect/Schema";
  */
 
 /** Sizes a notebook of one person's working notes never reaches; they bound each save. */
-export const DEV_NOTE_TITLE_MAX = 200;
-export const DEV_NOTE_BODY_MAX = 400_000;
+const DEV_NOTE_TITLE_MAX = 200;
+const DEV_NOTE_BODY_MAX = 400_000;
 
 const NoteId = Schema.String.check(Schema.isMaxLength(80));
 
