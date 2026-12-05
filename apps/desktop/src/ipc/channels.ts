@@ -167,3 +167,5 @@ export const WIDGET_READY_CHANNEL = "desktop:widget-ready";
 export const WIDGET_SEND_CHANNEL = "desktop:widget-send";
 export const WIDGET_RESIZE_CHANNEL = "desktop:widget-resize";
 export const WIDGET_CLOSE_CHANNEL = "desktop:widget-close";
+export const WIDGET_SHORTCUT_CHANNEL = "desktop:widget-shortcut";
+export const WIDGET_SUMMON_CHANNEL = "desktop:widget-summon";

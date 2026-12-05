@@ -5,6 +5,7 @@ import type {
 } from "@t3tools/client-runtime/state/thread-requests";
 import type { BoardTask, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { proposedPlanTitle } from "@t3tools/shared/proposedPlanText";
 
 import type { BoardIndex } from "../board/board.logic";
 import { ancestorsOf } from "../board/board.logic";
@@ -125,7 +126,12 @@ export type WidgetRequest =
       readonly dismissible: boolean;
       readonly canAnswer: boolean;
     }
-  | { readonly kind: "plan" }
+  | {
+      readonly kind: "plan";
+      readonly title: string | null;
+      /** The plan's first steps or sentences, as plain text. */
+      readonly lines: ReadonlyArray<string>;
+    }
   | { readonly kind: "guest"; readonly count: number };
 
 export interface WidgetPin {
@@ -233,9 +239,13 @@ export function widgetRequestOf(
   pending: {
     readonly approvals: ReadonlyArray<ThreadPendingApproval>;
     readonly userInputs: ReadonlyArray<ThreadPendingUserInput>;
+    /** The latest proposed plan's markdown, read with the requests. */
+    readonly planMarkdown?: string | null;
   } | null,
 ): WidgetRequest | null {
-  if (status === "plan") return { kind: "plan" };
+  if (status === "plan") {
+    return { kind: "plan", ...planPreviewOf(pending?.planMarkdown ?? "") };
+  }
   if (status === "request") return { kind: "guest", count: thread.pendingGuestMessageCount ?? 1 };
   if (pending === null) return null;
   if (status === "approval") {
@@ -318,6 +328,31 @@ export function widgetPinOf(input: {
 }
 
 export const pinIsNeedy = (pin: WidgetPin) => pinNeedsYou(pin.why);
+
+/** A plan's title and its first few steps or sentences, for the Plan Ready card. */
+export function planPreviewOf(
+  markdown: string,
+  max = 3,
+): { readonly title: string | null; readonly lines: ReadonlyArray<string> } {
+  const title = proposedPlanTitle(markdown);
+  const lines: string[] = [];
+  let fenced = false;
+  for (const raw of markdown.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(raw)) {
+      fenced = !fenced;
+      continue;
+    }
+    if (fenced || /^\s*#/.test(raw) || raw.trim() === "") continue;
+    const text = raw
+      .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "")
+      .replace(/\*\*|__|`/g, "")
+      .trim();
+    if (text === "") continue;
+    lines.push(text.length > 120 ? `${text.slice(0, 119)}…` : text);
+    if (lines.length >= max) break;
+  }
+  return { title, lines };
+}
 
 /** Changes when something new needs the person: the widget flashes again for a new key. */
 export function needsYouKey(state: Pick<StatusWidgetState, "chats" | "pins">): string {

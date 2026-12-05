@@ -79,6 +79,44 @@ const make = Effect.gen(function* () {
   };
   const workAreaOf = (bounds: Rect) => Electron.screen.getDisplayMatching(bounds).workArea;
 
+  // A global shortcut per widget kind (Tack's Summon), set by the main window.
+  const shortcuts = new Map<DesktopWidgetKind, string>();
+  const summon = (kind: DesktopWidgetKind) => {
+    const widget = widgets.get(kind);
+    if (widget === undefined || widget.window.isDestroyed()) return;
+    // Summoned to type in: unlike its quiet appearance, it takes focus.
+    widget.window.show();
+    widget.window.focus();
+    widget.window.webContents.send(IpcChannels.WIDGET_SUMMON_CHANNEL);
+  };
+  const setShortcut = (kind: DesktopWidgetKind, accelerator: string | null) => {
+    const previous = shortcuts.get(kind);
+    if (previous === accelerator) {
+      // A reloaded main window asks again: it still holds, so say so.
+      if (accelerator !== null) tellMain({ kind, type: "shortcut", accelerator, registered: true });
+      return;
+    }
+    if (previous !== undefined) {
+      Electron.globalShortcut.unregister(previous);
+      shortcuts.delete(kind);
+    }
+    if (accelerator === null) return;
+    let registered = false;
+    try {
+      // A quick unregister and register again can leave this app's own hold in place: clear it first.
+      if (Electron.globalShortcut.isRegistered(accelerator)) {
+        Electron.globalShortcut.unregister(accelerator);
+      }
+      registered =
+        Electron.globalShortcut.register(accelerator, () => summon(kind)) ||
+        Electron.globalShortcut.isRegistered(accelerator);
+    } catch {
+      registered = false;
+    }
+    if (registered) shortcuts.set(kind, accelerator);
+    tellMain({ kind, type: "shortcut", accelerator, registered });
+  };
+
   const hide = (kind: DesktopWidgetKind) => {
     const widget = widgets.get(kind);
     widgets.delete(kind);
@@ -258,6 +296,16 @@ const make = Effect.gen(function* () {
         if (found !== null) found.widget.window.close();
       },
     ],
+    [
+      IpcChannels.WIDGET_SHORTCUT_CHANNEL,
+      (event, kind, accelerator) => {
+        if (!fromMain(event) || !isKind(kind)) return;
+        setShortcut(
+          kind,
+          typeof accelerator === "string" && accelerator !== "" ? accelerator : null,
+        );
+      },
+    ],
   ];
 
   yield* Effect.acquireRelease(
@@ -268,6 +316,9 @@ const make = Effect.gen(function* () {
       Effect.sync(() => {
         for (const [channel, listener] of listeners)
           Electron.ipcMain.removeListener(channel, listener);
+        for (const accelerator of shortcuts.values())
+          Electron.globalShortcut.unregister(accelerator);
+        shortcuts.clear();
         for (const kind of Array.from(widgets.keys())) hide(kind);
       }),
   );

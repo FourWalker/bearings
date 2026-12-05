@@ -6,6 +6,7 @@ import {
   type WidgetStatusInput,
   groupOf,
   needsYouKey,
+  planPreviewOf,
   widgetStatusOf,
 } from "./statusWidget.logic";
 
@@ -89,5 +90,18 @@ describe("needsYouKey", () => {
     expect(needsYouKey({ chats: [chat("a", "input"), chat("b", "approval")], pins: [] })).not.toBe(
       one,
     );
+  });
+});
+
+describe("planPreviewOf", () => {
+  it("takes the title and the first steps as plain text", () => {
+    expect(
+      planPreviewOf(
+        "# Desktop widget\n\nSome intro **bold**.\n\n1. Window in the desktop app\n- [ ] Main window sends `state`\n\n```ts\ncode()\n```\n- Pop-out card",
+      ),
+    ).toEqual({
+      title: "Desktop widget",
+      lines: ["Some intro bold.", "Window in the desktop app", "Main window sends state"],
+    });
   });
 });

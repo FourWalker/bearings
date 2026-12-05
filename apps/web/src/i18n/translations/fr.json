@@ -13865,5 +13865,8 @@
   "5b4bde89d2153ecd": "Un petit chat avec Tack qui reste au-dessus de toutes les apps. Changez de tableau en un clic, ou choisissez Aucun tableau pour une tâche rapide.",
   "06b42178205ff5fc": "Aucun tableau a besoin d'un dossier Aucun projet, et aucun serveur connecté n'en propose.",
   "4e4c22f76471f08d": "Tack ne peut pas discuter ici : aucun des espaces de travail de ce tableau n'est un projet T3.",
-  "693baedebfb9c0f2": "Tack ne peut pas discuter ici : ce serveur ne vous laisse pas démarrer de chats."
+  "693baedebfb9c0f2": "Tack ne peut pas discuter ici : ce serveur ne vous laisse pas démarrer de chats.",
+  "1fb3dc230c2befa5": "Appeler Tack",
+  "87a2cce120224229": "Une autre app utilise déjà ce raccourci. Choisissez-en un autre.",
+  "eedd1a3c27404818": "Un raccourci qui ouvre Tack par-dessus n'importe quelle app, avec le curseur dans la zone de message. Fonctionne tant que Tack sur le bureau est activé."
 }

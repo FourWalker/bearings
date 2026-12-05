@@ -24,7 +24,20 @@ import {
 } from "~/components/board/tackSettings";
 import { useTaskTackSize } from "~/components/board/useTaskChat";
 import { isElectron } from "~/env";
-import { useTackWidgetSettings } from "../desktopWidget/TackWidgetHost";
+import {
+  TACK_SHORTCUTS,
+  useTackShortcutStatus,
+  useTackWidgetSettings,
+} from "../desktopWidget/TackWidgetHost";
+
+/** An Electron accelerator as this computer writes it: Cmd on a Mac, Ctrl elsewhere. */
+function acceleratorLabel(accelerator: string) {
+  const mac = navigator.userAgent.includes("Mac");
+  return accelerator
+    .replace("CommandOrControl", mac ? "Cmd" : "Ctrl")
+    .replace("Alt", mac ? "Option" : "Alt")
+    .replaceAll("+", " + ");
+}
 import { useEnvironmentProviders, useEnvironments } from "~/state/environments";
 
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -150,6 +163,7 @@ export function TackSettingsPanel() {
   const [models, setModels] = useTackModels();
   const [access, setAccess] = useTackAccess();
   const [tackWidget, setTackWidget] = useTackWidgetSettings();
+  const [shortcutStatus] = useTackShortcutStatus();
   const accesses: ReadonlyArray<readonly [TackAccess, string]> = [
     ["ask", gt("Asks before each step")],
     ["full", gt("Full access")],
@@ -197,6 +211,34 @@ export function TackSettingsPanel() {
               toggle(gt("On the desktop"), tackWidget.enabled, (enabled) =>
                 setTackWidget((previous) => ({ ...previous, enabled })),
               ),
+            )
+          : null}
+        {isElectron && window.desktopBridge?.widgets !== undefined && tackWidget.enabled
+          ? row(
+              gt("Summon Tack"),
+              shortcutStatus !== null &&
+                shortcutStatus.accelerator === tackWidget.shortcut &&
+                !shortcutStatus.registered
+                ? gt("Another app already uses this shortcut. Pick another one.")
+                : gt(
+                    "A shortcut that opens Tack over any app, with the cursor in the message box. Works while Tack on the desktop is on.",
+                  ),
+              <Choice
+                label={gt("Summon Tack")}
+                value={tackWidget.shortcut ?? "off"}
+                onChange={(value) =>
+                  setTackWidget((previous) => ({
+                    ...previous,
+                    shortcut: value === "off" ? null : value,
+                  }))
+                }
+                options={[
+                  ["off", gt("Off")],
+                  ...TACK_SHORTCUTS.map(
+                    (accelerator) => [accelerator, acceleratorLabel(accelerator)] as const,
+                  ),
+                ]}
+              />,
             )
           : null}
         {row(

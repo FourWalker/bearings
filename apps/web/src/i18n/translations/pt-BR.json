@@ -13865,5 +13865,8 @@
   "5b4bde89d2153ecd": "Um chat pequeno com o Tack que fica acima de todos os apps. Troque de quadro com um clique ou escolha Sem quadro para uma tarefa rápida.",
   "06b42178205ff5fc": "Sem quadro precisa de uma pasta Sem projeto, e nenhum servidor conectado oferece uma.",
   "4e4c22f76471f08d": "O Tack não pode conversar aqui: nenhum dos espaços de trabalho deste quadro é um projeto do T3.",
-  "693baedebfb9c0f2": "O Tack não pode conversar aqui: este servidor não deixa você iniciar chats."
+  "693baedebfb9c0f2": "O Tack não pode conversar aqui: este servidor não deixa você iniciar chats.",
+  "1fb3dc230c2befa5": "Chamar o Tack",
+  "87a2cce120224229": "Outro app já usa este atalho. Escolha outro.",
+  "eedd1a3c27404818": "Um atalho que abre o Tack sobre qualquer app, com o cursor na caixa de mensagem. Funciona enquanto o Tack na área de trabalho estiver ligado."
 }

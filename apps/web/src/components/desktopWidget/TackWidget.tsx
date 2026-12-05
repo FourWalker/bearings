@@ -42,6 +42,8 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
   const [look] = useTackLook();
   const rootRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [summoned, setSummoned] = useState(0);
   const send = (action: TackWidgetAction, focusMain = false) => host.send(action, { focusMain });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the widget's state and placement arrive over IPC from the desktop main process.
@@ -53,6 +55,20 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
       offPlacement();
     };
   }, [host]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the Summon Tack shortcut arrives over IPC from the desktop main process.
+  useEffect(
+    () =>
+      host.onSummon(() => {
+        setOpen(true);
+        setSummoned((count) => count + 1);
+      }),
+    [host],
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- puts the cursor in the message box once the summoned chat has rendered.
+  useEffect(() => {
+    if (summoned > 0) inputRef.current?.focus();
+  }, [summoned]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the native window the size its content needs.
   useEffect(() => {
@@ -359,6 +375,7 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
           }}
         >
           <textarea
+            ref={inputRef}
             rows={1}
             value={draft}
             disabled={!state.canAsk}

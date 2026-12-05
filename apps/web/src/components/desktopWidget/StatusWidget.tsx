@@ -747,9 +747,18 @@ function RequestCard(props: {
     };
     body = (
       <>
-        <p data-widget-muted>
-          {gt("The plan is ready. Reply to change it, or open it to read it.")}
-        </p>
+        {request.title !== null || request.lines.length > 0 ? (
+          <div data-widget-plan>
+            {request.title !== null ? <b>{request.title}</b> : null}
+            {request.lines.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </div>
+        ) : (
+          <p data-widget-muted>
+            {gt("The plan is ready. Reply to change it, or open it to read it.")}
+          </p>
+        )}
         <input
           data-widget-reply
           value={text}

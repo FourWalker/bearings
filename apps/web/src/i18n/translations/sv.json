@@ -13872,5 +13872,8 @@
   "5b4bde89d2153ecd": "En liten chatt med Tack som ligger över alla appar. Byt tavla med ett klick, eller välj Ingen tavla för ett snabbt jobb.",
   "06b42178205ff5fc": "Ingen tavla behöver en mapp för Inget projekt, och ingen ansluten server erbjuder en.",
   "4e4c22f76471f08d": "Tack kan inte chatta här: ingen av tavlans arbetsytor är ett T3-projekt.",
-  "693baedebfb9c0f2": "Tack kan inte chatta här: den här servern låter dig inte starta chattar."
+  "693baedebfb9c0f2": "Tack kan inte chatta här: den här servern låter dig inte starta chattar.",
+  "1fb3dc230c2befa5": "Kalla fram Tack",
+  "87a2cce120224229": "En annan app använder redan det här kortkommandot. Välj ett annat.",
+  "eedd1a3c27404818": "Ett kortkommando som öppnar Tack ovanpå vilken app som helst, med markören i meddelanderutan. Fungerar medan Tack på skrivbordet är på."
 }

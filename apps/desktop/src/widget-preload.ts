@@ -8,6 +8,7 @@ import {
   WIDGET_RESIZE_CHANNEL,
   WIDGET_SEND_CHANNEL,
   WIDGET_STATE_CHANNEL,
+  WIDGET_SUMMON_CHANNEL,
 } from "./ipc/channels.ts";
 
 // Project Board fork: the bridge of a desktop widget window. The window's URL hash names its kind.
@@ -31,4 +32,11 @@ contextBridge.exposeInMainWorld("desktopWidget", {
     ipcRenderer.send(WIDGET_SEND_CHANNEL, { action, focusMain: options?.focusMain === true }),
   resize: (size) => ipcRenderer.send(WIDGET_RESIZE_CHANNEL, size),
   close: () => ipcRenderer.send(WIDGET_CLOSE_CHANNEL),
+  onSummon: (listener) => {
+    const wrapped = () => listener();
+    ipcRenderer.on(WIDGET_SUMMON_CHANNEL, wrapped);
+    return () => {
+      ipcRenderer.removeListener(WIDGET_SUMMON_CHANNEL, wrapped);
+    };
+  },
 } satisfies DesktopWidgetHostBridge);

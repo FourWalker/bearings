@@ -13873,5 +13873,8 @@
   "5b4bde89d2153ecd": "A small chat with Tack that stays on top of every app. Switch boards with one click, or pick No board for a quick job.",
   "06b42178205ff5fc": "No board needs a No project folder, and no connected server offers one.",
   "4e4c22f76471f08d": "Tack cannot chat here: none of this board's workspaces is a T3 project.",
-  "693baedebfb9c0f2": "Tack cannot chat here: this server does not let you start chats."
+  "693baedebfb9c0f2": "Tack cannot chat here: this server does not let you start chats.",
+  "1fb3dc230c2befa5": "Summon Tack",
+  "87a2cce120224229": "Another app already uses this shortcut. Pick another one.",
+  "eedd1a3c27404818": "A shortcut that opens Tack over any app, with the cursor in the message box. Works while Tack on the desktop is on."
 }

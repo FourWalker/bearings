@@ -159,12 +159,14 @@ function StatusWidgetPublisher() {
       pinKey: pinOfChat.get(key) ?? null,
     };
   });
-  const asking = listed.filter(({ status }) => status === "approval" || status === "input");
+  const asking = listed.filter(
+    ({ status }) => status === "approval" || status === "input" || status === "plan",
+  );
   const requests: Record<string, WidgetRequest> = {};
   for (const { thread, status } of listed) {
     const key = chatKeyOf(thread.environmentId, thread.id);
     const request =
-      status === "approval" || status === "input"
+      status === "approval" || status === "input" || status === "plan"
         ? (pending[key] ?? null)
         : widgetRequestOf(status, thread, null);
     if (request !== null) requests[key] = request;
@@ -309,7 +311,11 @@ function StatusWidgetPublisher() {
       setSettings((previous) => ({ ...previous, position: event.position }));
     } else if (event.type === "closed") {
       setSettings((previous) => ({ ...previous, enabled: false }));
-    } else if (typeof event.action === "object" && event.action !== null) {
+    } else if (
+      event.type === "action" &&
+      typeof event.action === "object" &&
+      event.action !== null
+    ) {
       void run(event.action as StatusWidgetAction);
     }
   });
@@ -356,7 +362,7 @@ function StatusWidgetPublisher() {
   );
 }
 
-/** Reads one asking chat's pending request: only these chats' details are followed. */
+/** Reads one asking chat's request or plan: only these chats' details are followed. */
 const PendingRequestReader = memo(function PendingRequestReader(props: {
   readonly thread: SidebarThreadSummary;
   readonly status: ReturnType<typeof widgetStatusOf>;
@@ -365,10 +371,14 @@ const PendingRequestReader = memo(function PendingRequestReader(props: {
   const { thread, status, onRead } = props;
   const projection = useQuietThreadProjection(scopeThreadRef(thread.environmentId, thread.id));
   const key = chatKeyOf(thread.environmentId, thread.id);
+  const plan = projection?.projection.turnItems.findLast((item) => item.type === "proposed_plan");
   const request =
     status === null || projection === null
       ? null
-      : widgetRequestOf(status, thread, derivePendingThreadRequests(projection.projection));
+      : widgetRequestOf(status, thread, {
+          ...derivePendingThreadRequests(projection.projection),
+          planMarkdown: plan?.type === "proposed_plan" ? plan.markdown : null,
+        });
   const value = JSON.stringify(request);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports this chat's request to the publisher, which sends it to the widget window.
   useEffect(() => {

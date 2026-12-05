@@ -13860,5 +13860,8 @@
   "5b4bde89d2153ecd": "Un chat pequeño con Tack que se queda encima de todas las apps. Cambia de tablero con un clic o elige Sin tablero para una tarea rápida.",
   "06b42178205ff5fc": "Sin tablero necesita una carpeta Sin proyecto, y ningún servidor conectado ofrece una.",
   "4e4c22f76471f08d": "Tack no puede chatear aquí: ninguno de los espacios de trabajo de este tablero es un proyecto de T3.",
-  "693baedebfb9c0f2": "Tack no puede chatear aquí: este servidor no te deja iniciar chats."
+  "693baedebfb9c0f2": "Tack no puede chatear aquí: este servidor no te deja iniciar chats.",
+  "1fb3dc230c2befa5": "Llamar a Tack",
+  "87a2cce120224229": "Otra app ya usa este atajo. Elige otro.",
+  "eedd1a3c27404818": "Un atajo que abre Tack sobre cualquier app, con el cursor en el cuadro de mensaje. Funciona mientras Tack en el escritorio está activado."
 }

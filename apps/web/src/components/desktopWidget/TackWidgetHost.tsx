@@ -40,6 +40,8 @@ const TackWidgetSettings = Schema.Struct({
   position: Schema.NullOr(Position),
   current: Schema.String,
   recent: Schema.Array(Schema.String),
+  /** The Summon Tack shortcut, an Electron accelerator. Optional: older stored values lack it. */
+  shortcut: Schema.optional(Schema.NullOr(Schema.String)),
 });
 type TackWidgetSettings = typeof TackWidgetSettings.Type;
 const DEFAULT_SETTINGS: TackWidgetSettings = {
@@ -54,6 +56,22 @@ const SETTINGS_KEY = "t3.desktopWidget.tack";
 export function useTackWidgetSettings() {
   return useLocalStorage(SETTINGS_KEY, DEFAULT_SETTINGS, TackWidgetSettings);
 }
+
+const ShortcutStatus = Schema.NullOr(
+  Schema.Struct({ accelerator: Schema.String, registered: Schema.Boolean }),
+);
+
+/** Whether the Summon Tack shortcut could be claimed: another app may already hold it. */
+export function useTackShortcutStatus() {
+  return useLocalStorage("t3.desktopWidget.tack.shortcutStatus", null, ShortcutStatus);
+}
+
+/** The Summon Tack choices, as Electron accelerators. */
+export const TACK_SHORTCUTS = [
+  "CommandOrControl+Alt+Space",
+  "CommandOrControl+Shift+Space",
+  "CommandOrControl+Alt+T",
+] as const;
 
 /** Turns Tack on the desktop on or off: the keybinding and the View menu. */
 export function toggleTackWidget() {
@@ -74,6 +92,7 @@ export function TackWidgetPublisher() {
   const gt = useGT();
   const bridge = window.desktopBridge!.widgets!;
   const [settings, setSettings] = useTackWidgetSettings();
+  const [, setShortcutStatus] = useTackShortcutStatus();
   const { environments } = useEnvironments();
   const scratch = useScratchProject();
   const language = useSyncExternalStore(subscribeI18n, getI18nSnapshot).locale;
@@ -110,8 +129,19 @@ export function TackWidgetPublisher() {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the saved position only matters when the window opens; moves are saved back while it is open.
   }, [bridge]);
 
+  const shortcut = settings.shortcut ?? null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- claims the Summon Tack global shortcut in the desktop app's main process while Tack on the desktop is on.
+  useEffect(() => {
+    bridge.setShortcut("tack", shortcut);
+    return () => bridge.setShortcut("tack", null);
+  }, [bridge, shortcut]);
+
   const onEvent = useStableCallback((event: DesktopWidgetEvent) => {
     if (event.kind !== "tack") return;
+    if (event.type === "shortcut") {
+      setShortcutStatus({ accelerator: event.accelerator, registered: event.registered });
+      return;
+    }
     if (event.type === "moved") {
       setSettings((previous) => ({ ...previous, position: event.position }));
       return;

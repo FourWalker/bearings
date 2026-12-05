@@ -1132,7 +1132,14 @@ export type DesktopWidgetEvent =
       readonly type: "moved";
       readonly position: DesktopWidgetPosition;
     }
-  | { readonly kind: DesktopWidgetKind; readonly type: "closed" };
+  | { readonly kind: DesktopWidgetKind; readonly type: "closed" }
+  | {
+      readonly kind: DesktopWidgetKind;
+      readonly type: "shortcut";
+      readonly accelerator: string;
+      /** False when another app already holds it, or the accelerator is not valid. */
+      readonly registered: boolean;
+    };
 
 /** The main window's side: it opens the widgets, feeds them and hears what was done there. */
 export interface DesktopWidgetsBridge {
@@ -1141,6 +1148,8 @@ export interface DesktopWidgetsBridge {
   /** The widget's whole state; it shows nothing it is not sent. */
   publish: (kind: DesktopWidgetKind, state: unknown) => void;
   onEvent: (listener: (event: DesktopWidgetEvent) => void) => () => void;
+  /** A global shortcut (Electron accelerator) that brings the widget up over any app; null: none. */
+  setShortcut: (kind: DesktopWidgetKind, accelerator: string | null) => void;
 }
 
 /** The widget window's side (`window.desktopWidget`), from its own small preload. */
@@ -1153,6 +1162,8 @@ export interface DesktopWidgetHostBridge {
   /** The size the widget's content needs; the window grows away from the nearest edges. */
   resize: (size: { readonly width: number; readonly height: number }) => void;
   close: () => void;
+  /** Its global shortcut was pressed: the widget opens with the cursor where you type. */
+  onSummon: (listener: () => void) => () => void;
 }
 
 export interface DesktopBridge {

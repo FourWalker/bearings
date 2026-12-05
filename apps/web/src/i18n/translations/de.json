@@ -13865,5 +13865,8 @@
   "5b4bde89d2153ecd": "Ein kleiner Chat mit Tack, der über allen Apps bleibt. Wechsle Boards mit einem Klick oder wähle Kein Board für eine schnelle Aufgabe.",
   "06b42178205ff5fc": "Kein Board braucht einen Ordner „Kein Projekt“, und kein verbundener Server bietet einen an.",
   "4e4c22f76471f08d": "Tack kann hier nicht chatten: Keiner der Arbeitsbereiche dieses Boards ist ein T3-Projekt.",
-  "693baedebfb9c0f2": "Tack kann hier nicht chatten: Dieser Server erlaubt dir keine neuen Chats."
+  "693baedebfb9c0f2": "Tack kann hier nicht chatten: Dieser Server erlaubt dir keine neuen Chats.",
+  "1fb3dc230c2befa5": "Tack herbeirufen",
+  "87a2cce120224229": "Eine andere App nutzt dieses Tastenkürzel bereits. Wähle ein anderes.",
+  "eedd1a3c27404818": "Ein Tastenkürzel, das Tack über jeder App öffnet, mit dem Cursor im Nachrichtenfeld. Funktioniert, solange Tack auf dem Desktop eingeschaltet ist."
 }

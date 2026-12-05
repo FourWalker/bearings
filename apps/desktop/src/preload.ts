@@ -108,6 +108,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     show: (kind, position) => ipcRenderer.send(IpcChannels.WIDGET_SHOW_CHANNEL, kind, position),
     hide: (kind) => ipcRenderer.send(IpcChannels.WIDGET_HIDE_CHANNEL, kind),
     publish: (kind, state) => ipcRenderer.send(IpcChannels.WIDGET_PUBLISH_CHANNEL, kind, state),
+    setShortcut: (kind, accelerator) =>
+      ipcRenderer.send(IpcChannels.WIDGET_SHORTCUT_CHANNEL, kind, accelerator),
     onEvent: (listener) => {
       const wrapped = (_event: Electron.IpcRendererEvent, event: unknown) => {
         if (typeof event !== "object" || event === null) return;
