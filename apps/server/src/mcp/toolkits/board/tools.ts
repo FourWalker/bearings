@@ -154,6 +154,10 @@ export const BoardToolkit = Toolkit.make(
     McpSchema.EnabledWhen,
     McpInvocationContext.hiddenFromOutsideClients,
   ),
+  Tool.make("board_phases", definition("board_phases")).annotate(
+    McpSchema.EnabledWhen,
+    McpInvocationContext.hiddenFromOutsideClients,
+  ),
   Tool.make("board_find", definition("board_find"))
     .annotate(Tool.Readonly, true)
     .annotate(Tool.Destructive, false)

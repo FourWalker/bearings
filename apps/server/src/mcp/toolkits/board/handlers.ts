@@ -141,6 +141,7 @@ const handlers = {
   board_slot: writes("board_slot"),
   board_link_task: writes("board_link_task"),
   board_move: writes("board_move"),
+  board_phases: writes("board_phases"),
   board_find: reads("board_find"),
   board_goal: writes("board_goal"),
   board_promote: writes("board_promote"),

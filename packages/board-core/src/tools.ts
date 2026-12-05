@@ -486,6 +486,45 @@ export const SCHEMA = {
       },
     },
   },
+  phases: {
+    type: "object",
+    properties: {
+      action: {
+        type: "string",
+        enum: [
+          "list",
+          "flow",
+          "add",
+          "update",
+          "move",
+          "remove",
+          "close",
+          "reopen",
+          "accept",
+          "dismiss",
+          "assign",
+        ],
+        description:
+          "list; flow (set flow); add/update/move/remove/close/reopen a phase; accept/dismiss a proposed phase; assign: put item taskId in its parent's phase.",
+      },
+      taskId: {
+        type: "string",
+        description:
+          "The feature or module (a task's id means its parent); for assign, the item moved. Defaults to the linked task.",
+      },
+      flow: { type: "string", enum: ["standard", "phases"] },
+      phase: {
+        type: "string",
+        description: 'Phase id, number or name. assign: "" takes the item out of every phase.',
+      },
+      name: { type: "string" },
+      goal: { type: "string" },
+      doneWhen: { type: "string" },
+      to: { type: "number", description: "move: the new position, from 1." },
+      proposalId: { type: "string" },
+    },
+    required: ["action"],
+  },
   plan: {
     type: "object",
     properties: {
@@ -609,6 +648,12 @@ export const BOARD_TOOLS: ReadonlyArray<BoardToolDefinition> = [
     description:
       "Move a task (with its subtasks) under another parent, e.g. from a feature into a service backlog.",
     inputSchema: SCHEMA.move,
+  },
+  {
+    name: "board_phases",
+    description:
+      "Phases of a feature or module: list them, switch it to Phases or Standard flow, add, edit, reorder or remove phases, act on proposed phases, or put a task in a phase. Closing or removing a phase, and accepting or dismissing a proposed one, needs the person's yes.",
+    inputSchema: SCHEMA.phases,
   },
   {
     name: "board_find",

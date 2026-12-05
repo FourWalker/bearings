@@ -80,8 +80,11 @@ export const currentPhase = (task: Task): Phase | null =>
   activePhases(task).find((p) => !p.closedAt) ?? null;
 
 /** The phase `asked` names on `parent`: its id, its name, or its number ("2", "Phase 2"). */
-export function phaseNamed(parent: Task, asked: string): Phase | undefined {
-  const phases = activePhases(parent);
+export function phaseNamed(
+  parent: Task,
+  asked: string,
+  phases: ReadonlyArray<Phase> = activePhases(parent),
+): Phase | undefined {
   const text = asked.trim().toLowerCase();
   const n = /^(?:phase\s*)?(\d+)$/.exec(text)?.[1];
   return (

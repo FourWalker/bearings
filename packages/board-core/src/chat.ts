@@ -8,8 +8,10 @@
 import {
   BoardEditError,
   type EditActor,
+  type TaskEdit,
   addDecision,
   createTask,
+  editTask,
   findDecision,
   holdingDecisions,
   KNOWLEDGE_KIND,
@@ -35,7 +37,14 @@ import {
 } from "./edit.ts";
 import type { BoardGit } from "./io.ts";
 import { noteBranches, setBranchLink, softReleaseLine } from "./branch.ts";
-import { PHASE_NAME_CHARS, PHASE_TEXT_CHARS, flowOf, phaseLine } from "./phase.ts";
+import {
+  PHASE_NAME_CHARS,
+  PHASE_TEXT_CHARS,
+  currentPhase,
+  flowOf,
+  phaseLine,
+  phaseNamed,
+} from "./phase.ts";
 import {
   type Goal,
   type GoalDecision,
@@ -2738,6 +2747,121 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
     );
   }
 
+  /** The person's phase controls from the board, for a thread; closing or removing one waits for their yes. */
+  async phasesTool(a: Record<string, unknown>): Promise<BoardReply> {
+    const action = str(a.action);
+    const t = await this.requireTask(a);
+    if (typeof t === "string") return reply(t);
+    const run = async (taskId: string, edit: TaskEdit): Promise<string | null> => {
+      try {
+        const done = await editTask(this.store, this.boardId, taskId, edit, { by: "t3-thread" });
+        await this.rebuildContext();
+        return done.message;
+      } catch (error) {
+        if (error instanceof BoardEditError) return error.message;
+        throw error;
+      }
+    };
+    if (action === "assign") {
+      if (a.phase === undefined)
+        return reply('assign needs phase: its id, number or name ("" for none).');
+      if (levelOf(t) === 1) return reply("A feature is in no phase; its modules and tasks are.");
+      return reply(`"${t.title}": ${await run(t.id, { op: "setPhase", phaseId: str(a.phase) })}`);
+    }
+    const holder = levelOf(t) === 3 && t.parentId ? await this.loadTask(t.parentId) : t;
+    if (!holder) return reply(`No parent of "${t.title}".`);
+    const phases = holder.phases ?? [];
+    const asked = str(a.phase);
+    const phase = asked ? phaseNamed(holder, asked, phases) : undefined;
+    const needPhase = () =>
+      reply(
+        asked
+          ? `"${holder.title}" has no phase "${asked}"; board_phases list shows them.`
+          : `${action} needs phase: its id, number or name.`,
+      );
+    const text = (key: string) => (a[key] === undefined ? undefined : str(a[key]));
+    let edit: TaskEdit;
+    switch (action) {
+      case "list": {
+        const now = currentPhase(holder);
+        const rows = phases.map(
+          (p, i) =>
+            `${i + 1}. "${p.name}" [${p.id}]${p.closedAt ? " closed" : p.id === now?.id ? " current" : ""}${p.goal ? ` · goal: ${p.goal}` : ""}${p.doneWhen ? ` · done when: ${p.doneWhen}` : ""}`,
+        );
+        const proposed = (holder.proposedPhases ?? []).map(
+          (p) => `proposed "${p.name}" [${p.id}]: ${p.why}`,
+        );
+        return reply(
+          [
+            `"${holder.title}" (${holder.id}) runs in ${flowOf(holder) === "phases" ? "Phases" : "Standard"} flow.`,
+            ...(rows.length ? rows : ["No phases yet."]),
+            ...proposed,
+          ].join("\n"),
+        );
+      }
+      case "flow":
+        if (a.flow !== "phases" && a.flow !== "standard")
+          return reply('flow needs flow: "phases" or "standard".');
+        edit = { op: "setFlow", flow: a.flow };
+        break;
+      case "add":
+        if (!str(a.name).trim()) return reply("add needs a name.");
+        edit = {
+          op: "addPhase",
+          name: str(a.name),
+          goal: text("goal"),
+          doneWhen: text("doneWhen"),
+        };
+        break;
+      case "update":
+        if (!phase) return needPhase();
+        edit = {
+          op: "updatePhase",
+          phaseId: phase.id,
+          name: text("name"),
+          goal: text("goal"),
+          doneWhen: text("doneWhen"),
+        };
+        break;
+      case "move":
+        if (!phase) return needPhase();
+        if (typeof a.to !== "number")
+          return reply(`move needs to: a position from 1 to ${phases.length}.`);
+        edit = { op: "movePhase", phaseId: phase.id, to: a.to - 1 };
+        break;
+      case "remove":
+      case "close":
+        if (!phase) return needPhase();
+        if (!(await this.confirmedByPerson("board_phases", a)))
+          return reply(
+            `Not done yet: the person has to agree first. Ask them whether to ${action} phase "${phase.name}" of "${holder.title}". ${askFirst("board_phases")}`,
+          );
+        edit = { op: action === "close" ? "closePhase" : "removePhase", phaseId: phase.id };
+        break;
+      case "reopen":
+        if (!phase) return needPhase();
+        edit = { op: "reopenPhase", phaseId: phase.id };
+        break;
+      case "accept":
+      case "dismiss": {
+        const proposal = holder.proposedPhases?.find((p) => p.id === str(a.proposalId));
+        if (!proposal) return reply(`${action} needs a proposalId; board_phases list shows them.`);
+        if (!(await this.confirmedByPerson("board_phases", a)))
+          return reply(
+            `Not done yet: the person has to agree first. Ask them whether to ${action} the proposed phase "${proposal.name}" on "${holder.title}". ${askFirst("board_phases")}`,
+          );
+        edit = {
+          op: action === "accept" ? "acceptProposedPhase" : "dismissProposedPhase",
+          proposalId: proposal.id,
+        };
+        break;
+      }
+      default:
+        return reply(`Unknown action "${action}".`);
+    }
+    return reply(`"${holder.title}": ${await run(holder.id, edit)}`);
+  }
+
   /** One line per search hit: where it sits, its state, and any plan steps that matched. */
   private searchBoard(
     query: string,
@@ -3000,6 +3124,8 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
         return this.linkTasks(args);
       case "board_move":
         return this.moveTask(args);
+      case "board_phases":
+        return this.phasesTool(args);
       case "board_find":
         return this.findTasks(args);
       case "board_goal":

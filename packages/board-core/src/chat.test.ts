@@ -189,6 +189,53 @@ describe("BoardChat", () => {
     expect(after.phases?.map((ph) => ph.name)).toEqual(["Schema", "Consumers", "Observability"]);
   });
 
+  it("lets a thread switch an item to Phases flow and add, edit, order and assign phases", async () => {
+    const store = await seedBoard();
+    const chat = await openChat(store, "t1", ws);
+    await chat.turnStart("Plan transfers");
+    await chat.createTask({ title: "Transfers", topLevel: true });
+    await chat.createTask({ title: "Retries", parentId: "transfers" });
+    await chat.createTask({ title: "Backoff", parentId: "retries" });
+    await chat.linkTask({ taskId: "backoff" });
+    const tool = (args: Record<string, unknown>) => chat.runTool("board_phases", args);
+    const load = async (id: string) => (await store.loadTask("nefx", id)) as Task;
+
+    // The linked task's id stands for its parent module.
+    expect((await tool({ action: "flow", flow: "phases" }))?.text).toContain("Phases flow.");
+    expect((await load("retries")).flow).toBe("phases");
+    expect((await tool({ action: "update", phase: "1", name: "Design" }))?.text).toContain(
+      "Saved.",
+    );
+    await tool({ action: "add", name: "Build", goal: "code it", doneWhen: "tests pass" });
+    await tool({ action: "add", name: "Ship" });
+    await tool({ action: "move", phase: "Ship", to: 1 });
+    expect((await load("retries")).phases?.map((p) => p.name)).toEqual(["Ship", "Design", "Build"]);
+    expect((await tool({ action: "list" }))?.text).toContain('3. "Build"');
+
+    expect((await tool({ action: "assign", phase: "Build" }))?.text).toContain('Moved to "Build"');
+    expect((await load("backoff")).phaseId).toBe((await load("retries")).phases?.[2]?.id);
+
+    // Closing waits for the person's yes; the same call goes through after it.
+    expect((await tool({ action: "close", phase: "1" }))?.text).toContain(
+      "the person has to agree",
+    );
+    expect((await load("retries")).phases?.[0]?.closedAt).toBeUndefined();
+    await chat.personAnswered(["yes"]);
+    expect((await tool({ action: "close", phase: "1" }))?.text).toContain('Closed "Ship"');
+    expect((await tool({ action: "reopen", phase: "Ship" }))?.text).toContain('Reopened "Ship"');
+    expect((await tool({ action: "update", phase: "9", name: "x" }))?.text).toContain(
+      'no phase "9"',
+    );
+
+    await chat.updateTask({ proposePhase: { name: "Observability", why: "alerts" } });
+    const proposalId = (await load("retries")).proposedPhases?.[0]?.id;
+    expect((await tool({ action: "accept", proposalId }))?.text).toContain(
+      "the person has to agree",
+    );
+    await chat.personAnswered(["ok"]);
+    expect((await tool({ action: "accept", proposalId }))?.text).toContain('"Observability" added');
+  });
+
   it("lists a chat on a task whose step it ticks, and leaves its link where it is", async () => {
     const store = await seedBoard();
     const chat = await openChat(store, "t1", ws);

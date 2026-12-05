@@ -79,7 +79,7 @@ through Claude-only APIs. Here, each job maps onto a T3 piece that already serve
 - The board tools as an Effect `Toolkit`:
   - `board_link`, `board_read`, `board_update`, `board_plan`, `board_handoff`, `board_checkpoint`
   - `board_create_task`, `board_decision`, `board_master_plan`, `board_doc`, `board_find`
-  - `board_link_task`, `board_move`, `board_promote`, `board_release`, `board_setup`
+  - `board_link_task`, `board_move`, `board_phases`, `board_promote`, `board_release`, `board_setup`
 - Each tool runs as the calling thread's own board chat (`apps/server/src/board/BoardChats.ts`).
   The thread's folder (its worktree, else its project's root) picks the board, and the record
   carries `source: { kind: "t3-thread", threadId, provider, model }`.
