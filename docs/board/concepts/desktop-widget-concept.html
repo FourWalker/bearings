@@ -1,0 +1,2507 @@
+<title>Bearings Desktop Widget</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<!--
+  Concept for the desktop widget: a small always-on-top window that shows the chats that are working,
+  need you or are blocked, and the task or module pinned on each board. Status words, colours and the
+  pin card are the app's own: chat chips from resolveThreadStatusPill (apps/web/src/components/
+  Sidebar.logic.ts), pin states and copy from boardPin.logic.ts and BoardPinBar.tsx, tones from
+  board-pin.css. Plotter values come from tack-notifications-concept.html (read from the running board).
+  The desktop behind the widget is a sketch.
+-->
+<style>
+  /* Layout: a prototype bar, a sketched desktop with the widget floating on it, then the rules,
+   the state table and the build notes. One data set drives every state. */
+  :root {
+    --bg: #fcfcfc;
+    --fg: #18181b;
+    --card: #ffffff;
+    --popover: #ffffff;
+    --border: #e4e4e7;
+    --muted: #f4f4f5;
+    --mfg: #6b6b74;
+    --primary: oklch(0.488 0.217 264);
+    --primary-fg: #ffffff;
+    --accent: var(--primary);
+    --success: #10b981;
+    --warning: #f59e0b;
+    --destructive: #ef4444;
+    --attention: var(--warning);
+    --amber: #d97706;
+    --amber-dot: #f59e0b;
+    --indigo: #4f46e5;
+    --indigo-dot: #6366f1;
+    --guest: #c026d3;
+    --guest-dot: #d946ef;
+    --violet: #7c3aed;
+    --violet-dot: #8b5cf6;
+    --sky: #0284c7;
+    --sky-dot: #0ea5e9;
+    --red: #dc2626;
+    --red-dot: #ef4444;
+    --desk-a: #c9d3e3;
+    --desk-b: #e6dfd3;
+    --win: #ffffff;
+    --win-bar: #f1f1f3;
+    --code: #3f3f46;
+    --code-dim: #a1a1aa;
+    --shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.08);
+    --sans: -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    --title: var(--sans);
+    --label: var(--sans);
+    --title-weight: 600;
+    --on-attn: #1c1405;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0c0c0c;
+      --fg: #f5f5f5;
+      --card: #1c1c1c;
+      --popover: #1c1c1c;
+      --border: rgba(255, 255, 255, 0.1);
+      --muted: rgba(255, 255, 255, 0.06);
+      --mfg: #a3a3a3;
+      --primary: oklch(0.571 0.21 264);
+      --primary-fg: #ffffff;
+      --amber: #fcd34d;
+      --amber-dot: #fcd34d;
+      --indigo: #a5b4fc;
+      --indigo-dot: #a5b4fc;
+      --guest: #f0abfc;
+      --guest-dot: #f0abfc;
+      --violet: #c4b5fd;
+      --violet-dot: #c4b5fd;
+      --sky: #7dd3fc;
+      --sky-dot: #7dd3fc;
+      --red: #fca5a5;
+      --red-dot: #fca5a5;
+      --desk-a: #1b2232;
+      --desk-b: #2a2420;
+      --win: #141414;
+      --win-bar: #1d1d1d;
+      --code: #d4d4d8;
+      --code-dim: #5b5b63;
+      --shadow: 0 12px 34px -10px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.5);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0c0c0c;
+    --fg: #f5f5f5;
+    --card: #1c1c1c;
+    --popover: #1c1c1c;
+    --border: rgba(255, 255, 255, 0.1);
+    --muted: rgba(255, 255, 255, 0.06);
+    --mfg: #a3a3a3;
+    --primary: oklch(0.571 0.21 264);
+    --primary-fg: #ffffff;
+    --amber: #fcd34d;
+    --amber-dot: #fcd34d;
+    --indigo: #a5b4fc;
+    --indigo-dot: #a5b4fc;
+    --guest: #f0abfc;
+    --guest-dot: #f0abfc;
+    --violet: #c4b5fd;
+    --violet-dot: #c4b5fd;
+    --sky: #7dd3fc;
+    --sky-dot: #7dd3fc;
+    --red: #fca5a5;
+    --red-dot: #fca5a5;
+    --desk-a: #1b2232;
+    --desk-b: #2a2420;
+    --win: #141414;
+    --win-bar: #1d1d1d;
+    --code: #d4d4d8;
+    --code-dim: #5b5b63;
+    --shadow: 0 12px 34px -10px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+  /* Plotter: the app theme, set on the widget only (its look follows the theme, like the Pin bar). */
+  [data-skin="plotter"] {
+    --fg: #1f2a48;
+    --card: #f6efe2;
+    --popover: #f8f2e7;
+    --border: #d2c6b0;
+    --muted: #ebdfc8;
+    --mfg: #545c72;
+    --accent: #c4552d;
+    --primary: #c4552d;
+    --primary-fg: #fbf6ec;
+    --warning: #a87414;
+    --destructive: #b23a2a;
+    --attention: #c4552d;
+    --success: #1f2a48;
+    --amber: #a87414;
+    --amber-dot: #a87414;
+    --indigo: #1f2a48;
+    --indigo-dot: #1f2a48;
+    --guest: #8a3d78;
+    --guest-dot: #8a3d78;
+    --violet: #5b4a8a;
+    --violet-dot: #5b4a8a;
+    --sky: #1f2a48;
+    --sky-dot: #1f2a48;
+    --red: #b23a2a;
+    --red-dot: #b23a2a;
+    --title: "Iowan Old Style", "Palatino Linotype", "Source Serif 4", Georgia, serif;
+    --label: var(--mono);
+    --title-weight: 500;
+    --on-attn: #fbf6ec;
+    --shadow: 0 1px 0 rgba(31, 42, 72, 0.16), 0 12px 26px -14px rgba(31, 42, 72, 0.4);
+    color-scheme: light;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.45 var(--sans);
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    text-align: start;
+  }
+  :is(button, [tabindex]):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  ul {
+    margin: 0;
+    padding: 0;
+  }
+  ul {
+    list-style: none;
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 18px 64px;
+  }
+  .mfg {
+    color: var(--mfg);
+  }
+  h1 {
+    font-size: 22px;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: 16px;
+    margin: 36px 0 8px;
+    text-wrap: balance;
+  }
+  .lead {
+    color: var(--mfg);
+    max-width: 68ch;
+    margin: 4px 0 14px;
+  }
+  .lead b {
+    color: var(--fg);
+  }
+
+  /* ---------- prototype bar ---------- */
+  .proto {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    align-items: center;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    font-size: 12.5px;
+  }
+  .proto .grp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+  .proto .lbl {
+    color: var(--mfg);
+    margin-right: 2px;
+  }
+  .seg {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 9px;
+    background: var(--bg);
+  }
+  .seg[aria-pressed="true"] {
+    border-color: var(--primary);
+    color: var(--primary);
+    font-weight: 600;
+  }
+  .act {
+    border: 1px solid var(--primary);
+    color: var(--primary-fg);
+    background: var(--primary);
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-weight: 600;
+  }
+
+  /* ---------- the sketched desktop ---------- */
+  .stage {
+    position: relative;
+    height: 700px;
+    margin: 12px 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--desk-a), var(--desk-b));
+  }
+  .editor {
+    position: absolute;
+    left: 4%;
+    top: 7%;
+    width: 62%;
+    height: 78%;
+    border-radius: 10px;
+    background: var(--win);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    opacity: 0.92;
+  }
+  .editor .bar {
+    height: 28px;
+    background: var(--win-bar);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    font-size: 11px;
+    color: var(--code-dim);
+  }
+  .editor .bar i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--code-dim);
+    opacity: 0.5;
+  }
+  .editor pre {
+    margin: 0;
+    padding: 12px 14px;
+    font: 11.5px/1.7 var(--mono);
+    color: var(--code);
+    white-space: pre;
+    overflow: hidden;
+  }
+  .editor pre span {
+    color: var(--code-dim);
+  }
+  .taskbar {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 30px;
+    background: color-mix(in oklab, var(--win) 70%, transparent);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .taskbar i {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--code-dim);
+    opacity: 0.45;
+  }
+  .ghost {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    max-width: 260px;
+    padding: 8px 10px;
+    border: 1.5px dashed var(--mfg);
+    border-radius: 10px;
+    color: var(--fg);
+    background: color-mix(in oklab, var(--card) 70%, transparent);
+    font-size: 12px;
+  }
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 44px;
+    translate: -50% 0;
+    max-width: calc(100% - 32px);
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: var(--fg);
+    color: var(--bg);
+    font-size: 12.5px;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  .toast.on {
+    opacity: 1;
+  }
+
+  /* ---------- the widget ---------- */
+  .widget {
+    position: absolute;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font: 13px/1.4 var(--sans);
+    color: var(--fg);
+    --pin-accent: var(--accent);
+  }
+  .widget.up {
+    flex-direction: column-reverse;
+  }
+  .widget.right {
+    align-items: flex-end;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: stretch;
+    height: 36px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+  .pill.tint {
+    background: color-mix(in oklab, var(--attention) 14%, var(--card));
+    border-color: color-mix(in oklab, var(--attention) 55%, var(--border));
+  }
+  .grip {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    padding-left: 6px;
+    color: var(--mfg);
+    cursor: grab;
+    border-radius: 999px 0 0 999px;
+    touch-action: none;
+  }
+  .grip:active {
+    cursor: grabbing;
+  }
+  .grip svg {
+    width: 8px;
+    height: 14px;
+  }
+  .sum {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px 0 6px;
+    border-radius: 0 999px 999px 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .sum:hover {
+    background: color-mix(in oklab, var(--fg) 5%, transparent);
+  }
+  .cnt {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 600;
+    font-size: 12.5px;
+  }
+  .cnt i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .cnt.needs i {
+    background: var(--attention);
+  }
+  .cnt.work i {
+    background: var(--sky-dot);
+  }
+  .cnt.blocked i {
+    background: var(--red-dot);
+  }
+  .cnt.quiet {
+    color: var(--mfg);
+    font-weight: 500;
+  }
+  .sep {
+    width: 1px;
+    align-self: stretch;
+    margin: 9px 0;
+    background: var(--border);
+  }
+  .pins {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--mfg);
+  }
+  .pins svg {
+    width: 13px;
+    height: 13px;
+  }
+  .pd {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--mfg);
+    opacity: 0.6;
+  }
+  .pd[data-tone="working"] {
+    background: var(--success);
+    opacity: 1;
+  }
+  .pd[data-tone="needs"],
+  .pd[data-tone="blocked"] {
+    background: var(--attention);
+    opacity: 1;
+  }
+  .pd[data-tone="stopped"] {
+    background: var(--destructive);
+    opacity: 1;
+  }
+  .pd[data-tone="finished"] {
+    background: var(--pin-accent);
+    opacity: 1;
+  }
+  .pd[data-tone="waiting"],
+  .pd[data-tone="idle"] {
+    background: transparent;
+    border: 1.5px solid var(--mfg);
+  }
+  .chev {
+    width: 14px;
+    height: 14px;
+    color: var(--mfg);
+    transition: rotate 0.15s;
+  }
+  .sum[aria-expanded="true"] .chev {
+    rotate: 180deg;
+  }
+  .widget.up .sum[aria-expanded="false"] .chev {
+    rotate: 180deg;
+  }
+  .widget.up .sum[aria-expanded="true"] .chev {
+    rotate: 0deg;
+  }
+  /* One swell when something new needs you; replayed only by re-keying, never on a loop. */
+  .swell {
+    position: absolute;
+    inset: -1px;
+    border-radius: 999px;
+    pointer-events: none;
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--attention) 70%, transparent);
+    animation: swell 0.9s ease-out 1;
+  }
+  @keyframes swell {
+    to {
+      box-shadow: 0 0 0 12px transparent;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .swell {
+      animation: none;
+    }
+  }
+  [data-still] .swell {
+    animation: none;
+  }
+
+  .panel {
+    width: 344px;
+    max-width: calc(100vw - 48px);
+    max-height: 560px;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--popover);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .scroll {
+    overflow-y: auto;
+    padding: 4px 0 6px;
+  }
+  .sect {
+    padding: 6px 0 2px;
+  }
+  .sect + .sect {
+    border-top: 1px solid var(--border);
+  }
+  .kick {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px 3px;
+    font: 600 10.5px var(--label);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--mfg);
+  }
+  .kick b {
+    font-weight: 600;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chat {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-right: 10px;
+  }
+  .cm {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    padding: 5px 4px 5px 12px;
+    align-items: baseline;
+  }
+  .chat:hover {
+    background: color-mix(in oklab, var(--fg) 5%, transparent);
+  }
+  .chat .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    align-self: center;
+    justify-self: center;
+  }
+  .chat .t {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chat .age {
+    font: 11px var(--mono);
+    color: var(--mfg);
+  }
+  .chat .sub {
+    grid-column: 2 / 4;
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    font-size: 11.5px;
+    color: var(--mfg);
+  }
+  .chat .sub .st {
+    flex: none;
+    font-weight: 600;
+  }
+  .chat .sub .ln {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .chat .open {
+    display: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--primary);
+  }
+  .chat:hover .open,
+  .cm:focus-visible .open {
+    display: inline;
+  }
+  .chat:hover .age,
+  .cm:focus-visible .age {
+    display: none;
+  }
+  .c-amber .dot {
+    background: var(--amber-dot);
+  }
+  .c-amber .st {
+    color: var(--amber);
+  }
+  .c-indigo .dot {
+    background: var(--indigo-dot);
+  }
+  .c-indigo .st {
+    color: var(--indigo);
+  }
+  .c-guest .dot {
+    background: var(--guest-dot);
+  }
+  .c-guest .st {
+    color: var(--guest);
+  }
+  .c-violet .dot {
+    background: var(--violet-dot);
+  }
+  .c-violet .st {
+    color: var(--violet);
+  }
+  .c-sky .dot {
+    background: var(--sky-dot);
+  }
+  .c-sky .st {
+    color: var(--sky);
+  }
+  .c-red .dot {
+    background: var(--red-dot);
+  }
+  .c-red .st {
+    color: var(--red);
+  }
+  .c-wait .dot {
+    border: 1.5px solid var(--mfg);
+  }
+  .c-wait .st {
+    color: var(--mfg);
+  }
+  .env {
+    flex: none;
+    padding: 0 5px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font: 10.5px var(--mono);
+    color: var(--mfg);
+  }
+
+  /* Pin card: the Pin bar's look in a column. */
+  .pin {
+    position: relative;
+    margin: 4px 8px;
+    padding: 8px 10px 8px 13px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    display: grid;
+    gap: 3px;
+  }
+  .pin::before {
+    content: "";
+    position: absolute;
+    inset: 6px auto 6px 0;
+    width: 3px;
+    border-radius: 0 2px 2px 0;
+    background: var(--pin-accent);
+  }
+  .pin:is([data-tone="needs"], [data-tone="blocked"]) {
+    background: color-mix(in oklab, var(--attention) 12%, var(--card));
+  }
+  .pin:is([data-tone="needs"], [data-tone="blocked"])::before {
+    width: 4px;
+    background: var(--attention);
+  }
+  .pin[data-tone="stopped"]::before {
+    width: 4px;
+    background: var(--destructive);
+  }
+  .pin .top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font: 10.5px var(--label);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--mfg);
+  }
+  .pin .top svg {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    color: var(--pin-accent);
+  }
+  .pin .top .path {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pin .title {
+    font: var(--title-weight) 13.5px/1.3 var(--title);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: start;
+  }
+  .pin .title:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .pin .plan {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .pips {
+    display: flex;
+    gap: 3px;
+    flex: none;
+  }
+  .pip {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid var(--mfg);
+    opacity: 0.55;
+  }
+  .pip.done {
+    border-color: var(--success);
+    background: var(--success);
+    opacity: 1;
+  }
+  .pip.next {
+    border-color: var(--pin-accent);
+    opacity: 1;
+  }
+  .prog {
+    flex: none;
+    font: 11px var(--mono);
+    color: var(--mfg);
+  }
+  .step {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .step .m {
+    color: var(--pin-accent);
+    margin-right: 4px;
+  }
+  .now {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .chip {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--mfg) 14%, transparent);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .chip::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--mfg);
+  }
+  .chip[data-tone="working"]::before {
+    background: var(--success);
+  }
+  .chip[data-tone="waiting"]::before {
+    background: transparent;
+    border: 1.5px solid var(--mfg);
+  }
+  .chip:is([data-tone="needs"], [data-tone="blocked"]) {
+    background: var(--attention);
+    color: var(--bg);
+  }
+  [data-skin="plotter"] .chip:is([data-tone="needs"], [data-tone="blocked"]),
+  [data-skin="plotter"] .chip[data-tone="stopped"] {
+    color: #fbf6ec;
+  }
+  .chip[data-tone="stopped"] {
+    background: var(--destructive);
+    color: var(--bg);
+  }
+  .chip:is([data-tone="needs"], [data-tone="blocked"], [data-tone="stopped"])::before {
+    background: currentColor;
+  }
+  .chip[data-tone="finished"] {
+    background: color-mix(in oklab, var(--pin-accent) 18%, transparent);
+    color: var(--pin-accent);
+  }
+  .chip[data-tone="finished"]::before {
+    background: var(--pin-accent);
+  }
+  .now .ln {
+    flex: 1;
+    min-width: 0;
+    font: 11px var(--mono);
+    color: var(--mfg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .btn {
+    flex: none;
+    padding: 2px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--card);
+  }
+  .btn.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-fg);
+  }
+
+  .foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px 6px 12px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--mfg);
+  }
+  .foot .sp {
+    flex: 1;
+  }
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    color: var(--mfg);
+  }
+  .icon-btn:hover,
+  .icon-btn[aria-expanded="true"] {
+    background: color-mix(in oklab, var(--fg) 7%, transparent);
+    color: var(--fg);
+  }
+  .icon-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+  .menu {
+    border-top: 1px solid var(--border);
+    padding: 8px 12px 10px;
+    display: grid;
+    gap: 9px;
+    font-size: 12px;
+    background: var(--card);
+  }
+  .menu .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .sw {
+    width: 30px;
+    height: 17px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--mfg) 35%, transparent);
+    position: relative;
+    flex: none;
+  }
+  .sw::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #fff;
+    transition: translate 0.15s;
+  }
+  .sw[aria-checked="true"] {
+    background: var(--primary);
+  }
+  .sw[aria-checked="true"]::after {
+    translate: 13px 0;
+  }
+  .tg {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .tg button {
+    padding: 2px 8px;
+    font-size: 11.5px;
+  }
+  .tg button[aria-pressed="true"] {
+    background: var(--primary);
+    color: var(--primary-fg);
+  }
+  .kbd {
+    font: 11px var(--mono);
+    padding: 1px 5px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+  .empty {
+    padding: 14px 12px;
+    color: var(--mfg);
+    font-size: 12.5px;
+  }
+
+  /* Flash: a timer swaps this class about once a second until the pill is clicked. No CSS loop and
+   no transition, so the window repaints twice a second at most, and never under reduced motion. */
+  .pill.flash {
+    background: var(--attention);
+    border-color: var(--attention);
+  }
+  .pill.flash :is(.cnt, .pins, .chev, .grip) {
+    color: var(--on-attn);
+  }
+  .pill.flash :is(.cnt i, .pd) {
+    background: var(--on-attn);
+    border-color: var(--on-attn);
+    opacity: 1;
+  }
+  .pill.flash .sep {
+    background: var(--on-attn);
+    opacity: 0.35;
+  }
+
+  /* The card that pops out when a chat or a pinned item asks you something. */
+  .pop {
+    position: relative;
+    width: 392px;
+    max-width: calc(100vw - 48px);
+    border: 1px solid color-mix(in oklab, var(--attention) 50%, var(--border));
+    border-radius: 12px;
+    background: var(--popover);
+    box-shadow: var(--shadow);
+  }
+  .pop-pin {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px 12px;
+    border-radius: 11px 11px 0 0;
+    font: 10.5px var(--label);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--mfg);
+    background: color-mix(in oklab, var(--attention) 12%, var(--card));
+    border-bottom: 1px solid var(--border);
+  }
+  .pop-pin svg {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    color: var(--attention);
+  }
+  .pop-pin span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pop-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 6px 0 12px;
+    font-size: 11.5px;
+  }
+  .pop-head .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .pop-head .st {
+    font-weight: 600;
+    flex: none;
+  }
+  .pop-head .meta {
+    color: var(--mfg);
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .pop-head .sp {
+    flex: 1;
+  }
+  .pop-nav {
+    display: inline-flex;
+    align-items: center;
+    font: 11px var(--mono);
+    color: var(--mfg);
+    flex: none;
+  }
+  .pop-nav .icon-btn {
+    width: 22px;
+    height: 22px;
+  }
+  .pop-title {
+    padding: 2px 12px 0;
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .pop-body {
+    display: grid;
+    gap: 8px;
+    padding: 8px 12px 10px;
+  }
+  .cmd {
+    margin: 0;
+    font: 12px/1.5 var(--mono);
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .q-kick {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font: 600 10.5px var(--label);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--mfg);
+  }
+  .q-text {
+    font-size: 13px;
+  }
+  .opts {
+    display: grid;
+    gap: 4px;
+  }
+  .opt {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 1px 8px;
+    align-items: start;
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+  }
+  .opt:hover {
+    background: color-mix(in oklab, var(--fg) 4%, transparent);
+  }
+  .opt[aria-checked="true"] {
+    border-color: var(--primary);
+    background: color-mix(in oklab, var(--primary) 9%, transparent);
+  }
+  .opt .mark {
+    width: 14px;
+    height: 14px;
+    margin-top: 2px;
+    border: 1.5px solid var(--mfg);
+    border-radius: 50%;
+  }
+  .opt.multi .mark {
+    border-radius: 3px;
+  }
+  .opt[aria-checked="true"] .mark {
+    border-color: var(--primary);
+    background: var(--primary);
+    box-shadow: inset 0 0 0 2.5px var(--popover);
+  }
+  .opt.multi[aria-checked="true"] .mark {
+    box-shadow: none;
+  }
+  .opt .ol {
+    font-weight: 500;
+    font-size: 12.5px;
+  }
+  .opt .od {
+    grid-column: 2;
+    color: var(--mfg);
+    font-size: 11.5px;
+  }
+  .opt .key {
+    font: 10.5px var(--mono);
+    color: var(--mfg);
+  }
+  .reply {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--card);
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 12.5px;
+    color: var(--fg);
+  }
+  .reply:focus {
+    outline: 2px solid var(--primary);
+    outline-offset: -1px;
+  }
+  .plan-prev {
+    display: grid;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--mfg);
+  }
+  .plan-prev b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .pop-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 8px 8px 12px;
+    border-top: 1px solid var(--border);
+  }
+  .pop-foot .sp {
+    flex: 1;
+  }
+  .link {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--primary);
+  }
+  .more-menu {
+    position: absolute;
+    right: 8px;
+    bottom: 44px;
+    z-index: 2;
+    display: grid;
+    min-width: 210px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--popover);
+    box-shadow: var(--shadow);
+  }
+  .more-menu button {
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+  }
+  .more-menu button:hover {
+    background: var(--muted);
+  }
+  .stop {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card);
+    color: var(--mfg);
+  }
+  .stop:hover:not([disabled]) {
+    color: var(--red);
+    border-color: var(--red);
+  }
+  .stop svg {
+    width: 9px;
+    height: 9px;
+  }
+  .stop[disabled] {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .chip-btn {
+    flex: none;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklab, var(--attention) 60%, var(--border));
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--fg);
+    background: color-mix(in oklab, var(--attention) 14%, transparent);
+  }
+
+  /* ---------- notes below the stage ---------- */
+  .rules {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px;
+  }
+  .rules div {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--card);
+    font-size: 13px;
+    color: var(--mfg);
+  }
+  .rules b {
+    display: block;
+    color: var(--fg);
+    margin-bottom: 2px;
+  }
+  .tbl {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12.5px;
+    min-width: 640px;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    color: var(--mfg);
+    font-weight: 500;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  tr:last-child td {
+    border-bottom: 0;
+  }
+  td code,
+  p code,
+  li code {
+    font: 11.5px var(--mono);
+    background: var(--muted);
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+  .notes {
+    display: grid;
+    gap: 6px;
+    max-width: 80ch;
+    color: var(--mfg);
+  }
+  .notes li {
+    padding-left: 14px;
+    position: relative;
+  }
+  .notes li::before {
+    content: "·";
+    position: absolute;
+    left: 3px;
+    color: var(--fg);
+  }
+  .notes b {
+    color: var(--fg);
+  }
+</style>
+
+<div class="wrap">
+  <h1>Bearings desktop widget</h1>
+  <p class="lead">
+    A small window that stays on top of every app and shows
+    <b>the chats that need you, are working or are blocked</b>, plus
+    <b>the task or module pinned on each board</b>. It starts collapsed as a pill with counts and
+    flashes when something needs you. A chat or pinned task that asks you something pops out as a
+    card under the pill, where you can approve, pick a choice or send a short reply without
+    switching to Bearings. Click the pill for the full list, where working chats have a Stop button.
+    Drag it by the grip; docked low on the screen it opens upward.
+  </p>
+
+  <div class="proto" role="toolbar" aria-label="Prototype controls">
+    <div class="grp">
+      <span class="lbl">State</span>
+      <button class="seg" data-scn="busy" aria-pressed="true">Busy</button>
+      <button class="seg" data-scn="quiet">All quiet, pins idle</button>
+      <button class="seg" data-scn="nopins">Nothing pinned</button>
+    </div>
+    <div class="grp">
+      <span class="lbl">Theme</span>
+      <button class="seg" data-th="system" aria-pressed="true">System</button>
+      <button class="seg" data-th="light">Light</button>
+      <button class="seg" data-th="dark">Dark</button>
+      <button class="seg" data-th="plotter">Plotter</button>
+    </div>
+    <div class="grp">
+      <span class="lbl">Dock</span>
+      <button class="seg" data-dock="tr" aria-pressed="true">Top right</button>
+      <button class="seg" data-dock="br">Bottom right</button>
+      <button class="seg" data-dock="tl">Top left</button>
+    </div>
+    <div class="grp">
+      <label class="lbl" for="siteWhy">Marketing site pin</label>
+      <select id="siteWhy" class="seg">
+        <option value="approval">Needs approval</option>
+        <option value="question">Asks you</option>
+        <option value="decision">Blocked (decision)</option>
+        <option value="blocked">Blocked (by a task)</option>
+        <option value="stopped">Stopped</option>
+        <option value="working">Working</option>
+        <option value="waiting">Waiting on background work</option>
+        <option value="finished">Finished, not seen</option>
+        <option value="idle">Idle</option>
+        <option value="none">No chat on it</option>
+      </select>
+    </div>
+    <button class="act" id="ask">A chat asks you</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="editor" aria-hidden="true">
+      <div class="bar"><i></i><i></i><i></i>&nbsp; BoardBranches.tsx — Code</div>
+      <pre><span>  1</span>  import { useGT } from "gt-react";
+<span>  2</span>  import { branchStatusOf } from "@t3tools/board-core/branchStatus";
+<span>  3</span>
+<span>  4</span>  export function BoardBranches(props: BoardBranchesProps) {
+<span>  5</span>    const gt = useGT();
+<span>  6</span>    const rows = props.branches.map((branch) =&gt; ({
+<span>  7</span>      ...branch,
+<span>  8</span>      status: branchStatusOf(branch, props.base),
+<span>  9</span>    }));
+<span> 10</span>    return (
+<span> 11</span>      &lt;section data-board-branches&gt;
+<span> 12</span>        {rows.map((row) =&gt; &lt;BranchRow key={row.name} row={row} /&gt;)}
+<span> 13</span>      &lt;/section&gt;
+<span> 14</span>    );
+<span> 15</span>  }</pre>
+    </div>
+    <div class="taskbar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="ghost" id="ghost" hidden>
+      <span id="ghostText"></span> <button class="btn" id="unhide">Show it again</button>
+    </div>
+    <div class="widget" id="widget"></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+  <p class="mfg" style="font-size: 12px">
+    The desktop behind the widget is a sketch. Rows open nothing here; the note at the bottom says
+    what the app would do.
+  </p>
+
+  <h2>How it behaves</h2>
+  <div class="rules">
+    <div>
+      <b>Collapsed by default</b>Counts for <i>needs you</i>, <i>working</i> and <i>blocked</i>,
+      zero counts left out, then one dot per pinned board in the Pin bar's tone. Nothing at all
+      running and no pin needing you: it says “All quiet”.
+    </div>
+    <div>
+      <b>Click to open, never hover</b>A window on top of everything should not open when the
+      pointer passes over it. Click the pill, press <span class="kbd">Esc</span> or click outside to
+      close it.
+    </div>
+    <div>
+      <b>Grip to move</b>The grip is the only drag area, so the pill stays a button. It remembers
+      where it was put on each display. Docked in the lower half, the list opens upward.
+    </div>
+    <div>
+      <b>Flashes until you click it</b>When something new needs you the pill swells once, then
+      flashes between the attention colour and its tint about once a second until you click anywhere
+      on the widget. A timer swaps one class, with no animation in between, so the window repaints
+      at most twice a second. Under reduced motion, or with “Catch my eye” set to Off, it stays
+      tinted instead. It shares the Pin bar's “Catch my eye when it needs me” setting.
+    </div>
+    <div>
+      <b>The request pops out</b>A chat, or the chat on a pinned task, that asks for approval, an
+      answer, a plan reply or a guest review opens a card under the pill without being clicked. A
+      pinned task's card carries its board and title on top. With several waiting, the card pages
+      through them (“1 of 4”), pinned ones first. Hide it with the minus button; the next new
+      request brings it back.
+    </div>
+    <div>
+      <b>Answer from the card</b>Approvals: Approve, Decline, and under More, Always allow this
+      session or Cancel. Questions: pick an option (or press its number), tick several when it
+      allows that, or type a short answer, then Next or Submit; Dismiss skips it. Plan Ready: read
+      the plan's first lines and send a short reply. Guest messages open Bearings, where they are
+      reviewed.
+    </div>
+    <div>
+      <b>Stop from the list</b>Working, connecting and waiting chats have a Stop button (“Stop
+      generation”), on their row and on a pinned card. It shows “Stopping” until the chat settles,
+      then the row leaves the list.
+    </div>
+    <div>
+      <b>Pins first, each chat once</b>Each board's pinned task or module is a small Pin bar card. A
+      chat working on a pinned item shows in its card and is not listed again below, but it still
+      counts in the pill.
+    </div>
+    <div>
+      <b>Every environment</b>Chats and pins come from every connected environment, local or remote.
+      A row shows the environment's name only when more than one is connected.
+    </div>
+    <div>
+      <b>Clicking a row</b>A chat that needs you opens its card (the row says Reply). Any other row
+      brings Bearings forward on that chat. A pin card opens the task, the blocker or its decisions,
+      the same as its Pin bar button, or its card when its chat is asking.
+    </div>
+    <div>
+      <b>Leaving the list</b>A chat leaves when it finishes or you open a failure, the same moment
+      its sidebar status settles. Finished chats are still announced by notifications and the dock
+      badge.
+    </div>
+  </div>
+
+  <h2>Which status goes where</h2>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr>
+          <th>Widget group</th>
+          <th>Shown as (existing copy)</th>
+          <th>Comes from</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Needs you</td>
+          <td>Pending Approval · Awaiting Input · Guest Request · Plan Ready</td>
+          <td>
+            <code>resolveSidebarRowStatus</code> <i>approval</i>, <i>input</i> or <i>request</i>;
+            plus the pill's Plan Ready (an actionable proposed plan on a settled run), which that
+            function counts as ready
+          </td>
+        </tr>
+        <tr>
+          <td>Working</td>
+          <td>Working · Connecting · Waiting (hollow dot)</td>
+          <td>
+            <i>working</i> or <i>preparing</i>; <i>Waiting</i> when it waits on another chat
+            (<code>blockedOnThreadWait</code>) or background work it started holds it
+            (<code>pendingBackgroundTasks</code>, the pill's rule)
+          </td>
+        </tr>
+        <tr>
+          <td>Blocked</td>
+          <td>Failed · Usage limit reached</td>
+          <td>
+            <i>failed</i>, which <code>resolveSidebarRowStatus</code> drops once you have opened it,
+            or <i>limited</i> (error class <code>usage_limit</code>, with
+            <code>usageLimitResetAt</code> for the retry time)
+          </td>
+        </tr>
+        <tr>
+          <td>Not shown</td>
+          <td>Completed · Idle · Ready</td>
+          <td>
+            Settled chats, including an idle runtime that
+            <code>resolveSidebarThreadStatus</code> calls <i>waiting</i>
+          </td>
+        </tr>
+        <tr>
+          <td>Order</td>
+          <td colspan="2">
+            One chat gets one group, in the sidebar's order: approval, input, request, plan ready,
+            waiting, preparing, working, failed or limited.
+          </td>
+        </tr>
+        <tr>
+          <td>Pinned card</td>
+          <td>
+            Needs approval · Asks you · Blocked · Stopped · Working · Waiting on background work ·
+            Finished, not seen · Idle · No chat on it
+          </td>
+          <td>
+            <code>pinViewOf</code> on the board's index; tones and buttons from
+            <code>BoardPinBar</code> (Review, Answer, Decide, Open blocker, Open)
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Every way in and out</h2>
+  <ul class="notes">
+    <li><b>Command palette:</b> “Show desktop widget” and “Hide desktop widget”.</li>
+    <li>
+      <b>Keybinding:</b> a “Toggle desktop widget” command with no default chord, bound in
+      Keybindings.
+    </li>
+    <li><b>Settings:</b> a “Desktop widget” switch, only in the desktop app.</li>
+    <li><b>App menu:</b> View › Desktop widget, with a tick when it is on.</li>
+    <li>
+      <b>From the widget:</b> “Close widget” in its menu. Closing never touches pins or chats.
+    </li>
+  </ul>
+
+  <h2>How it would be built</h2>
+  <ul class="notes">
+    <li>
+      <b>Desktop only, first.</b> A frameless, transparent, always-on-top Electron window with no
+      taskbar entry, set up like the browser preview's picture-in-picture window (a panel window on
+      macOS).
+    </li>
+    <li>
+      <b>No second connection.</b> The main window already holds every chat's sidebar summary. It
+      works out a small list (group, title, project, environment, the detail shown, age) and sends
+      it over IPC when it changes; the widget sends one message back when a row is clicked. Rows
+      show only what that summary carries, so the widget opens no chat's messages. That is why a row
+      says which provider or project, not what the agent is typing.
+    </li>
+    <li>
+      <b>The card's content.</b> The command, the questions and their options, or the plan come from
+      that chat's pending request, which the main window reads only while the chat is asking (the
+      same per-chat read the composer's approval and question panels use). Answers, Stop and replies
+      go back over IPC and run as the main window's existing commands, so the server stays the one
+      that decides.
+    </li>
+    <li>
+      <b>The flashing.</b> AGENTS.md rules out continuously repainting animations. The flash keeps
+      to its intent: a one-second timer and no transition, it stops on the first click, and reduced
+      motion turns it off.
+    </li>
+    <li>
+      <b>Pins (to verify).</b> They live per device under <code>t3.board.pin</code>, keyed by board
+      id only. Each card needs that board's index, its chats' attention and its waiting set, which
+      today are loaded only for the board on screen. The build has to load them for pinned boards
+      alone, and work out which environment a board id belongs to. The card's line comes from the
+      board's files (last action, blocker), not from the chat's messages.
+    </li>
+    <li>
+      <b>Web, later.</b> Chrome and Edge can float a small always-on-top window from a web page
+      (Document Picture-in-Picture). The same component could render there, so app.t3.codes and
+      <code>t3</code> could get it as a second step. Mobile is not planned: it already has
+      notifications.
+    </li>
+    <li>
+      <b>Copy.</b> The new strings (group names, “All quiet”, menu items) are translated into all
+      ten languages.
+    </li>
+  </ul>
+</div>
+
+<script>
+  const I = {
+    grip: '<svg viewBox="0 0 8 14" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>',
+    chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+    dots: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>',
+    left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
+    right:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>',
+    minus:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+    stop: '<svg viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><rect width="10" height="10" rx="1.5"/></svg>',
+  };
+
+  const STATUS = {
+    approval: { label: "Pending Approval", group: "needs", c: "c-amber" },
+    input: { label: "Awaiting Input", group: "needs", c: "c-indigo" },
+    request: { label: "Guest Request", group: "needs", c: "c-guest" },
+    plan: { label: "Plan Ready", group: "needs", c: "c-violet" },
+    working: { label: "Working", group: "work", c: "c-sky" },
+    connecting: { label: "Connecting", group: "work", c: "c-sky" },
+    waiting: { label: "Waiting", group: "work", c: "c-wait" },
+    failed: { label: "Failed", group: "blocked", c: "c-red" },
+    limited: { label: "Usage limit reached", group: "blocked", c: "c-red" },
+  };
+  const PIN_CHIP = {
+    approval: "Needs approval",
+    question: "Asks you",
+    decision: "Blocked",
+    blocked: "Blocked",
+    stopped: "Stopped",
+    working: "Working",
+    waiting: "Waiting on background work",
+    finished: "Finished, not seen",
+    idle: "Idle",
+    none: "No chat on it",
+  };
+  const PIN_TONE = {
+    approval: "needs",
+    question: "needs",
+    decision: "needs",
+    blocked: "blocked",
+    stopped: "stopped",
+    working: "working",
+    waiting: "waiting",
+    finished: "finished",
+    idle: "idle",
+    none: "idle",
+  };
+  const PIN_ACT = {
+    approval: "Review",
+    question: "Answer",
+    decision: "Decide",
+    blocked: "Open blocker",
+  };
+  const NEEDS_YOU = new Set(["approval", "question", "decision", "blocked", "stopped"]);
+  const GROUPS = [
+    ["needs", "Needs you"],
+    ["work", "Working"],
+    ["blocked", "Blocked"],
+  ];
+  const ASKS = new Set(["approval", "input", "plan", "request"]);
+
+  const BOARD_PIN = {
+    board: "Bearings",
+    env: "Local",
+    path: "Board UI › Dashboard",
+    kind: "module",
+    chatId: "p1",
+    title: "Board dashboard: phases, branches, briefing and notes",
+    why: "working",
+    slot: { task: "Branch status on the dashboard" },
+    done: 3,
+    total: 5,
+    unit: "tasks",
+    line: "edited BoardBranches.tsx",
+    others: 1,
+  };
+  const SITE_PIN = {
+    board: "Marketing site",
+    env: "vps",
+    path: "Site › Pricing",
+    kind: "task",
+    chatId: "p2",
+    title: "Hotfix: pricing table on phones",
+    why: "approval",
+    slot: { id: "B2", text: "Compare table stacks below 400px" },
+    done: 4,
+    total: 7,
+    unit: "steps",
+    line: "",
+    others: 0,
+  };
+  const EVALS_PIN = {
+    board: "Evals",
+    env: "Local",
+    path: "Checks that have not run",
+    kind: "task",
+    title: "Model-behaviour evals of the T3 board text",
+    why: "none",
+    slot: { id: "A1", text: "Add an .env with the provider API keys" },
+    done: 0,
+    total: 4,
+    unit: "steps",
+    line: "",
+    others: 0,
+  };
+
+  /* Row details use only what each chat's sidebar summary already carries. The pop-out card's
+   content (the command, the questions, the plan) is read only for chats that are asking. */
+  const CHATS = [
+    {
+      id: "c1",
+      title: "Phases flow tool text",
+      status: "input",
+      project: "t3code-board",
+      detail: "Claude Code",
+      age: "3m",
+      env: "Local",
+    },
+    {
+      id: "c2",
+      title: "Dashboard copy review",
+      status: "request",
+      project: "t3code-board",
+      detail: "2 guest messages",
+      age: "6m",
+      env: "Local",
+    },
+    {
+      id: "c3",
+      title: "Plan: desktop widget",
+      status: "plan",
+      project: "t3code-board",
+      detail: "Claude Code",
+      age: "1m",
+      env: "Local",
+    },
+    {
+      id: "c4",
+      title: "Knowledge search move-up",
+      status: "working",
+      project: "t3code-board",
+      detail: "Claude Code",
+      age: "12m",
+      env: "Local",
+    },
+    {
+      id: "c5",
+      title: "Translate widget copy",
+      status: "connecting",
+      project: "t3code-board",
+      detail: "Codex",
+      age: "now",
+      env: "Local",
+    },
+    {
+      id: "c6",
+      title: "GitManager test on Windows",
+      status: "waiting",
+      project: "t3code-board",
+      detail: "on another chat",
+      age: "19m",
+      env: "Local",
+    },
+    {
+      id: "c9",
+      title: "Board docs sweep",
+      status: "waiting",
+      project: "t3code-board",
+      detail: "on background work",
+      age: "4m",
+      env: "Local",
+    },
+    {
+      id: "c7",
+      title: "Server typecheck",
+      status: "failed",
+      project: "t3code-board",
+      detail: "Claude Code exited unexpectedly (code 1)",
+      age: "8m",
+      env: "Local",
+    },
+    {
+      id: "c8",
+      title: "Pricing copy pass",
+      status: "limited",
+      project: "marketing-site",
+      detail: "Retry after 14:00",
+      age: "25m",
+      env: "vps",
+    },
+    {
+      id: "p1",
+      title: "Branch status on the dashboard",
+      status: "working",
+      onPin: BOARD_PIN,
+      project: "t3code-board",
+      detail: "Claude Code",
+      age: "9m",
+      env: "Local",
+    },
+    {
+      id: "p2",
+      title: "Pricing table hotfix",
+      status: "approval",
+      onPin: SITE_PIN,
+      project: "marketing-site",
+      detail: "Claude Code",
+      age: "2m",
+      env: "vps",
+    },
+  ];
+
+  const REQS = {
+    c1: {
+      kind: "input",
+      questions: [
+        {
+          header: "Eval provider",
+          question: "Which provider should the board evals run on?",
+          options: [
+            {
+              label: "Claude Haiku",
+              description: "Cheapest; runs the board cases in about 2 minutes",
+            },
+            { label: "Claude Sonnet", description: "Closer to what most people run" },
+            { label: "Both", description: "Twice the cost; compares the two" },
+          ],
+        },
+        {
+          header: "Failing cases",
+          question: "Which tools need a case that fails before the change?",
+          multiSelect: true,
+          options: [{ label: "board_phases" }, { label: "board_plan" }, { label: "board_update" }],
+        },
+      ],
+    },
+    c2: { kind: "guest", count: 2 },
+    c3: {
+      kind: "plan",
+      title: "Desktop widget: chats and pins on top",
+      lines: [
+        "1. An always-on-top window in the desktop app",
+        "2. The main window sends it a status summary over IPC",
+        "3. A pop-out card answers approvals and questions",
+      ],
+    },
+    p2approval: {
+      kind: "approval",
+      verb: "wants to run",
+      cmd: "pnpm build && pnpm preview --port 4321",
+      cwd: "~/sites/marketing-site",
+    },
+    p2input: {
+      kind: "input",
+      questions: [
+        {
+          header: "Breakpoint",
+          question: "Below which width should the compare table stack?",
+          options: [
+            { label: "400px", description: "Phones only" },
+            { label: "480px", description: "Phones and small foldables" },
+            { label: "640px", description: "Small tablets in portrait as well" },
+          ],
+        },
+      ],
+    },
+  };
+  const ASKED = [
+    {
+      title: "Release notes 0.1.13-board.12",
+      req: {
+        kind: "input",
+        questions: [
+          {
+            header: "Release notes",
+            question: "Should the notes name the phases hotfix?",
+            options: [
+              { label: "Yes", description: "One line under Fixes" },
+              { label: "No", description: "Leave it to the commit log" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      title: "Tag the release",
+      req: {
+        kind: "approval",
+        verb: "wants to run",
+        cmd: 'git tag -a 0.1.13-board.12 -m "Bearings 0.1.13-board.12"',
+        cwd: "C:/Claude-Works/t3code-board",
+      },
+    },
+  ];
+
+  const SCENARIOS = {
+    busy: { pins: [SITE_PIN, BOARD_PIN, EVALS_PIN], chats: CHATS },
+    quiet: {
+      pins: [
+        {
+          ...BOARD_PIN,
+          chatId: null,
+          why: "finished",
+          done: 4,
+          line: "Branch status on the dashboard",
+          others: 0,
+        },
+        {
+          ...SITE_PIN,
+          chatId: null,
+          why: "idle",
+          slot: { id: "B3", text: "Check the table in Safari" },
+          done: 5,
+          line: "Pricing table hotfix",
+        },
+        EVALS_PIN,
+      ],
+      chats: [],
+    },
+    nopins: { pins: [], chats: CHATS.filter((c) => ["c1", "c4", "c6", "c7"].includes(c.id)) },
+  };
+  /* The Marketing site pin in each of its states; lines come from the board's files (lastAction, blocker). */
+  const SITE_STATES = {
+    approval: { line: "Pricing table hotfix wants approval", chat: "approval" },
+    question: { line: "Pricing table hotfix asks you", chat: "input" },
+    decision: { line: "D-PR2 Which breakpoint stacks the table?", chat: "working" },
+    blocked: { line: "by Pricing API returns plan tiers", chat: "working" },
+    stopped: { line: "Pricing table hotfix stopped with an error", chat: "failed" },
+    working: { line: "ticked B1 Table scrolls inside its card", chat: "working" },
+    waiting: { line: "Pricing table hotfix waits on background work", chat: "waiting" },
+    finished: { line: "Pricing table hotfix finished", chat: null },
+    idle: { line: "Pricing table hotfix", chat: null },
+    none: { line: "", chat: null },
+  };
+
+  const S = {
+    scn: "busy",
+    siteWhy: "approval",
+    closed: false,
+    open: false,
+    menu: false,
+    catchSet: "theme",
+    hideQuiet: false,
+    tint: false,
+    flashing: false,
+    swellKey: 0,
+    swellPlayed: 0,
+    extra: [],
+    x: null,
+    y: null,
+    over: {},
+    gone: new Set(),
+    stopping: new Set(),
+    popHidden: false,
+    popId: null,
+    more: false,
+    ans: {},
+  };
+  const stage = document.getElementById("stage"),
+    widget = document.getElementById("widget");
+  const ghost = document.getElementById("ghost"),
+    toast = document.getElementById("toast");
+  const ghostText = document.getElementById("ghostText");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const esc = (s) =>
+    String(s ?? "").replace(
+      /[&<>"]/g,
+      (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch],
+    );
+
+  function reqFor(c) {
+    if (c.req) return c.req;
+    if (c.id === "p2") return c.status === "input" ? REQS.p2input : REQS.p2approval;
+    return REQS[c.id] ?? (c.status === "request" ? { kind: "guest", count: 1 } : null);
+  }
+
+  function model() {
+    const raw = SCENARIOS[S.scn];
+    const site = SITE_STATES[S.siteWhy];
+    let chats = [...S.extra, ...raw.chats].flatMap((c) => {
+      if (S.gone.has(c.id)) return [];
+      let status = c.id === "p2" && S.scn === "busy" ? site.chat : c.status;
+      if (status === null) return [];
+      if (S.over[c.id]) status = S.over[c.id];
+      return [{ ...c, status }];
+    });
+    const live = (id) => chats.find((c) => c.id === id);
+    const pins = raw.pins.map((p) => {
+      let pin = p === SITE_PIN ? { ...p, why: S.siteWhy, line: site.line } : p;
+      const chat = pin.chatId ? live(pin.chatId) : undefined;
+      if (pin.chatId && S.gone.has(pin.chatId))
+        pin = {
+          ...pin,
+          why: "idle",
+          line: `${pin === BOARD_PIN ? "Branch status on the dashboard" : "Pricing table hotfix"} was stopped`,
+          others: 0,
+        };
+      else if (
+        chat &&
+        S.over[chat.id] === "working" &&
+        (pin.why === "approval" || pin.why === "question")
+      )
+        pin = { ...pin, why: "working", line: `${chat.title} carries on` };
+      return pin;
+    });
+    const count = { needs: 0, work: 0, blocked: 0 };
+    for (const c of chats) count[STATUS[c.status].group]++;
+    const pops = chats
+      .filter((c) => ASKS.has(c.status))
+      .toSorted((a, b) => (b.onPin ? 2 : b.req ? 1 : 0) - (a.onPin ? 2 : a.req ? 1 : 0));
+    const envs = new Set([...chats.map((c) => c.env), ...pins.map((p) => p.env)]);
+    return { pins, chats, pops, count, multiEnv: envs.size > 1 };
+  }
+
+  function pillHtml(m) {
+    const parts = [];
+    const words = { needs: "need you", work: "working", blocked: "blocked" };
+    for (const [g] of GROUPS)
+      if (m.count[g] > 0)
+        parts.push(
+          `<span class="cnt ${g}" title="${m.count[g]} ${words[g]}"><i></i>${m.count[g]}</span>`,
+        );
+    const anyPinNeeds = m.pins.some((p) => NEEDS_YOU.has(p.why));
+    if (!parts.length && !anyPinNeeds) parts.push('<span class="cnt quiet">All quiet</span>');
+    let pins = "";
+    if (m.pins.length)
+      pins = `<span class="sep"></span><span class="pins" title="${esc(m.pins.map((p) => `${p.board}: ${PIN_CHIP[p.why]}`).join(" · "))}">${I.pin}${m.pins.map((p) => `<span class="pd" data-tone="${PIN_TONE[p.why]}"></span>`).join("")}</span>`;
+    return `<div class="pill${S.tint ? " tint" : ""}">
+    ${S.swellKey && S.swellKey !== S.swellPlayed && S.catchSet !== "off" ? '<span class="swell"></span>' : ""}
+    <span class="grip" id="grip" title="Drag to move">${I.grip}</span>
+    <button class="sum" id="sum" aria-expanded="${S.open}" aria-label="Chats and pins">${parts.join("")}${pins}${I.chev}</button>
+  </div>`;
+  }
+
+  function stopBtn(id) {
+    const busy = S.stopping.has(id);
+    return `<button class="stop" data-stop="${id}" ${busy ? "disabled" : ""} aria-label="${busy ? "Stopping" : "Stop generation"}" title="${busy ? "Stopping" : "Stop generation"}">${I.stop}</button>`;
+  }
+
+  function pinHtml(p, m) {
+    const tone = PIN_TONE[p.why];
+    const pips =
+      p.total <= 14
+        ? Array.from(
+            { length: p.total },
+            (_, i) =>
+              `<span class="pip${i < p.done ? " done" : i === p.done ? " next" : ""}"></span>`,
+          ).join("")
+        : "";
+    const prog = p.unit === "tasks" ? `${p.done}/${p.total} tasks` : `${p.done}/${p.total}`;
+    const step = p.slot.task
+      ? `<span class="m">▸</span>Task in hand: ${esc(p.slot.task)}`
+      : p.done === p.total
+        ? '<span class="m">✓</span>Every step is ticked'
+        : `<span class="m">▸</span><b>${esc(p.slot.id)}</b> ${esc(p.slot.text)}`;
+    const act = PIN_ACT[p.why] ?? "Open";
+    const asking = p.chatId && m.pops.some((c) => c.id === p.chatId);
+    const working =
+      p.chatId &&
+      (p.why === "working" || p.why === "waiting") &&
+      m.chats.some((c) => c.id === p.chatId);
+    return `<div class="pin" data-tone="${tone}">
+    <div class="top">${I.pin}<span class="path">${esc(p.board)} · ${esc(p.path)}</span>${m.multiEnv && p.env !== "Local" ? `<span class="env">${esc(p.env)}</span>` : ""}</div>
+    <button class="title" data-go="${esc(p.title)}">${esc(p.title)}</button>
+    <div class="plan">${pips ? `<span class="pips">${pips}</span>` : ""}<span class="prog">${prog}</span><span class="step">${step}</span></div>
+    <div class="now"><span class="chip" data-tone="${tone}">${PIN_CHIP[p.why]}${p.others ? ` +${p.others}` : ""}</span><span class="ln">${esc(p.line)}</span>
+      ${working ? stopBtn(p.chatId) : ""}
+      <button class="btn${NEEDS_YOU.has(p.why) ? " primary" : ""}" ${asking ? `data-pop="${p.chatId}"` : `data-go="${esc(p.title)}" data-verb="${act}"`}>${act}</button></div>
+  </div>`;
+  }
+
+  function chatHtml(c, m) {
+    const st = STATUS[c.status];
+    const g = st.group;
+    return `<div class="chat ${st.c}">
+    <button class="cm" ${g === "needs" ? `data-pop="${c.id}"` : `data-go="${esc(c.title)}"`}>
+      <span class="dot"></span><span class="t">${esc(c.title)}</span><span class="age">${esc(c.age)}</span><span class="open">${g === "needs" ? "Reply" : "Open"}</span>
+      <span class="sub"><span class="st">${st.label}</span><span class="ln">${esc(c.project)} · ${esc(c.detail)}</span>${m.multiEnv && c.env !== "Local" ? `<span class="env">${esc(c.env)}</span>` : ""}</span>
+    </button>
+    ${g === "work" ? stopBtn(c.id) : ""}
+  </div>`;
+  }
+
+  function panelHtml(m) {
+    let body = "";
+    if (m.pins.length)
+      body += `<div class="sect"><div class="kick">Pinned <b>${m.pins.length}</b></div>${m.pins.map((p) => pinHtml(p, m)).join("")}</div>`;
+    for (const [g, name] of GROUPS) {
+      const rows = m.chats.filter((c) => !c.onPin && STATUS[c.status].group === g);
+      if (rows.length)
+        body += `<div class="sect"><div class="kick">${name} <b>${rows.length}</b></div>${rows.map((c) => chatHtml(c, m)).join("")}</div>`;
+    }
+    if (!m.chats.length)
+      body += '<p class="empty">No chats are working, waiting on you or blocked.</p>';
+    const menu = S.menu
+      ? `<div class="menu" id="menu">
+    <div class="row"><span>Hide when all is quiet</span><button class="sw" role="switch" id="hq" aria-checked="${S.hideQuiet}" aria-label="Hide when all is quiet"></button></div>
+    <div class="row"><span>Catch my eye when it needs me</span><span class="tg">${["off", "theme"].map((v) => `<button data-catch="${v}" aria-pressed="${S.catchSet === v}">${v === "off" ? "Off" : "By theme"}</button>`).join("")}</span></div>
+    <div class="row"><span>Toggle desktop widget</span><span class="mfg">Set in Keybindings</span></div>
+    <div class="row"><button class="btn" id="close">Close widget</button></div>
+  </div>`
+      : "";
+    return `<div class="panel" role="dialog" aria-label="Chats and pins">
+    <div class="scroll">${body}</div>
+    <div class="foot"><button class="icon-btn" id="menuBtn" aria-expanded="${S.menu}" aria-label="Widget settings">${I.dots}</button><span class="sp"></span>
+      <button class="btn" data-go="Bearings" data-verb="Open Bearings">Open Bearings</button></div>
+    ${menu}
+  </div>`;
+  }
+
+  function answerOf(c) {
+    return (S.ans[c.id] ??= { q: 0, sel: {}, text: {} });
+  }
+
+  function popHtml(m) {
+    const i = Math.max(
+      0,
+      m.pops.findIndex((c) => c.id === S.popId),
+    );
+    const c = m.pops[i];
+    S.popId = c.id;
+    const r = reqFor(c),
+      st = STATUS[c.status],
+      a = answerOf(c);
+    const pin = c.onPin ? m.pins.find((p) => p.chatId === c.id) : null;
+    let body = "",
+      acts = "";
+    if (r.kind === "approval") {
+      body = `<div class="mfg" style="font-size:12px">${esc(r.verb)}</div><pre class="cmd">${esc(r.cmd)}</pre><div class="mfg" style="font-size:11.5px">in ${esc(r.cwd)}</div>`;
+      acts = `<button class="btn" data-more aria-expanded="${S.more}" aria-label="More approval options">More</button>
+      <button class="btn" data-do="decline">Decline</button><button class="btn primary" data-do="approve">Approve</button>`;
+    } else if (r.kind === "input") {
+      const q = r.questions[a.q],
+        sel = a.sel[a.q] ?? [],
+        text = a.text[a.q] ?? "";
+      body = `<div class="q-kick"><span>${esc(q.header)}</span>${r.questions.length > 1 ? `<span>${a.q + 1} of ${r.questions.length}</span>` : ""}</div>
+      <div class="q-text">${esc(q.question)}</div>
+      <div class="opts" role="${q.multiSelect ? "group" : "radiogroup"}" aria-label="${esc(q.question)}">${q.options
+        .map(
+          (o, k) => `
+        <button class="opt${q.multiSelect ? " multi" : ""}" role="${q.multiSelect ? "checkbox" : "radio"}" aria-checked="${sel.includes(k)}" data-opt="${k}">
+          <span class="mark"></span><span class="ol">${esc(o.label)}</span><span class="key">${k + 1}</span>${o.description ? `<span class="od">${esc(o.description)}</span>` : ""}
+        </button>`,
+        )
+        .join("")}</div>
+      <input class="reply" id="reply" data-for="${c.id}" value="${esc(text)}" placeholder="Type your own answer, or leave this blank to use the selected option" aria-label="Your own answer">`;
+      const last = a.q === r.questions.length - 1,
+        ready = sel.length > 0 || text.trim() !== "";
+      acts = `<button class="btn" data-do="dismiss" title="Dismiss question without answering">Dismiss</button>
+      <button class="btn primary" data-do="${last ? "submit" : "next"}" ${ready ? "" : 'disabled style="opacity:.5"'}>${last ? "Submit" : "Next"}</button>`;
+    } else if (r.kind === "plan") {
+      body = `<div class="plan-prev"><b>${esc(r.title)}</b>${r.lines.map((l) => `<span>${esc(l)}</span>`).join("")}</div>
+      <input class="reply" id="reply" data-for="${c.id}" value="${esc(a.text.plan ?? "")}" placeholder="Reply to change the plan" aria-label="Reply to change the plan">`;
+      acts = `<button class="btn" data-go="${esc(c.title)}" data-verb="Open plan">Open plan</button>
+      <button class="btn primary" data-do="send" ${(a.text.plan ?? "").trim() ? "" : 'disabled style="opacity:.5"'}>Send</button>`;
+    } else {
+      body = `<div style="font-size:12.5px">${r.count} guest message${r.count === 1 ? "" : "s"} waiting for you to send or dismiss.</div>`;
+      acts = `<button class="btn primary" data-go="${esc(c.title)}" data-verb="Review">Review</button>`;
+    }
+    return `<section class="pop" aria-label="${esc(st.label)}: ${esc(c.title)}">
+    ${pin ? `<div class="pop-pin">${I.pin}<span>${esc(pin.board)} · ${esc(pin.title)}</span></div>` : ""}
+    <div class="pop-head ${st.c}"><span class="dot"></span><span class="st">${st.label}</span><span class="meta">· ${esc(c.project)} · ${esc(c.age)}</span><span class="sp"></span>
+      ${m.pops.length > 1 ? `<span class="pop-nav"><button class="icon-btn" data-nav="-1" aria-label="Previous">${I.left}</button>${i + 1} of ${m.pops.length}<button class="icon-btn" data-nav="1" aria-label="Next">${I.right}</button></span>` : ""}
+      <button class="icon-btn" id="popHide" aria-label="Hide" title="Hide">${I.minus}</button></div>
+    <div class="pop-title">${esc(c.title)}</div>
+    <div class="pop-body">${body}</div>
+    <div class="pop-foot"><button class="link" data-go="${esc(c.title)}">Open in Bearings</button><span class="sp"></span>${acts}</div>
+    ${S.more ? '<div class="more-menu"><button data-do="always">Always allow this session</button><button data-do="cancel">Cancel</button></div>' : ""}
+  </section>`;
+  }
+
+  function place() {
+    const r = stage.getBoundingClientRect(),
+      pill = widget.querySelector(".pill");
+    const ph = pill ? pill.offsetHeight : 36,
+      pw = pill ? pill.offsetWidth : 240;
+    if (S.x === null) {
+      S.x = r.width - pw - 16;
+      S.y = 16;
+    }
+    S.x = Math.max(8, Math.min(S.x, r.width - pw - 8));
+    S.y = Math.max(8, Math.min(S.y, r.height - ph - 38));
+    const up = S.y + ph / 2 > r.height / 2,
+      right = S.x + pw / 2 > r.width / 2;
+    widget.classList.toggle("up", up);
+    widget.classList.toggle("right", right);
+    // The pill stays where it was put; the card and the list grow away from the nearest edges.
+    widget.style.left = right ? "" : S.x + "px";
+    widget.style.right = right ? r.width - S.x - pw + "px" : "";
+    widget.style.top = up ? "" : S.y + "px";
+    widget.style.bottom = up ? r.height - S.y - ph + "px" : "";
+  }
+
+  function render() {
+    const m = model();
+    const quiet = !m.chats.length && !m.pins.some((p) => NEEDS_YOU.has(p.why));
+    const hidden = S.closed || (S.hideQuiet && quiet);
+    widget.hidden = hidden;
+    ghost.hidden = !hidden;
+    ghostText.textContent = S.closed
+      ? "Widget closed. Turn it back on from the command palette, Settings or View › Desktop widget."
+      : "The widget is hidden while all is quiet. It comes back when a chat starts or a pin needs you.";
+    if (!m.pops.length) S.more = false;
+    const pop = !S.open && !S.popHidden && m.pops.length ? popHtml(m) : "";
+    const focus =
+      document.activeElement?.id === "reply" ? document.activeElement.selectionStart : null;
+    widget.innerHTML = pillHtml(m) + pop + (S.open ? panelHtml(m) : "");
+    S.swellPlayed = S.swellKey;
+    if (S.flashing && flashOn) widget.querySelector(".pill")?.classList.add("flash");
+    if (focus !== null) {
+      const el = document.getElementById("reply");
+      el?.focus();
+      el?.setSelectionRange(focus, focus);
+    }
+    place();
+  }
+
+  /* Flashing: on until the widget is clicked. A timer flips one class; nothing animates between. */
+  let flashTimer = null,
+    flashOn = false;
+  function startFlash() {
+    S.tint = true;
+    if (S.catchSet === "off" || reduced.matches) {
+      stopTimer();
+      render();
+      return;
+    }
+    S.flashing = true;
+    S.swellKey++;
+    if (!flashTimer)
+      flashTimer = setInterval(() => {
+        flashOn = !flashOn;
+        widget.querySelector(".pill")?.classList.toggle("flash", flashOn);
+      }, 900);
+    render();
+  }
+  function stopTimer() {
+    clearInterval(flashTimer);
+    flashTimer = null;
+    flashOn = false;
+    S.flashing = false;
+  }
+  function seen() {
+    if (!S.tint && !S.flashing) return;
+    stopTimer();
+    S.tint = false;
+    widget.querySelector(".pill")?.classList.remove("flash", "tint");
+  }
+
+  function show(msg) {
+    toast.textContent = msg;
+    toast.classList.add("on");
+    clearTimeout(show.t);
+    show.t = setTimeout(() => toast.classList.remove("on"), 2600);
+  }
+
+  function act(kind) {
+    const m = model(),
+      c = m.pops.find((p) => p.id === S.popId);
+    if (!c) return;
+    const r = reqFor(c),
+      a = answerOf(c);
+    S.more = false;
+    if (kind === "next") {
+      a.q++;
+      render();
+      return;
+    }
+    if (kind === "cancel") {
+      S.gone.add(c.id);
+      show(`Cancelled. “${c.title}” stopped.`);
+    } else {
+      S.over[c.id] = "working";
+      const said = {
+        approve: "Approved",
+        always: "Approved for this session",
+        decline: "Declined",
+        submit: "Answer sent",
+        dismiss: "Question dismissed",
+        send: "Reply sent",
+      }[kind];
+      show(`${said}. “${c.title}” carries on.`);
+    }
+    const rest = model().pops;
+    S.popId = rest[0]?.id ?? null;
+    render();
+  }
+
+  widget.addEventListener("pointerdown", () => seen(), true);
+  widget.addEventListener("click", (e) => {
+    const t = e.target.closest("button");
+    if (!t || t.disabled) return;
+    if (t.id === "sum") {
+      S.open = !S.open;
+      S.menu = false;
+      S.more = false;
+      render();
+      return;
+    }
+    if (t.id === "popHide") {
+      S.popHidden = true;
+      render();
+      return;
+    }
+    if (t.id === "menuBtn") {
+      S.menu = !S.menu;
+      render();
+      return;
+    }
+    if (t.id === "hq") {
+      S.hideQuiet = !S.hideQuiet;
+      render();
+      return;
+    }
+    if (t.dataset.catch) {
+      S.catchSet = t.dataset.catch;
+      render();
+      return;
+    }
+    if (t.id === "close") {
+      S.open = false;
+      S.menu = false;
+      S.closed = true;
+      render();
+      return;
+    }
+    if (t.dataset.pop) {
+      S.popId = t.dataset.pop;
+      S.open = false;
+      S.popHidden = false;
+      render();
+      return;
+    }
+    if (t.dataset.nav) {
+      const pops = model().pops,
+        i = pops.findIndex((c) => c.id === S.popId);
+      S.popId = pops[(i + Number(t.dataset.nav) + pops.length) % pops.length].id;
+      S.more = false;
+      render();
+      return;
+    }
+    if (t.hasAttribute("data-more")) {
+      S.more = !S.more;
+      render();
+      return;
+    }
+    if (t.dataset.opt) {
+      const c = model().pops.find((p) => p.id === S.popId),
+        a = answerOf(c),
+        q = reqFor(c).questions[a.q],
+        k = Number(t.dataset.opt);
+      const sel = a.sel[a.q] ?? [];
+      a.sel[a.q] = q.multiSelect
+        ? sel.includes(k)
+          ? sel.filter((x) => x !== k)
+          : [...sel, k]
+        : [k];
+      render();
+      return;
+    }
+    if (t.dataset.do) {
+      act(t.dataset.do);
+      return;
+    }
+    if (t.dataset.stop) {
+      const id = t.dataset.stop,
+        title = model().chats.find((c) => c.id === id)?.title;
+      S.stopping.add(id);
+      render();
+      setTimeout(() => {
+        S.stopping.delete(id);
+        S.gone.add(id);
+        render();
+        show(`Stopped “${title}”.`);
+      }, 900);
+      return;
+    }
+    if (t.dataset.go) {
+      const verb = t.dataset.verb;
+      show(
+        verb === "Open Bearings"
+          ? "Bearings comes forward where you left it."
+          : verb && verb !== "Open"
+            ? `Bearings comes forward: ${verb} on “${t.dataset.go}”.`
+            : `Bearings comes forward on “${t.dataset.go}”.`,
+      );
+    }
+  });
+  widget.addEventListener("input", (e) => {
+    if (e.target.id !== "reply") return;
+    const c = model().pops.find((p) => p.id === S.popId),
+      a = answerOf(c);
+    if (reqFor(c).kind === "plan") a.text.plan = e.target.value;
+    else a.text[a.q] = e.target.value;
+    render();
+  });
+  widget.addEventListener("keydown", (e) => {
+    if (e.target.id === "reply" && e.key === "Enter") {
+      widget.querySelector('[data-do="submit"],[data-do="next"],[data-do="send"]')?.click();
+      return;
+    }
+    if (e.target.id !== "reply" && /^[1-9]$/.test(e.key) && e.target.closest(".pop"))
+      widget.querySelector(`[data-opt="${Number(e.key) - 1}"]`)?.click();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (S.more) S.more = false;
+      else if (S.open) {
+        S.open = false;
+        S.menu = false;
+      }
+      render();
+    }
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (S.open && !widget.contains(e.target) && !e.target.closest(".proto")) {
+      S.open = false;
+      S.menu = false;
+      render();
+    }
+  });
+
+  let drag = null;
+  widget.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest("#grip")) return;
+    e.preventDefault();
+    drag = { sx: e.clientX, sy: e.clientY, x: S.x, y: S.y };
+    e.target.closest("#grip").setPointerCapture(e.pointerId);
+  });
+  widget.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    S.x = drag.x + e.clientX - drag.sx;
+    S.y = drag.y + e.clientY - drag.sy;
+    place();
+  });
+  widget.addEventListener("pointerup", () => {
+    if (!drag) return;
+    drag = null;
+    setDock(null);
+  });
+
+  function setPressed(attr, val) {
+    document
+      .querySelectorAll(`[${attr}]`)
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.getAttribute(attr) === val)));
+  }
+  function setDock(d) {
+    setPressed("data-dock", d ?? "");
+    if (!d) return;
+    const r = stage.getBoundingClientRect(),
+      pw = widget.querySelector(".pill")?.offsetWidth ?? 240;
+    S.x = d === "tl" ? 16 : r.width - pw - 16;
+    S.y = d === "br" ? r.height - 36 - 46 : 16;
+    render();
+  }
+  function reset() {
+    S.extra = [];
+    S.over = {};
+    S.gone = new Set();
+    S.stopping = new Set();
+    S.ans = {};
+    S.popHidden = false;
+    S.popId = null;
+    S.more = false;
+    seen();
+    const m = model();
+    if (m.pops.length || m.pins.some((p) => NEEDS_YOU.has(p.why))) startFlash();
+    else render();
+  }
+  document.querySelectorAll("[data-scn]").forEach((b) =>
+    b.addEventListener("click", () => {
+      S.scn = b.dataset.scn;
+      setPressed("data-scn", S.scn);
+      reset();
+    }),
+  );
+  document.querySelectorAll("[data-th]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const th = b.dataset.th;
+      setPressed("data-th", th);
+      if (th === "plotter") {
+        document.documentElement.removeAttribute("data-theme");
+        widget.dataset.skin = "plotter";
+      } else {
+        delete widget.dataset.skin;
+        th === "system"
+          ? document.documentElement.removeAttribute("data-theme")
+          : document.documentElement.setAttribute("data-theme", th);
+      }
+    }),
+  );
+  document
+    .querySelectorAll("[data-dock]")
+    .forEach((b) => b.addEventListener("click", () => setDock(b.dataset.dock)));
+  let asked = 0;
+  document.getElementById("ask").addEventListener("click", () => {
+    const pick = ASKED[asked % ASKED.length];
+    asked++;
+    const id = "n" + asked;
+    S.extra.unshift({
+      id,
+      title: pick.title,
+      status: pick.req.kind === "approval" ? "approval" : "input",
+      req: pick.req,
+      project: "t3code-board",
+      detail: "Claude Code",
+      age: "now",
+      env: "Local",
+    });
+    S.popId = id;
+    S.popHidden = false;
+    S.open = false;
+    startFlash();
+  });
+  document.getElementById("unhide").addEventListener("click", () => {
+    S.hideQuiet = false;
+    S.closed = false;
+    render();
+  });
+  document.getElementById("siteWhy").addEventListener("change", (e) => {
+    S.siteWhy = e.target.value;
+    S.scn = "busy";
+    setPressed("data-scn", "busy");
+    reset();
+  });
+  window.addEventListener("resize", place);
+  reset();
+</script>

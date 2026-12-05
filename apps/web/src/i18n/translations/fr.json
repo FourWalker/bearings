@@ -3284,10 +3284,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "sur l’ordinateur qui a ouvert cette page"
-      ]
+      "c": [" ", "sur l’ordinateur qui a ouvert cette page"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3299,10 +3296,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· quiconque l’exécute obtient cet accès"
-      ]
+      "c": [" ", "· quiconque l’exécute obtient cet accès"]
     }
   ],
   "c54cc9c75db9dc58": "N’approuvez qu’une connexion que vous venez de lancer.",
@@ -13808,5 +13802,42 @@
   "27d76249d09eb69f": "Guide de revue prêt",
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
-  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue"
+  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
+  "4782e782e61e3096": "Masquer le widget d'état",
+  "5bf13ff30dcec977": "Afficher le widget d'état",
+  "7f8cb8174c6d288f": "Suivant",
+  "54638a0e496a97bf": "{count, plural, one {{count} message d'invité} other {{count} messages d'invités}}",
+  "87cc626b8834f0a7": "attend un autre chat",
+  "3d40faa5e146e458": "attend un travail en arrière-plan",
+  "e657f3c4ea922908": "Réessayer après {time}",
+  "2f035ab0520c7a86": "maintenant",
+  "d4b90e93332d4587": "{count} h",
+  "334761ed4b4f03e1": "Faire glisser pour déplacer",
+  "d163d9570c4d9bb2": "Chats et épingles",
+  "aa96f76376515de3": "Tout est calme",
+  "16c7399e366bb4fa": "Répondre",
+  "d2858f4c5f79d834": "Aucun chat ne travaille, ne vous attend ou n'est bloqué.",
+  "fb350b8c1c6b5b7d": "Réglages du widget",
+  "4ed3b066b775fd4c": "Ouvrir l'app",
+  "db7c5180cab1f333": "Masquer quand tout est calme",
+  "50945d6ef3c81268": "Fermer le widget",
+  "2865d6331487fe21": "Ouvrez le chat pour voir ce qu'il demande.",
+  "a29bece37a0da2be": "{index} sur {total}",
+  "258946ae98c11cea": "Votre propre réponse",
+  "735fa8731e0670ae": "Envoyer",
+  "455aabf5ecd3bb04": "Le plan est prêt. Répondez pour le modifier, ou ouvrez-le pour le lire.",
+  "36fd1403dd4d2143": "Répondre pour modifier le plan",
+  "1bd92fb659ca19bb": "{count, plural, one {{count} message d'invité attend que vous l'envoyiez ou l'écartiez.} other {{count} messages d'invités attendent que vous les envoyiez ou les écartiez.}}",
+  "ab47f58386924b4f": "Précédent",
+  "02ffa67a182de97e": "Ouvrir le chat",
+  "2f2e4209b9ad7809": "Une petite fenêtre qui reste au-dessus de toutes les apps : les chats qui ont besoin de vous, qui travaillent ou qui sont bloqués, et l'élément épinglé de chaque tableau.",
+  "40da0d1b170856b9": "Widget d'état",
+  "0db0d63ff653a9ab": "Il revient quand un chat démarre ou qu'un élément épinglé a besoin de vous.",
+  "5d9070325263016b": "Le widget clignote jusqu'à ce que vous cliquiez dessus. Partagé avec la barre d'épinglage du tableau.",
+  "3841185bfdfe3b80": "widget bureau toujours au premier plan flottant chats demande une réponse travaille bloqué épinglé",
+  "839ef9606595d7d2": "Accès de Tack sur le bureau",
+  "b7c49bf078c5012b": "Tack dans le widget de bureau, sur un tableau ou sans tableau. Sans tableau, il peut exécuter n'importe quoi sur cet ordinateur ; il demande donc d'abord, sauf en accès complet.",
+  "da158f75d45dac5b": "Tack sur le bureau",
+  "3c1ee9bcc34044e4": "Le modèle de Tack dans le widget de bureau, sur un tableau ou sans tableau. Utilisé à partir de son prochain nouveau chat.",
+  "3363bcaed4b1a10f": "Widget d'état : Basculer"
 }

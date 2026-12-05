@@ -1,0 +1,1687 @@
+<title>Tack Desktop Widget</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<!--
+  Concept for Tack on the desktop: a small always-on-top chat with Tack's avatar, a quick switch
+  between boards, and a "No board" context for quick jobs. Separate from the status widget
+  (desktop-widget-concept.html). Tack's sprites are the app's own, copied from the TACK-ART block of
+  tack-notifications-concept.html (built by build-tack-reference.mjs from tackAvatar.logic.ts).
+  Copy for the board context is BoardAssistant.tsx's own; the desktop behind the widget is a sketch.
+-->
+<style>
+  /* Layout: a prototype bar, a sketched desktop with Tack's chat floating on it, then rules and notes. */
+  :root {
+    --bg: #fcfcfc;
+    --fg: #18181b;
+    --card: #ffffff;
+    --popover: #ffffff;
+    --border: #e4e4e7;
+    --muted: #f4f4f5;
+    --mfg: #6b6b74;
+    --primary: oklch(0.488 0.217 264);
+    --primary-fg: #ffffff;
+    --accent: var(--primary);
+    --success: #10b981;
+    --warning: #f59e0b;
+    --destructive: #ef4444;
+    --desk-a: #c9d3e3;
+    --desk-b: #e6dfd3;
+    --win: #ffffff;
+    --win-bar: #f1f1f3;
+    --code: #3f3f46;
+    --code-dim: #a1a1aa;
+    --shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.08);
+    --sans: -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    --title: var(--sans);
+    --label: var(--sans);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0c0c0c;
+      --fg: #f5f5f5;
+      --card: #1c1c1c;
+      --popover: #1c1c1c;
+      --border: rgba(255, 255, 255, 0.1);
+      --muted: rgba(255, 255, 255, 0.06);
+      --mfg: #a3a3a3;
+      --primary: oklch(0.571 0.21 264);
+      --primary-fg: #ffffff;
+      --desk-a: #1b2232;
+      --desk-b: #2a2420;
+      --win: #141414;
+      --win-bar: #1d1d1d;
+      --code: #d4d4d8;
+      --code-dim: #5b5b63;
+      --shadow: 0 12px 34px -10px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.5);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0c0c0c;
+    --fg: #f5f5f5;
+    --card: #1c1c1c;
+    --popover: #1c1c1c;
+    --border: rgba(255, 255, 255, 0.1);
+    --muted: rgba(255, 255, 255, 0.06);
+    --mfg: #a3a3a3;
+    --primary: oklch(0.571 0.21 264);
+    --primary-fg: #ffffff;
+    --desk-a: #1b2232;
+    --desk-b: #2a2420;
+    --win: #141414;
+    --win-bar: #1d1d1d;
+    --code: #d4d4d8;
+    --code-dim: #5b5b63;
+    --shadow: 0 12px 34px -10px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+  [data-skin="plotter"] {
+    --fg: #1f2a48;
+    --card: #f6efe2;
+    --popover: #f8f2e7;
+    --border: #d2c6b0;
+    --muted: #ebdfc8;
+    --mfg: #545c72;
+    --accent: #c4552d;
+    --primary: #c4552d;
+    --primary-fg: #fbf6ec;
+    --warning: #a87414;
+    --success: #1f2a48;
+    --title: "Iowan Old Style", "Palatino Linotype", "Source Serif 4", Georgia, serif;
+    --label: var(--mono);
+    --shadow: 0 1px 0 rgba(31, 42, 72, 0.16), 0 12px 26px -14px rgba(31, 42, 72, 0.4);
+    color-scheme: light;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.45 var(--sans);
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    text-align: start;
+  }
+  :is(button, [tabindex], input, textarea):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+  h1,
+  h2,
+  p,
+  ul {
+    margin: 0;
+    padding: 0;
+  }
+  ul {
+    list-style: none;
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 18px 64px;
+  }
+  .mfg {
+    color: var(--mfg);
+  }
+  h1 {
+    font-size: 22px;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: 16px;
+    margin: 36px 0 8px;
+    text-wrap: balance;
+  }
+  .lead {
+    color: var(--mfg);
+    max-width: 70ch;
+    margin: 4px 0 14px;
+  }
+  .lead b {
+    color: var(--fg);
+  }
+
+  .proto {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    align-items: center;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    font-size: 12.5px;
+  }
+  .proto .grp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+  .proto .lbl {
+    color: var(--mfg);
+    margin-right: 2px;
+  }
+  .seg {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 9px;
+    background: var(--bg);
+  }
+  .seg[aria-pressed="true"] {
+    border-color: var(--primary);
+    color: var(--primary);
+    font-weight: 600;
+  }
+
+  .stage {
+    position: relative;
+    height: 680px;
+    margin: 12px 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--desk-a), var(--desk-b));
+  }
+  .editor {
+    position: absolute;
+    left: 4%;
+    top: 7%;
+    width: 58%;
+    height: 78%;
+    border-radius: 10px;
+    background: var(--win);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    opacity: 0.92;
+  }
+  .editor .bar {
+    height: 28px;
+    background: var(--win-bar);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    font-size: 11px;
+    color: var(--code-dim);
+  }
+  .editor .bar i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--code-dim);
+    opacity: 0.5;
+  }
+  .editor pre {
+    margin: 0;
+    padding: 12px 14px;
+    font: 11.5px/1.7 var(--mono);
+    color: var(--code);
+    white-space: pre;
+    overflow: hidden;
+  }
+  .editor pre span {
+    color: var(--code-dim);
+  }
+  .taskbar {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 30px;
+    background: color-mix(in oklab, var(--win) 70%, transparent);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .taskbar i {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--code-dim);
+    opacity: 0.45;
+  }
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 44px;
+    translate: -50% 0;
+    max-width: calc(100% - 32px);
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: var(--fg);
+    color: var(--bg);
+    font-size: 12.5px;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+    z-index: 9;
+  }
+  .toast.on {
+    opacity: 1;
+  }
+
+  /* ---------- Tack's widget ---------- */
+  .tw {
+    position: absolute;
+    z-index: 5;
+    font: 13px/1.45 var(--sans);
+    color: var(--fg);
+  }
+  canvas.tack {
+    display: block;
+    image-rendering: pixelated;
+  }
+  .emoji {
+    font-size: 16px;
+    line-height: 1;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: stretch;
+    height: 40px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--popover);
+    box-shadow: var(--shadow);
+  }
+  .grip {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    padding-left: 6px;
+    color: var(--mfg);
+    cursor: grab;
+    touch-action: none;
+  }
+  .grip svg {
+    width: 8px;
+    height: 14px;
+  }
+  .sum {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px 0 2px;
+    border-radius: 0 999px 999px 0;
+  }
+  .sum:hover {
+    background: color-mix(in oklab, var(--fg) 5%, transparent);
+  }
+  .sum .ask {
+    font-weight: 600;
+  }
+  .sum .ctx {
+    font-size: 12px;
+    color: var(--mfg);
+  }
+  .busy {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+  }
+  .busy.wait {
+    background: var(--warning);
+  }
+  .perch {
+    position: absolute;
+    right: 22px;
+    bottom: 100%;
+    margin-bottom: -7px;
+    cursor: pointer;
+  }
+  .card {
+    width: 376px;
+    max-width: calc(100vw - 48px);
+    height: 480px;
+    max-height: calc(100% - 8px);
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--popover);
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 6px 7px 12px;
+    border-bottom: 1px solid var(--border);
+    cursor: grab;
+    touch-action: none;
+  }
+  .head .name {
+    font-weight: 600;
+    font-size: 13.5px;
+    font-family: var(--title);
+  }
+  .ctxbtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--mfg);
+    cursor: pointer;
+    min-width: 0;
+  }
+  .ctxbtn:hover,
+  .ctxbtn[aria-expanded="true"] {
+    background: var(--muted);
+    color: var(--fg);
+  }
+  .ctxbtn span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 150px;
+  }
+  .ctxbtn svg {
+    width: 12px;
+    height: 12px;
+    flex: none;
+  }
+  .sp {
+    flex: 1;
+  }
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    color: var(--mfg);
+    cursor: pointer;
+  }
+  .icon-btn:hover {
+    background: color-mix(in oklab, var(--fg) 7%, transparent);
+    color: var(--fg);
+  }
+  .icon-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .chip {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .chip:hover {
+    background: var(--muted);
+  }
+  .chip[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: color-mix(in oklab, var(--primary) 12%, transparent);
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .chip.none {
+    border-style: dashed;
+  }
+  .chip svg {
+    width: 11px;
+    height: 11px;
+  }
+  .chip .env {
+    font: 10px var(--mono);
+    color: var(--mfg);
+  }
+  .picker {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 44px;
+    z-index: 3;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--popover);
+    box-shadow: var(--shadow);
+    padding: 6px;
+    display: grid;
+    gap: 2px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  .picker input {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--card);
+    padding: 5px 8px;
+    font: inherit;
+    font-size: 12.5px;
+    color: var(--fg);
+    margin-bottom: 4px;
+  }
+  .picker .grp {
+    padding: 6px 8px 2px;
+    font: 600 10.5px var(--label);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--mfg);
+  }
+  .picker button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 12.5px;
+  }
+  .picker button:hover {
+    background: var(--muted);
+  }
+  .picker button svg {
+    width: 13px;
+    height: 13px;
+    flex: none;
+    color: var(--mfg);
+  }
+  .sum canvas {
+    margin: -12px -6px -12px -4px;
+  }
+  .picker button .hint {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--mfg);
+  }
+  .picker button[aria-current="true"] {
+    font-weight: 600;
+  }
+  .body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px;
+    display: grid;
+    align-content: start;
+    gap: 8px;
+  }
+  .b {
+    max-width: 90%;
+    padding: 6px 11px;
+    border-radius: 9px;
+    font-size: 13px;
+  }
+  .b.user {
+    justify-self: end;
+    background: color-mix(in oklab, var(--primary) 15%, transparent);
+  }
+  .b.tack {
+    background: var(--muted);
+  }
+  .b p + p,
+  .b p + ul,
+  .b ul + p {
+    margin-top: 5px;
+  }
+  .b ul {
+    padding-left: 16px;
+    list-style: disc;
+  }
+  .b li + li {
+    margin-top: 2px;
+  }
+  .b code {
+    font: 12px var(--mono);
+    background: color-mix(in oklab, var(--fg) 8%, transparent);
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+  .b .src {
+    display: block;
+    margin-top: 4px;
+    font: 11px var(--mono);
+    color: var(--mfg);
+  }
+  .b .go {
+    display: inline-flex;
+    margin-top: 6px;
+    margin-right: 4px;
+    padding: 1px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 11.5px;
+    background: var(--popover);
+  }
+  .b .go:hover {
+    border-color: var(--primary);
+  }
+  .welcome {
+    display: grid;
+    gap: 8px;
+    padding: 2px 0;
+  }
+  .welcome p {
+    font-size: 13px;
+  }
+  .starters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .starters button {
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 11.5px;
+  }
+  .starters button:hover {
+    background: var(--muted);
+  }
+  .working {
+    font-size: 12px;
+    color: var(--mfg);
+  }
+  .appr {
+    border: 1px solid color-mix(in oklab, var(--warning) 55%, var(--border));
+    border-radius: 9px;
+    padding: 8px 10px;
+    display: grid;
+    gap: 6px;
+    background: color-mix(in oklab, var(--warning) 8%, var(--popover));
+  }
+  .appr .k {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .cmd {
+    margin: 0;
+    font: 12px/1.5 var(--mono);
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .appr .row {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+  }
+  .btn {
+    padding: 2px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--card);
+  }
+  .btn.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-fg);
+  }
+  .compose {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 8px 10px 10px;
+    border-top: 1px solid var(--border);
+  }
+  .compose textarea {
+    flex: 1;
+    min-width: 0;
+    resize: none;
+    height: 34px;
+    max-height: 96px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    padding: 7px 9px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--fg);
+  }
+  .send {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--primary);
+    color: var(--primary-fg);
+    flex: none;
+  }
+  .send[disabled] {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .send svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .rules {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px;
+  }
+  .rules div {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--card);
+    font-size: 13px;
+    color: var(--mfg);
+  }
+  .rules b {
+    display: block;
+    color: var(--fg);
+    margin-bottom: 2px;
+  }
+  .tbl {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12.5px;
+    min-width: 640px;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    color: var(--mfg);
+    font-weight: 500;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  tr:last-child td {
+    border-bottom: 0;
+  }
+  td code,
+  li code {
+    font: 11.5px var(--mono);
+    background: var(--muted);
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+  .notes {
+    display: grid;
+    gap: 6px;
+    max-width: 80ch;
+    color: var(--mfg);
+  }
+  .notes li {
+    padding-left: 14px;
+    position: relative;
+  }
+  .notes li::before {
+    content: "·";
+    position: absolute;
+    left: 3px;
+    color: var(--fg);
+  }
+  .notes b {
+    color: var(--fg);
+  }
+  .kbd {
+    font: 11px var(--mono);
+    padding: 1px 5px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+</style>
+
+<div class="wrap">
+  <h1>Tack desktop widget</h1>
+  <p class="lead">
+    Tack in a small chat that floats over every app, separate from the status widget. The row of
+    chips under its name switches Tack between boards in one click; <b>No board</b> makes it a quick
+    chat with no board or project, for looking something up or a small job. Each board, and No
+    board, keeps its own conversation. Minimize it to a pill with Tack on it; drag it by the pill's
+    grip or the chat's header.
+  </p>
+
+  <div class="proto" role="toolbar" aria-label="Prototype controls">
+    <div class="grp">
+      <span class="lbl">Theme</span>
+      <button class="seg" data-th="system" aria-pressed="true">System</button>
+      <button class="seg" data-th="light">Light</button>
+      <button class="seg" data-th="dark">Dark</button>
+      <button class="seg" data-th="plotter">Plotter</button>
+    </div>
+    <div class="grp">
+      <span class="lbl">Tack's look</span>
+      <button class="seg" data-skin="claude" aria-pressed="true">Claude</button>
+      <button class="seg" data-skin="night">Claude Night</button>
+      <button class="seg" data-skin="emoji">Emoji, no animation</button>
+    </div>
+    <div class="grp">
+      <span class="lbl">Motion</span>
+      <button class="seg" data-motion="full" aria-pressed="true">Full animation</button>
+      <button class="seg" data-motion="calm">Calm: reactions only</button>
+      <button class="seg" data-motion="still">Still</button>
+    </div>
+    <div class="grp">
+      <span class="lbl">What Tack may do</span>
+      <button class="seg" data-access="ask" aria-pressed="true">Asks before each step</button>
+      <button class="seg" data-access="full">Full access</button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="editor" aria-hidden="true">
+      <div class="bar"><i></i><i></i><i></i>&nbsp; pricing.astro — Code</div>
+      <pre><span>  1</span>  ---
+<span>  2</span>  import CompareTable from "../components/CompareTable.astro";
+<span>  3</span>  import { plans } from "../data/plans";
+<span>  4</span>  ---
+<span>  5</span>  &lt;Layout title="Pricing"&gt;
+<span>  6</span>    &lt;h1&gt;Plans for every team&lt;/h1&gt;
+<span>  7</span>    &lt;CompareTable plans={plans} stackBelow="400px" /&gt;
+<span>  8</span>  &lt;/Layout&gt;</pre>
+    </div>
+    <div class="taskbar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="tw" id="tw"></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+  <p class="mfg" style="font-size: 12px">
+    Tack's answers here are canned examples. Try the starters, switch boards with the chips or “All
+    boards”, and minimize it.
+  </p>
+
+  <h2>How it behaves</h2>
+  <div class="rules">
+    <div>
+      <b>Switch boards in one click</b>Under the name sit chips for No board and the three boards
+      you used last. “All boards” lists every board on every connected environment, with a filter; a
+      board picked there joins the chips. Switching never changes what the main window shows.
+    </div>
+    <div>
+      <b>Each context has its own conversation</b>A board's chat is that board's Tack conversation,
+      the same one as on the board, so it carries on in either place. No board has its own. New
+      conversation starts over in the context you are in; Open as a thread opens it in Bearings.
+    </div>
+    <div>
+      <b>No board: a quick Tack</b>No board or project around it: no board tools, just Tack and its
+      model for looking things up, explaining something, or a small job. It asks before each step or
+      acts at once, as “What Tack may do” says.
+    </div>
+    <div>
+      <b>Tack reacts, then rests</b>Tack wakes when the chat opens, moves while it works, and
+      celebrates an answer, then rests on one frame. It never idles on a loop on the desktop,
+      whatever the motion setting, so the window does not repaint while nothing happens. Still and
+      Emoji never move.
+    </div>
+    <div>
+      <b>Minimized</b>A pill with Tack, “Ask Tack” and the context it is in. A green dot while Tack
+      works, amber while it waits for your approval; the pill does not flash. That job belongs to
+      the status widget.
+    </div>
+    <div>
+      <b>Summon it from anywhere</b>A global “Summon Tack” shortcut (no default, set in Keybindings)
+      opens the chat over any app with the cursor in the message box.
+      <span class="kbd">Esc</span> minimizes it again.
+    </div>
+  </div>
+
+  <h2>The two kinds of context</h2>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr>
+          <th>Context</th>
+          <th>Where the conversation lives</th>
+          <th>What Tack can use</th>
+          <th>First words</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>A board</td>
+          <td>
+            That board's Tack thread, in a project of the board's workspace: the one
+            <code>useTackChat</code> keeps under
+            <code>t3.board.assistant:&lt;environment&gt;:&lt;board&gt;</code>
+          </td>
+          <td>The board's tools, its model setting and access setting</td>
+          <td>
+            “I'm Tack. I keep this board pinned together…” with What is in progress?, What is
+            blocked?, What should I pick up next?
+          </td>
+        </tr>
+        <tr>
+          <td>No board</td>
+          <td>
+            A Tack thread in the environment's No project (the scratch project the new-thread picker
+            already offers)
+          </td>
+          <td>No board tools; Tack's model and access setting</td>
+          <td>
+            “I'm Tack. No board here: ask me to look something up or do a quick job.” with three
+            example starters
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Every way in and out</h2>
+  <ul class="notes">
+    <li>
+      <b>Settings › Tack › Where Tack lives:</b> a new “On the desktop” switch next to “On the
+      board”.
+    </li>
+    <li><b>Command palette:</b> “Show Tack on the desktop” and “Hide Tack on the desktop”.</li>
+    <li><b>Keybinding:</b> “Summon Tack”, global, no default chord.</li>
+    <li><b>App menu:</b> View › Tack on the desktop, with a tick when it is on.</li>
+    <li>
+      <b>From the widget:</b> Minimize keeps the pill; “Close” in the pill's right-click menu turns
+      it off. Nothing is lost: the conversations stay as threads.
+    </li>
+  </ul>
+
+  <h2>How it would be built</h2>
+  <ul class="notes">
+    <li>
+      <b>Its own window.</b> A second always-on-top window of the same kind as the status widget,
+      with its own on/off. Both can be on screen; Tack starts bottom right, the status widget top
+      right.
+    </li>
+    <li>
+      <b>The chat runs in the main window.</b> The main window runs <code>useTackChat</code> for the
+      context in the widget and relays its messages over IPC while the chat is open; the widget
+      renders them with the app's markdown and sends typed messages back. Only the open context is
+      followed. To verify: how streaming text crosses IPC without sending whole messages on every
+      token.
+    </li>
+    <li>
+      <b>No board needs a small change.</b> <code>useTackChat</code> takes a board today. No board
+      uses the environment's scratch project, no board id, and its own stored thread, and starts the
+      thread without linking it to a board.
+    </li>
+    <li>
+      <b>Boards to pick from.</b> Every environment whose server has the project board capability,
+      the same list Tack's settings already use. Recent boards are kept on this device.
+    </li>
+    <li>
+      <b>Look.</b> Tack's skin and motion are the shared “Look” settings. The Plotter skin is drawn
+      by the pen as on the board; this preview shows the pixel skins only.
+    </li>
+    <li>
+      <b>Surfaces.</b> Desktop only, like the status widget; Chrome and Edge could host it later
+      through Document Picture-in-Picture. Mobile already has Tack on the board.
+    </li>
+    <li>
+      <b>Copy.</b> The new strings (No board, its welcome and starters, “Ask Tack anything…”, the
+      settings and menu items) are translated into all ten languages.
+    </li>
+  </ul>
+</div>
+
+<script>
+  window.TACK_ART = {
+    cell: { width: 26, height: 20 },
+    strips: {
+      claude: {
+        idle: {
+          fps: 4,
+          frames: 32,
+          palette: ["#D97757", "#1B1A18"],
+          rows: [
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aaaaaaaaaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................abaaaabaaa................abaaaabaaa................abaaaabaaa................aabaaaabaa................aaabaaaaba................aaabaaaaba................aaabaaaaba................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aaaaaaaaaa................aabaaaabaa................aabaaaabaa................aabaaaabaa........",
+            "........aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................abaaaabaaa................abaaaabaaa................abaaaabaaa................aabaaaabaa................aaabaaaaba................aaabaaaaba................aaabaaaaba................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa........",
+            "......aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa......",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "........a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+          ],
+        },
+        wake: {
+          fps: 8,
+          frames: 18,
+          palette: ["#D97757", "#1B1A18"],
+          rows: [
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "........................................................................................................................................a.aaaaaaaaaa.a..............................................................................................................................................................................................................................................................................................................................",
+            "..............................................................................................................a.aaaaaaaaaa.a............a.aabaaaabaa.a..............................................................................................................................................................................................................................................................................................................................",
+            "..............................................................................................................a.aabbaabbaa.a.............aababaababaa.............a.aaaaaaaaaa.a....................................................................................................................................................................................................................................................................................................",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa.........................................aaabbaabbaaa...............aaaaaaaaaa..............a.aabaaaabaa.a........................................aaaaaaaaaa................aaaaaaaaaa.a..............aaaaaaaaaa.a..............aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa.a..............aaaaaaaaaa.a..............aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa................aabbaabbaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa...............aababaababaa...............aaaaaaaaaa................aabaaaabaa................aabaaaabaa.a..............aabaaaabaa.a..............aabaaaabaa.aa.............aabaaaabaa.aa.............aabaaaabaa.a..............aabaaaabaa.a..............aabaaaabaa.aa.............aabaaaabaa.aa.............aabaaaabaa........",
+            "........aabbaabbaa................aabbaabbaa................aabbaabbaa................aabbaabbaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aabaaaabaa................aabaaaabaa................ababaababaa...............ababaababaa...............ababaababaa...............ababaababaa...............ababaababaa...............ababaababaa...............ababaababaa...............ababaababaa...............aabaaaabaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa..............aaaaaaaaaaaaaa..............aabbaabbaa................aaaaaaaaaa................a.a....a.a................aaaaaaaaaa................ababaababa..............aaaaaaaaaaaaaa............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaaaa......",
+            ".......aaaaaaaaaaaa..............aaaaaaaaaaaa...............aaaaaaaaaa................aaaaaaaaaa................a.a....a.a..........................................aaaaaaaaaa..............aaaaaaaaaaaaaa..............aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa...............aaaaaaaaaaaa...................................................................a.a....a.a................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a....................................................................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "........a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a..............................................................................................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+          ],
+        },
+        done: {
+          fps: 8,
+          frames: 8,
+          palette: ["#D97757", "#1B1A18", "#F2C14E", "#FFFFFF"],
+          rows: [
+            "................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................",
+            ".........................................................................d......................................................................................................................................",
+            ".........................................................c..............ddd........d............................................................................................................................",
+            "........................................................ccc..............d........ddd...........................................................................................................................",
+            ".........................................................ca.aaaaaaaaaa.a...........d............................................................................................................................",
+            "................................a.aaaaaaaaaa.a............a.aabaaaabaa.a...........................c............................................................................................................",
+            "................................a.aabaaaabaa.a.............aababaababaa.............a.aaaaaaaaaa.accc...........................................................................................................",
+            ".................................aababaababaa...............aaaaaaaaaa..............a.aabaaaabaa.a.c......................................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa...............aababaababaa...............aaaaaaaaaa................aabaaaabaa................aabaaaabaa................aabaaaabaa........",
+            "........aabaaaabaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aabaaaabaa................ababaababa................ababaababa................aabaaaabaa........",
+            "........aabaaaabaa................aaaaaaaaaa................a.a....a.a................aaaaaaaaaa................ababaababa..............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa......",
+            "......aaaaaaaaaaaaaa..............a.a....a.a..........................................aaaaaaaaaa..............aaaaaaaaaaaaaa..............aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa....................................................................a.a....a.a................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........a.a....a.a....................................................................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "........a.a....a.a..............................................................................................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................",
+          ],
+        },
+        alert: {
+          fps: 4,
+          frames: 4,
+          palette: ["#D97757", "#1B1A18", "#F5A524"],
+          rows: [
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "............cc..................................................cc......................................",
+            "............cc........................cc........................cc........................cc............",
+            "............cc........................cc........................cc........................cc............",
+            "......................................cc..................................................cc............",
+            "............cc..................................................cc......................................",
+            "......................................cc..................................................cc............",
+            "........................................................................................................",
+            "........aaaaaaaaaa..............a.aaaaaaaaaa................aaaaaaaaaa..............a.aaaaaaaaaa........",
+            ".....aa.aabbaabbaa..............a.aabbaabbaa.............aa.aabbaabbaa..............a.aabbaabbaa........",
+            ".......aaabbaabbaa...............aaabbaabbaa...............aaabbaabbaa...............aaabbaabbaa........",
+            "........aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa......",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "........a.a....a.a..................a......a................a.a....a.a..................a......a........",
+            "........................................................................................................",
+            "........................................................................................................",
+          ],
+        },
+      },
+      night: {
+        idle: {
+          fps: 4,
+          frames: 32,
+          palette: ["#9095E0", "#0F1020"],
+          rows: [
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aaaaaaaaaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................abaaaabaaa................abaaaabaaa................abaaaabaaa................aabaaaabaa................aaabaaaaba................aaabaaaaba................aaabaaaaba................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aaaaaaaaaa................aabaaaabaa................aabaaaabaa................aabaaaabaa........",
+            "........aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................abaaaabaaa................abaaaabaaa................abaaaabaaa................aabaaaabaa................aaabaaaaba................aaabaaaaba................aaabaaaaba................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa................aabaaaabaa........",
+            "......aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa......",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "........a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+          ],
+        },
+        wake: {
+          fps: 8,
+          frames: 18,
+          palette: ["#9095E0", "#0F1020"],
+          rows: [
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "........................................................................................................................................a.aaaaaaaaaa.a..............................................................................................................................................................................................................................................................................................................................",
+            "..............................................................................................................a.aaaaaaaaaa.a............a.aabaaaabaa.a..............................................................................................................................................................................................................................................................................................................................",
+            "..............................................................................................................a.aabbaabbaa.a.............aababaababaa.............a.aaaaaaaaaa.a....................................................................................................................................................................................................................................................................................................",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa.........................................aaabbaabbaaa...............aaaaaaaaaa..............a.aabaaaabaa.a........................................aaaaaaaaaa................aaaaaaaaaa.a..............aaaaaaaaaa.a..............aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa.a..............aaaaaaaaaa.a..............aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa................aabbaabbaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa...............aababaababaa...............aaaaaaaaaa................aabaaaabaa................aabaaaabaa.a..............aabaaaabaa.a..............aabaaaabaa.aa.............aabaaaabaa.aa.............aabaaaabaa.a..............aabaaaabaa.a..............aabaaaabaa.aa.............aabaaaabaa.aa.............aabaaaabaa........",
+            "........aabbaabbaa................aabbaabbaa................aabbaabbaa................aabbaabbaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aabaaaabaa................aabaaaabaa................ababaababaa...............ababaababaa...............ababaababaa...............ababaababaa...............ababaababaa...............ababaababaa...............ababaababaa...............ababaababaa...............aabaaaabaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa..............aaaaaaaaaaaaaa..............aabbaabbaa................aaaaaaaaaa................a.a....a.a................aaaaaaaaaa................ababaababa..............aaaaaaaaaaaaaa............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaaaa......",
+            ".......aaaaaaaaaaaa..............aaaaaaaaaaaa...............aaaaaaaaaa................aaaaaaaaaa................a.a....a.a..........................................aaaaaaaaaa..............aaaaaaaaaaaaaa..............aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa...............aaaaaaaaaaaa...................................................................a.a....a.a................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a....................................................................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "........a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a..............................................................................................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+            "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+          ],
+        },
+        done: {
+          fps: 8,
+          frames: 8,
+          palette: ["#9095E0", "#0F1020", "#F2C14E", "#FFFFFF"],
+          rows: [
+            "................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................",
+            ".........................................................................d......................................................................................................................................",
+            ".........................................................c..............ddd........d............................................................................................................................",
+            "........................................................ccc..............d........ddd...........................................................................................................................",
+            ".........................................................ca.aaaaaaaaaa.a...........d............................................................................................................................",
+            "................................a.aaaaaaaaaa.a............a.aabaaaabaa.a...........................c............................................................................................................",
+            "................................a.aabaaaabaa.a.............aababaababaa.............a.aaaaaaaaaa.accc...........................................................................................................",
+            ".................................aababaababaa...............aaaaaaaaaa..............a.aabaaaabaa.a.c......................................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa...............aababaababaa...............aaaaaaaaaa................aabaaaabaa................aabaaaabaa................aabaaaabaa........",
+            "........aabaaaabaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aabaaaabaa................ababaababa................ababaababa................aabaaaabaa........",
+            "........aabaaaabaa................aaaaaaaaaa................a.a....a.a................aaaaaaaaaa................ababaababa..............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa............aaaaaaaaaaaaaa......",
+            "......aaaaaaaaaaaaaa..............a.a....a.a..........................................aaaaaaaaaa..............aaaaaaaaaaaaaa..............aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa....................................................................a.a....a.a................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........a.a....a.a....................................................................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "........a.a....a.a..............................................................................................a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "................................................................................................................................................................................................................",
+            "................................................................................................................................................................................................................",
+          ],
+        },
+        alert: {
+          fps: 4,
+          frames: 4,
+          palette: ["#9095E0", "#0F1020", "#F5A524"],
+          rows: [
+            "........................................................................................................",
+            "........................................................................................................",
+            "........................................................................................................",
+            "............cc..................................................cc......................................",
+            "............cc........................cc........................cc........................cc............",
+            "............cc........................cc........................cc........................cc............",
+            "......................................cc..................................................cc............",
+            "............cc..................................................cc......................................",
+            "......................................cc..................................................cc............",
+            "........................................................................................................",
+            "........aaaaaaaaaa..............a.aaaaaaaaaa................aaaaaaaaaa..............a.aaaaaaaaaa........",
+            ".....aa.aabbaabbaa..............a.aabbaabbaa.............aa.aabbaabbaa..............a.aabbaabbaa........",
+            ".......aaabbaabbaa...............aaabbaabbaa...............aaabbaabbaa...............aaabbaabbaa........",
+            "........aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa..............aaaaaaaaaaaa......",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa................aaaaaaaaaa........",
+            "........a.a....a.a................a.a....a.a................a.a....a.a................a.a....a.a........",
+            "........a.a....a.a..................a......a................a.a....a.a..................a......a........",
+            "........................................................................................................",
+            "........................................................................................................",
+          ],
+        },
+      },
+    },
+  };
+</script>
+<script>
+  const ART = window.TACK_ART;
+  const I = {
+    grip: '<svg viewBox="0 0 8 14" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+    reset:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+    ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+    minus:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>',
+    board:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>',
+    spark:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>',
+  };
+
+  const CTX = [
+    { id: "none", name: "No board", env: "Local" },
+    { id: "bearings", name: "Bearings", env: "Local" },
+    { id: "site", name: "Marketing site", env: "vps" },
+    { id: "evals", name: "Evals", env: "Local" },
+    { id: "docs", name: "Docs site", env: "vps" },
+    { id: "mobile", name: "Bearings Mobile", env: "Local" },
+  ];
+  const BOARD = {
+    bearings: {
+      progress:
+        '<p>In progress on Bearings:</p><ul><li><b>Board dashboard: phases, branches, briefing and notes</b>, task in hand: Branch status on the dashboard (3/5 tasks)</li><li><b>Knowledge search, move-up and item instructions</b>, next H1</li></ul><button class="go" data-go="Board dashboard">Open on the board</button>',
+      blocked:
+        '<p>Two things are held up on Bearings:</p><ul><li><b>GitManager.test.ts hangs on Windows</b> waits on decision D-MX6DLCPO136767.</li><li><b>Checks that have not run</b> has no chat on it; A1 needs an .env with API keys.</li></ul><button class="go" data-go="GitManager.test.ts hangs on Windows">Open the decision</button>',
+      next: '<p>Pick up <b>Outputs on a task</b>: its next step is A2, “See it with a real thread”, and nothing blocks it.</p><button class="go" data-go="Outputs on a task">Open the task</button>',
+    },
+    site: {
+      progress:
+        '<p>In progress on Marketing site:</p><ul><li><b>Hotfix: pricing table on phones</b>, B2 Compare table stacks below 400px (4/7)</li></ul><button class="go" data-go="Hotfix: pricing table on phones">Open on the board</button>',
+      blocked:
+        "<p><b>Pricing copy pass</b> hit its usage limit; it can retry after 14:00. Nothing else is blocked.</p>",
+      next: '<p>After the hotfix: <b>Testimonials strip</b>, step A1 “Collect three quotes”.</p><button class="go" data-go="Testimonials strip">Open the task</button>',
+    },
+  };
+  const generic = (name) => ({
+    progress: `<p>Nothing is being worked on in ${name} right now.</p>`,
+    blocked: `<p>Nothing is blocked on ${name}.</p>`,
+    next: `<p>The first open task on ${name} is ready to pick up.</p>`,
+  });
+  const NONE_STARTERS = [
+    "How do I keep an Electron window above full-screen apps?",
+    "Explain: listen EADDRINUSE :::3773",
+    "Save today's USD to PHP rate as a CSV",
+  ];
+  const BOARD_STARTERS = [
+    "What is in progress?",
+    "What is blocked?",
+    "What should I pick up next?",
+  ];
+
+  const S = {
+    open: true,
+    ctx: "bearings",
+    recent: ["bearings", "site", "evals"],
+    picker: false,
+    filter: "",
+    skin: "claude",
+    motion: "full",
+    access: "ask",
+    busy: false,
+    waiting: null,
+    drafts: {},
+    conv: {
+      bearings: [
+        { role: "user", html: "What is blocked?" },
+        { role: "tack", html: BOARD.bearings.blocked },
+      ],
+    },
+    x: null,
+    y: null,
+  };
+  const stage = document.getElementById("stage"),
+    tw = document.getElementById("tw"),
+    toast = document.getElementById("toast");
+  const esc = (s) =>
+    String(s ?? "").replace(
+      /[&<>"]/g,
+      (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch],
+    );
+  const ctxOf = (id) => CTX.find((c) => c.id === id);
+  const conv = () => (S.conv[S.ctx] ??= []);
+
+  /* ---------- Tack's sprite: one controller, any number of canvases ---------- */
+  const anim = { clip: "idle", frame: 0, loop: false, timer: null };
+  function paint() {
+    if (S.skin === "emoji") return;
+    const strip = ART.strips[S.skin][anim.clip],
+      { width, height } = ART.cell;
+    for (const cv of tw.querySelectorAll("canvas.tack")) {
+      const scale = Number(cv.dataset.scale),
+        ctx = cv.getContext("2d");
+      cv.width = width * scale;
+      cv.height = height * scale;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      for (let y = 0; y < height; y++) {
+        const row = strip.rows[y];
+        for (let x = 0; x < width; x++) {
+          const ch = row[anim.frame * width + x];
+          if (ch === ".") continue;
+          ctx.fillStyle = strip.palette[ch.charCodeAt(0) - 97];
+          ctx.fillRect(x * scale, y * scale, scale, scale);
+        }
+      }
+    }
+  }
+  function rest() {
+    clearInterval(anim.timer);
+    anim.timer = null;
+    anim.clip = "idle";
+    anim.frame = 0;
+    paint();
+  }
+  /* Reactions play once; a loop runs only while Tack works or waits, never at rest. */
+  function play(clip, loop = false) {
+    if (S.skin === "emoji" || S.motion === "still") return rest();
+    if (loop && S.motion === "calm") return rest();
+    clearInterval(anim.timer);
+    anim.clip = clip;
+    anim.frame = 0;
+    anim.loop = loop;
+    paint();
+    const strip = ART.strips[S.skin][clip];
+    anim.timer = setInterval(() => {
+      anim.frame++;
+      if (anim.frame >= strip.frames) {
+        if (anim.loop) anim.frame = 0;
+        else return rest();
+      }
+      paint();
+    }, 1000 / strip.fps);
+  }
+  const avatar = (scale) =>
+    S.skin === "emoji"
+      ? '<span class="emoji" aria-hidden="true">📌</span>'
+      : `<canvas class="tack" data-scale="${scale}" width="${ART.cell.width * scale}" height="${ART.cell.height * scale}" aria-hidden="true"></canvas>`;
+
+  /* ---------- rendering ---------- */
+  function pillHtml() {
+    const c = ctxOf(S.ctx);
+    return `<div class="pill"><span class="grip" data-drag title="Drag to move">${I.grip}</span>
+    <button class="sum" id="sum" aria-label="Ask Tack, ${esc(c.name)}">${avatar(2)}<span class="ask">Ask Tack</span><span class="ctx">${esc(c.name)}</span>
+    ${S.busy || S.waiting ? `<span class="busy${S.waiting ? " wait" : ""}"></span>` : ""}</button></div>`;
+  }
+  function chipsHtml() {
+    const chip = (id) => {
+      const c = ctxOf(id);
+      return `<button class="chip${id === "none" ? " none" : ""}" data-ctx="${id}" aria-pressed="${S.ctx === id}">${id === "none" ? I.spark : I.board}${esc(c.name)}${c.env !== "Local" ? `<span class="env">${esc(c.env)}</span>` : ""}</button>`;
+    };
+    return `<div class="chips" role="toolbar" aria-label="Tack's context">${chip("none")}${S.recent.map(chip).join("")}
+    <button class="chip" id="all" aria-expanded="${S.picker}">All boards ${I.down}</button></div>`;
+  }
+  function pickerHtml() {
+    if (!S.picker) return "";
+    const f = S.filter.trim().toLowerCase();
+    const match = (c) => c.id !== "none" && (!f || c.name.toLowerCase().includes(f));
+    const groups = ["Local", "vps"]
+      .map((env) => {
+        const rows = CTX.filter((c) => c.env === env && match(c));
+        return rows.length
+          ? `<div class="grp">${env}</div>${rows.map((c) => `<button data-ctx="${c.id}" aria-current="${S.ctx === c.id}">${I.board}${esc(c.name)}${S.conv[c.id]?.length ? '<span class="hint">has a conversation</span>' : ""}</button>`).join("")}`
+          : "";
+      })
+      .join("");
+    return `<div class="picker" role="dialog" aria-label="All boards">
+    <input id="filter" placeholder="Find a board" aria-label="Find a board" value="${esc(S.filter)}">
+    <button data-ctx="none" aria-current="${S.ctx === "none"}">${I.spark}No board<span class="hint">a quick chat, no board or project</span></button>
+    ${groups || '<div class="grp">No board matches</div>'}
+  </div>`;
+  }
+  function bodyHtml() {
+    const c = ctxOf(S.ctx),
+      none = S.ctx === "none";
+    let h = "";
+    if (!conv().length) {
+      const starters = none ? NONE_STARTERS : BOARD_STARTERS;
+      h = `<div class="welcome"><p>${
+        none
+          ? "I'm Tack. No board here: ask me to look something up or do a quick job."
+          : "I'm Tack. I keep this board pinned together. Ask me what's on it, or tell me what to find and I'll put it on your screen."
+      }</p>
+      <div class="starters">${starters.map((s) => `<button data-ask="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>`;
+    }
+    h += conv()
+      .map((m) => `<div class="b ${m.role}">${m.role === "user" ? esc(m.html) : m.html}</div>`)
+      .join("");
+    if (S.waiting && S.waiting.ctx === S.ctx)
+      h += `<div class="appr"><span class="k">Tack wants to run</span><pre class="cmd">${esc(S.waiting.cmd)}</pre>
+    <div class="row"><button class="btn" data-appr="decline">Decline</button><button class="btn primary" data-appr="approve">Approve</button></div></div>`;
+    else if (S.busy && S.busy === S.ctx)
+      h += `<p class="working">${none ? "Tack is on it…" : "Tack is checking the board…"}</p>`;
+    return h;
+  }
+  function cardHtml() {
+    const c = ctxOf(S.ctx),
+      none = S.ctx === "none",
+      draft = S.drafts[S.ctx] ?? "";
+    return `${S.skin === "emoji" ? "" : `<div class="perch" id="poke" title="Tack">${avatar(3)}</div>`}
+  <section class="card" aria-label="Tack">
+    <header class="head" data-drag>${S.skin === "emoji" ? avatar(1) : ""}<span class="name">Tack</span>
+      <button class="ctxbtn" id="ctxbtn" aria-expanded="${S.picker}" aria-label="Choose Tack's board"><span>${esc(c.name)}</span>${I.down}</button>
+      <span class="sp"></span>
+      <button class="icon-btn" id="reset" aria-label="New conversation" title="New conversation">${I.reset}</button>
+      <button class="icon-btn" id="thread" aria-label="Open as a thread" title="Open as a thread">${I.ext}</button>
+      <button class="icon-btn" id="min" aria-label="Minimize" title="Minimize">${I.minus}</button>
+    </header>
+    ${chipsHtml()}${pickerHtml()}
+    <div class="body" id="body">${bodyHtml()}</div>
+    <form class="compose" id="compose">
+      <textarea id="msg" rows="1" aria-label="${none ? "Message to Tack" : "Message to the Board Assistant"}" placeholder="${none ? "Ask Tack anything…" : "Ask Tack about this board…"}">${esc(draft)}</textarea>
+      <button class="send" id="send" aria-label="Send" ${draft.trim() ? "" : "disabled"}>${I.up}</button>
+    </form>
+  </section>`;
+  }
+  function render(keepFocus) {
+    const focusMsg = document.activeElement?.id === "msg",
+      focusFilter = document.activeElement?.id === "filter";
+    tw.innerHTML = S.open ? cardHtml() : pillHtml();
+    paint();
+    place();
+    const body = document.getElementById("body");
+    if (body) body.scrollTop = body.scrollHeight;
+    if (focusMsg || keepFocus === "msg") {
+      const m = document.getElementById("msg");
+      if (m) {
+        m.focus();
+        m.setSelectionRange(m.value.length, m.value.length);
+      }
+    }
+    if (focusFilter || keepFocus === "filter") {
+      const f = document.getElementById("filter");
+      f?.focus();
+      f?.setSelectionRange(f.value.length, f.value.length);
+    }
+  }
+  function place() {
+    const r = stage.getBoundingClientRect(),
+      el = tw.firstElementChild?.classList.contains("perch")
+        ? tw.querySelector(".card")
+        : tw.firstElementChild;
+    const w = el?.offsetWidth ?? 200,
+      h = el?.offsetHeight ?? 40;
+    if (S.x === null) {
+      S.x = r.width - 16;
+      S.y = r.height - 46;
+    }
+    // The anchor is the corner nearest the screen edge; the chat and the pill grow away from it.
+    const right = S.x > r.width / 2,
+      bottom = S.y > r.height / 2;
+    let left = right ? S.x - w : S.x,
+      top = bottom ? S.y - h : S.y;
+    left = Math.max(8, Math.min(left, r.width - w - 8));
+    top = Math.max(S.open ? 56 : 8, Math.min(top, r.height - h - 38));
+    tw.style.left = left + "px";
+    tw.style.top = top + "px";
+  }
+  function show(msg) {
+    toast.textContent = msg;
+    toast.classList.add("on");
+    clearTimeout(show.t);
+    show.t = setTimeout(() => toast.classList.remove("on"), 2400);
+  }
+
+  /* ---------- Tack's canned answers ---------- */
+  function answer(ctx, q) {
+    const t = q.toLowerCase();
+    if (ctx === "none") {
+      if (t.includes("electron"))
+        return {
+          html: '<p>Use <code>win.setAlwaysOnTop(true, "screen-saver")</code> so it stays above full-screen windows. On macOS also call <code>win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })</code>.</p><span class="src">electronjs.org › docs › api › browser-window</span>',
+        };
+      if (t.includes("eaddrinuse"))
+        return {
+          html: "<p>Something else is already listening on port <b>3773</b>. Find it with <code>netstat -ano | findstr :3773</code>, then stop that process, or start this one on another port.</p>",
+        };
+      if (/csv|save|run|script|rename|download/.test(t))
+        return {
+          cmd: 'curl -s "https://open.er-api.com/v6/latest/USD" | node -e "…" > usd-php-2026-12-06.csv',
+          html: '<p>Saved <code>usd-php-2026-12-06.csv</code> in your No project folder: 1 USD = 58.71 PHP.</p><button class="go" data-go="usd-php-2026-12-06.csv">Show the file</button>',
+        };
+      return {
+        html: `<p>Here is a short answer to “${esc(q)}”. Ask me to look further or to do something with it.</p>`,
+      };
+    }
+    const b = BOARD[ctx] ?? generic(ctxOf(ctx).name);
+    if (t.includes("progress")) return { html: b.progress };
+    if (t.includes("block")) return { html: b.blocked };
+    if (t.includes("next") || t.includes("pick")) return { html: b.next };
+    return {
+      html: `<p>I searched ${esc(ctxOf(ctx).name)} for “${esc(q)}”: nothing on the board matches. Try a task name or a step id.</p>`,
+    };
+  }
+  function send(q) {
+    q = q.trim();
+    if (!q || S.busy) return;
+    const ctx = S.ctx;
+    S.drafts[ctx] = "";
+    S.conv[ctx] = [...conv(), { role: "user", html: q }];
+    S.busy = ctx;
+    render("msg");
+    play("idle", true);
+    setTimeout(() => {
+      const a = answer(ctx, q);
+      if (a.cmd && S.access === "ask") {
+        S.waiting = { ctx, cmd: a.cmd, html: a.html };
+        S.busy = false;
+        render();
+        play("alert", true);
+        return;
+      }
+      S.busy = false;
+      S.conv[ctx] = [
+        ...S.conv[ctx],
+        {
+          role: "tack",
+          html: (a.cmd ? `<span class="src">ran ${esc(a.cmd)}</span>` : "") + a.html,
+        },
+      ];
+      render();
+      play("done");
+    }, 1300);
+  }
+  function switchCtx(id) {
+    S.ctx = id;
+    S.picker = false;
+    S.filter = "";
+    if (id !== "none" && !S.recent.includes(id)) S.recent = [id, ...S.recent].slice(0, 3);
+    render();
+    play("wake");
+  }
+
+  tw.addEventListener("click", (e) => {
+    const t = e.target.closest("button, #poke");
+    if (!t) return;
+    if (t.id === "sum") {
+      S.open = true;
+      render("msg");
+      play("wake");
+      return;
+    }
+    if (t.id === "min") {
+      S.open = false;
+      S.picker = false;
+      render();
+      return;
+    }
+    if (t.id === "poke") {
+      play("done");
+      return;
+    }
+    if (t.id === "ctxbtn" || t.id === "all") {
+      S.picker = !S.picker;
+      S.filter = "";
+      render(S.picker ? "filter" : undefined);
+      return;
+    }
+    if (t.dataset.ctx) {
+      switchCtx(t.dataset.ctx);
+      return;
+    }
+    if (t.id === "reset") {
+      S.conv[S.ctx] = [];
+      if (S.waiting?.ctx === S.ctx) S.waiting = null;
+      render();
+      return;
+    }
+    if (t.id === "thread") {
+      show(`Bearings opens “Tack · ${ctxOf(S.ctx).name}” as a thread.`);
+      return;
+    }
+    if (t.dataset.ask) {
+      send(t.dataset.ask);
+      return;
+    }
+    if (t.dataset.appr) {
+      const w = S.waiting;
+      S.waiting = null;
+      S.conv[w.ctx] = [
+        ...S.conv[w.ctx],
+        {
+          role: "tack",
+          html:
+            t.dataset.appr === "approve"
+              ? `<span class="src">ran ${esc(w.cmd)}</span>${w.html}`
+              : "<p>All right, I left it. Tell me if you want it done another way.</p>",
+        },
+      ];
+      render();
+      play(t.dataset.appr === "approve" ? "done" : "wake");
+      return;
+    }
+    if (t.dataset.go) {
+      show(`Bearings comes forward on “${t.dataset.go}”.`);
+      return;
+    }
+  });
+  tw.addEventListener("submit", (e) => {
+    e.preventDefault();
+    send(S.drafts[S.ctx] ?? "");
+  });
+  tw.addEventListener("input", (e) => {
+    if (e.target.id === "msg") {
+      S.drafts[S.ctx] = e.target.value;
+      document.getElementById("send").disabled = !e.target.value.trim();
+    }
+    if (e.target.id === "filter") {
+      S.filter = e.target.value;
+      render("filter");
+    }
+  });
+  tw.addEventListener("keydown", (e) => {
+    if (e.target.id === "msg" && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      send(S.drafts[S.ctx] ?? "");
+    }
+    if (e.target.id === "filter" && e.key === "Enter") {
+      tw.querySelector('.picker [data-ctx]:not([data-ctx="none"])')?.click();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (S.picker) {
+      S.picker = false;
+      render();
+    } else if (S.open) {
+      S.open = false;
+      render();
+    }
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (S.picker && !e.target.closest(".picker, #ctxbtn, #all")) {
+      S.picker = false;
+      render();
+    }
+  });
+
+  let drag = null;
+  tw.addEventListener("pointerdown", (e) => {
+    const h = e.target.closest("[data-drag]");
+    if (!h || (e.target.closest("button:not(.grip)") && !e.target.closest(".grip"))) return;
+    e.preventDefault();
+    drag = { sx: e.clientX, sy: e.clientY, x: S.x, y: S.y };
+    h.setPointerCapture(e.pointerId);
+  });
+  tw.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const r = stage.getBoundingClientRect();
+    S.x = Math.max(0, Math.min(r.width, drag.x + e.clientX - drag.sx));
+    S.y = Math.max(0, Math.min(r.height, drag.y + e.clientY - drag.sy));
+    place();
+  });
+  tw.addEventListener("pointerup", () => {
+    drag = null;
+  });
+
+  const pressed = (attr, v) =>
+    document
+      .querySelectorAll(`.proto [${attr}]`)
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.getAttribute(attr) === v)));
+  document.querySelectorAll("[data-th]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const th = b.dataset.th;
+      pressed("data-th", th);
+      if (th === "plotter") {
+        document.documentElement.removeAttribute("data-theme");
+        tw.dataset.skin = "plotter";
+      } else {
+        delete tw.dataset.skin;
+        th === "system"
+          ? document.documentElement.removeAttribute("data-theme")
+          : document.documentElement.setAttribute("data-theme", th);
+      }
+    }),
+  );
+  document.querySelectorAll(".proto [data-skin]").forEach((b) =>
+    b.addEventListener("click", () => {
+      S.skin = b.dataset.skin;
+      pressed("data-skin", S.skin);
+      rest();
+      render();
+      play("wake");
+    }),
+  );
+  document.querySelectorAll("[data-motion]").forEach((b) =>
+    b.addEventListener("click", () => {
+      S.motion = b.dataset.motion;
+      pressed("data-motion", S.motion);
+      rest();
+      play("wake");
+    }),
+  );
+  document.querySelectorAll("[data-access]").forEach((b) =>
+    b.addEventListener("click", () => {
+      S.access = b.dataset.access;
+      pressed("data-access", S.access);
+    }),
+  );
+  window.addEventListener("resize", place);
+  render();
+  play("wake");
+</script>

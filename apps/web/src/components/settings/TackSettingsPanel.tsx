@@ -14,6 +14,7 @@ import { usePinCatch } from "~/components/board/BoardPinBar";
 import { useStarReviewOff } from "~/components/board/BoardTree";
 import { useTackPlace, useTackShowMode } from "~/components/board/BoardTack";
 import {
+  DEFAULT_TACK_ACCESS,
   type TackAccess,
   type TackModelRole,
   useBoardPanelOpen,
@@ -22,6 +23,7 @@ import {
   useTackModels,
 } from "~/components/board/tackSettings";
 import { useTaskTackSize } from "~/components/board/useTaskChat";
+import { isElectron } from "~/env";
 import { useEnvironmentProviders, useEnvironments } from "~/state/environments";
 
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -274,6 +276,20 @@ export function TackSettingsPanel() {
             options={accesses}
           />,
         )}
+        {isElectron
+          ? row(
+              gt("Desktop Tack access"),
+              gt(
+                "Tack in the desktop widget, on a board or with no board. With no board it can run anything on this computer, so it asks first unless set to full access.",
+              ),
+              <Choice
+                label={gt("Desktop Tack access")}
+                value={access.desktop ?? DEFAULT_TACK_ACCESS.desktop}
+                onChange={(desktop) => setAccess({ ...access, desktop })}
+                options={accesses}
+              />,
+            )
+          : null}
       </SettingsSection>
 
       <SettingsSection id="tack-look" title={gt("Look")}>
@@ -452,6 +468,21 @@ export function TackSettingsPanel() {
                 options={options}
               />,
             )}
+            {isElectron
+              ? row(
+                  gt("Tack on the desktop"),
+                  gt(
+                    "The model for Tack in the desktop widget, on a board or with no board. Used from its next new chat.",
+                  ),
+                  <Choice
+                    wide
+                    label={gt("Tack on the desktop")}
+                    value={valueOf("desktop")}
+                    onChange={choose("desktop")}
+                    options={options}
+                  />,
+                )
+              : null}
             <BriefingModelRow
               environmentId={environment.environmentId}
               providers={providersByEnvironment.get(environment.environmentId) ?? []}

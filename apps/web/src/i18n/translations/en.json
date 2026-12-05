@@ -3284,10 +3284,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "on the computer that opened this page"
-      ]
+      "c": [" ", "on the computer that opened this page"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3299,10 +3296,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· whoever runs it gets this access"
-      ]
+      "c": [" ", "· whoever runs it gets this access"]
     }
   ],
   "c54cc9c75db9dc58": "Only approve a sign-in you just started.",
@@ -13816,5 +13810,42 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "4782e782e61e3096": "Hide the status widget",
+  "5bf13ff30dcec977": "Show the status widget",
+  "7f8cb8174c6d288f": "Next",
+  "54638a0e496a97bf": "{count, plural, one {{count} guest message} other {{count} guest messages}}",
+  "87cc626b8834f0a7": "on another chat",
+  "3d40faa5e146e458": "on background work",
+  "e657f3c4ea922908": "Retry after {time}",
+  "2f035ab0520c7a86": "now",
+  "d4b90e93332d4587": "{count}h",
+  "334761ed4b4f03e1": "Drag to move",
+  "d163d9570c4d9bb2": "Chats and pins",
+  "aa96f76376515de3": "All quiet",
+  "16c7399e366bb4fa": "Reply",
+  "d2858f4c5f79d834": "No chats are working, waiting on you or blocked.",
+  "fb350b8c1c6b5b7d": "Widget settings",
+  "4ed3b066b775fd4c": "Open the app",
+  "db7c5180cab1f333": "Hide when all is quiet",
+  "50945d6ef3c81268": "Close widget",
+  "2865d6331487fe21": "Open the chat to see what it asks.",
+  "a29bece37a0da2be": "{index} of {total}",
+  "258946ae98c11cea": "Your own answer",
+  "735fa8731e0670ae": "Submit",
+  "455aabf5ecd3bb04": "The plan is ready. Reply to change it, or open it to read it.",
+  "36fd1403dd4d2143": "Reply to change the plan",
+  "1bd92fb659ca19bb": "{count, plural, one {{count} guest message is waiting for you to send or dismiss.} other {{count} guest messages are waiting for you to send or dismiss.}}",
+  "ab47f58386924b4f": "Previous",
+  "02ffa67a182de97e": "Open the chat",
+  "2f2e4209b9ad7809": "A small window that stays on top of every app: chats that need you, are working or are blocked, and each board's pinned item.",
+  "40da0d1b170856b9": "Status widget",
+  "0db0d63ff653a9ab": "It comes back when a chat starts or a pinned item needs you.",
+  "5d9070325263016b": "The widget flashes until you click it. Shared with the board's Pin bar.",
+  "3841185bfdfe3b80": "desktop widget always on top floating chats needs input working blocked pinned",
+  "839ef9606595d7d2": "Desktop Tack access",
+  "b7c49bf078c5012b": "Tack in the desktop widget, on a board or with no board. With no board it can run anything on this computer, so it asks first unless set to full access.",
+  "da158f75d45dac5b": "Tack on the desktop",
+  "3c1ee9bcc34044e4": "The model for Tack in the desktop widget, on a board or with no board. Used from its next new chat.",
+  "3363bcaed4b1a10f": "Status widget: Toggle"
 }

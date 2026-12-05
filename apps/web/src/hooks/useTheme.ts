@@ -391,7 +391,9 @@ function syncDesktopTheme(
   );
 }
 
-if (typeof document !== "undefined" && typeof window !== "undefined") {
+// A desktop widget window copies the main window's theme instead: resolving one here would
+// connect it to a server.
+if (typeof document !== "undefined" && typeof window !== "undefined" && !window.desktopWidget) {
   applyTheme(getStored());
 }
 

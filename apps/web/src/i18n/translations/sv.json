@@ -3284,10 +3284,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "på datorn som öppnade den här sidan"
-      ]
+      "c": [" ", "på datorn som öppnade den här sidan"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3299,10 +3296,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· den som kör den får den här åtkomsten"
-      ]
+      "c": [" ", "· den som kör den får den här åtkomsten"]
     }
   ],
   "c54cc9c75db9dc58": "Godkänn bara en inloggning som du själv precis har startat.",
@@ -13815,5 +13809,42 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
+  "4782e782e61e3096": "Dölj statuswidgeten",
+  "5bf13ff30dcec977": "Visa statuswidgeten",
+  "7f8cb8174c6d288f": "Nästa",
+  "54638a0e496a97bf": "{count, plural, one {{count} gästmeddelande} other {{count} gästmeddelanden}}",
+  "87cc626b8834f0a7": "väntar på en annan chatt",
+  "3d40faa5e146e458": "väntar på bakgrundsarbete",
+  "e657f3c4ea922908": "Försök igen efter {time}",
+  "2f035ab0520c7a86": "nu",
+  "d4b90e93332d4587": "{count} h",
+  "334761ed4b4f03e1": "Dra för att flytta",
+  "d163d9570c4d9bb2": "Chattar och fästa",
+  "aa96f76376515de3": "Allt är lugnt",
+  "16c7399e366bb4fa": "Svara",
+  "d2858f4c5f79d834": "Inga chattar arbetar, väntar på dig eller är blockerade.",
+  "fb350b8c1c6b5b7d": "Widgetinställningar",
+  "4ed3b066b775fd4c": "Öppna appen",
+  "db7c5180cab1f333": "Dölj när allt är lugnt",
+  "50945d6ef3c81268": "Stäng widgeten",
+  "2865d6331487fe21": "Öppna chatten för att se vad den frågar.",
+  "a29bece37a0da2be": "{index} av {total}",
+  "258946ae98c11cea": "Ditt eget svar",
+  "735fa8731e0670ae": "Skicka",
+  "455aabf5ecd3bb04": "Planen är klar. Svara för att ändra den, eller öppna den för att läsa den.",
+  "36fd1403dd4d2143": "Svara för att ändra planen",
+  "1bd92fb659ca19bb": "{count, plural, one {{count} gästmeddelande väntar på att du skickar eller avfärdar det.} other {{count} gästmeddelanden väntar på att du skickar eller avfärdar dem.}}",
+  "ab47f58386924b4f": "Föregående",
+  "02ffa67a182de97e": "Öppna chatten",
+  "2f2e4209b9ad7809": "Ett litet fönster som ligger över alla appar: chattar som behöver dig, arbetar eller är blockerade, och varje tavlas fästa objekt.",
+  "40da0d1b170856b9": "Statuswidget",
+  "0db0d63ff653a9ab": "Den kommer tillbaka när en chatt startar eller ett fäst objekt behöver dig.",
+  "5d9070325263016b": "Widgeten blinkar tills du klickar på den. Delas med tavlans fästfält.",
+  "3841185bfdfe3b80": "skrivbord widget alltid överst flytande chattar behöver svar arbetar blockerad fäst",
+  "839ef9606595d7d2": "Åtkomst för Tack på skrivbordet",
+  "b7c49bf078c5012b": "Tack i skrivbordswidgeten, på en tavla eller utan tavla. Utan tavla kan den köra vad som helst på den här datorn, så den frågar först om den inte har full åtkomst.",
+  "da158f75d45dac5b": "Tack på skrivbordet",
+  "3c1ee9bcc34044e4": "Modellen för Tack i skrivbordswidgeten, på en tavla eller utan tavla. Används från dess nästa nya chatt.",
+  "3363bcaed4b1a10f": "Statuswidget: Växla"
 }

@@ -3285,10 +3285,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "auf dem Computer, der diese Seite geöffnet hat"
-      ]
+      "c": [" ", "auf dem Computer, der diese Seite geöffnet hat"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3300,10 +3297,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· wer es ausführt, erhält diesen Zugriff"
-      ]
+      "c": [" ", "· wer es ausführt, erhält diesen Zugriff"]
     }
   ],
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
@@ -13808,5 +13802,42 @@
   "27d76249d09eb69f": "Review-Leitfaden bereit",
   "faa3bb26abb39c93": "Review-Leitfaden fehlgeschlagen",
   "b7df38b7d8792d78": "Leitfaden öffnen",
-  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden"
+  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
+  "4782e782e61e3096": "Status-Widget ausblenden",
+  "5bf13ff30dcec977": "Status-Widget anzeigen",
+  "7f8cb8174c6d288f": "Weiter",
+  "54638a0e496a97bf": "{count, plural, one {{count} Gastnachricht} other {{count} Gastnachrichten}}",
+  "87cc626b8834f0a7": "wartet auf einen anderen Chat",
+  "3d40faa5e146e458": "wartet auf Hintergrundarbeit",
+  "e657f3c4ea922908": "Erneut versuchen nach {time}",
+  "2f035ab0520c7a86": "jetzt",
+  "d4b90e93332d4587": "{count} Std.",
+  "334761ed4b4f03e1": "Zum Verschieben ziehen",
+  "d163d9570c4d9bb2": "Chats und Anheftungen",
+  "aa96f76376515de3": "Alles ruhig",
+  "16c7399e366bb4fa": "Antworten",
+  "d2858f4c5f79d834": "Keine Chats arbeiten, warten auf dich oder sind blockiert.",
+  "fb350b8c1c6b5b7d": "Widget-Einstellungen",
+  "4ed3b066b775fd4c": "App öffnen",
+  "db7c5180cab1f333": "Ausblenden, wenn alles ruhig ist",
+  "50945d6ef3c81268": "Widget schließen",
+  "2865d6331487fe21": "Öffne den Chat, um zu sehen, was er fragt.",
+  "a29bece37a0da2be": "{index} von {total}",
+  "258946ae98c11cea": "Deine eigene Antwort",
+  "735fa8731e0670ae": "Senden",
+  "455aabf5ecd3bb04": "Der Plan ist fertig. Antworte, um ihn zu ändern, oder öffne ihn zum Lesen.",
+  "36fd1403dd4d2143": "Antworten, um den Plan zu ändern",
+  "1bd92fb659ca19bb": "{count, plural, one {{count} Gastnachricht wartet darauf, dass du sie sendest oder verwirfst.} other {{count} Gastnachrichten warten darauf, dass du sie sendest oder verwirfst.}}",
+  "ab47f58386924b4f": "Zurück",
+  "02ffa67a182de97e": "Chat öffnen",
+  "2f2e4209b9ad7809": "Ein kleines Fenster, das über allen Apps bleibt: Chats, die dich brauchen, arbeiten oder blockiert sind, und das angeheftete Element jedes Boards.",
+  "40da0d1b170856b9": "Status-Widget",
+  "0db0d63ff653a9ab": "Es kommt zurück, wenn ein Chat startet oder ein angeheftetes Element dich braucht.",
+  "5d9070325263016b": "Das Widget blinkt, bis du es anklickst. Gemeinsam mit der Pin-Leiste des Boards.",
+  "3841185bfdfe3b80": "Desktop Widget immer im Vordergrund schwebend Chats braucht Eingabe arbeitet blockiert angeheftet",
+  "839ef9606595d7d2": "Zugriff von Tack auf dem Desktop",
+  "b7c49bf078c5012b": "Tack im Desktop-Widget, auf einem Board oder ohne Board. Ohne Board kann es alles auf diesem Computer ausführen, daher fragt es zuerst, außer bei vollem Zugriff.",
+  "da158f75d45dac5b": "Tack auf dem Desktop",
+  "3c1ee9bcc34044e4": "Das Modell für Tack im Desktop-Widget, auf einem Board oder ohne Board. Gilt ab seinem nächsten neuen Chat.",
+  "3363bcaed4b1a10f": "Status-Widget: Umschalten"
 }

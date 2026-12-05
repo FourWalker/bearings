@@ -1109,7 +1109,55 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+/** Project Board fork: the always-on-top desktop widgets, each its own small window. */
+export type DesktopWidgetKind = "status" | "tack";
+export const DESKTOP_WIDGET_KINDS: ReadonlyArray<DesktopWidgetKind> = ["status", "tack"];
+
+export interface DesktopWidgetPosition {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Where a widget sits on its display: it grows away from the nearest screen edges. */
+export interface DesktopWidgetPlacement {
+  readonly up: boolean;
+  readonly right: boolean;
+}
+
+/** What happened in a widget, relayed to the main window, which owns every widget's state. */
+export type DesktopWidgetEvent =
+  | { readonly kind: DesktopWidgetKind; readonly type: "action"; readonly action: unknown }
+  | {
+      readonly kind: DesktopWidgetKind;
+      readonly type: "moved";
+      readonly position: DesktopWidgetPosition;
+    }
+  | { readonly kind: DesktopWidgetKind; readonly type: "closed" };
+
+/** The main window's side: it opens the widgets, feeds them and hears what was done there. */
+export interface DesktopWidgetsBridge {
+  show: (kind: DesktopWidgetKind, position: DesktopWidgetPosition | null) => void;
+  hide: (kind: DesktopWidgetKind) => void;
+  /** The widget's whole state; it shows nothing it is not sent. */
+  publish: (kind: DesktopWidgetKind, state: unknown) => void;
+  onEvent: (listener: (event: DesktopWidgetEvent) => void) => () => void;
+}
+
+/** The widget window's side (`window.desktopWidget`), from its own small preload. */
+export interface DesktopWidgetHostBridge {
+  readonly kind: DesktopWidgetKind;
+  onState: (listener: (state: unknown) => void) => () => void;
+  onPlacement: (listener: (placement: DesktopWidgetPlacement) => void) => () => void;
+  /** An action for the main window; `focusMain` brings the main window forward with it. */
+  send: (action: unknown, options?: { readonly focusMain?: boolean }) => void;
+  /** The size the widget's content needs; the window grows away from the nearest edges. */
+  resize: (size: { readonly width: number; readonly height: number }) => void;
+  close: () => void;
+}
+
 export interface DesktopBridge {
+  /** Absent before the desktop widgets shipped. */
+  widgets?: DesktopWidgetsBridge;
   getAppBranding: () => DesktopAppBranding | null;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
   /** `null` until the desktop host has read the login shell's environment; ask again later. */

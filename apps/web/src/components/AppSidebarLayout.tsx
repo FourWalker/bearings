@@ -13,6 +13,7 @@ import { useLocation, useRouter, type AnyRouter } from "@tanstack/react-router";
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { isElectron } from "../env";
+import { DesktopWidgetHost, toggleStatusWidget } from "./desktopWidget/DesktopWidgetHost";
 import {
   releaseThreadUndoShortcut,
   threadUndoClaimsShortcut,
@@ -369,6 +370,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
     window.addEventListener("keydown", onKeyDown, true);
     const unsubscribe = window.desktopBridge?.onMenuAction((action) => {
       if (action === "sidebar.toggle") toggleSidebar();
+      if (action === "widget.toggleStatus") toggleStatusWidget();
     });
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
@@ -472,6 +474,7 @@ export function AppSidebarLayout({
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
       >
+        {isElectron ? <DesktopWidgetHost /> : null}
         {showSidebar ? (
           <>
             <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />

@@ -3284,10 +3284,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "en el ordenador que abrió esta página"
-      ]
+      "c": [" ", "en el ordenador que abrió esta página"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3299,10 +3296,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· quien lo ejecute obtiene este acceso"
-      ]
+      "c": [" ", "· quien lo ejecute obtiene este acceso"]
     }
   ],
   "c54cc9c75db9dc58": "Aprueba solo un inicio de sesión que acabes de iniciar.",
@@ -13803,5 +13797,42 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "4782e782e61e3096": "Ocultar el widget de estado",
+  "5bf13ff30dcec977": "Mostrar el widget de estado",
+  "7f8cb8174c6d288f": "Siguiente",
+  "54638a0e496a97bf": "{count, plural, one {{count} mensaje de invitado} other {{count} mensajes de invitados}}",
+  "87cc626b8834f0a7": "esperando otro chat",
+  "3d40faa5e146e458": "esperando trabajo en segundo plano",
+  "e657f3c4ea922908": "Reintentar después de {time}",
+  "2f035ab0520c7a86": "ahora",
+  "d4b90e93332d4587": "{count} h",
+  "334761ed4b4f03e1": "Arrastra para mover",
+  "d163d9570c4d9bb2": "Chats y fijados",
+  "aa96f76376515de3": "Todo tranquilo",
+  "16c7399e366bb4fa": "Responder",
+  "d2858f4c5f79d834": "Ningún chat está trabajando, esperándote o bloqueado.",
+  "fb350b8c1c6b5b7d": "Ajustes del widget",
+  "4ed3b066b775fd4c": "Abrir la app",
+  "db7c5180cab1f333": "Ocultar cuando todo esté tranquilo",
+  "50945d6ef3c81268": "Cerrar widget",
+  "2865d6331487fe21": "Abre el chat para ver qué pregunta.",
+  "a29bece37a0da2be": "{index} de {total}",
+  "258946ae98c11cea": "Tu propia respuesta",
+  "735fa8731e0670ae": "Enviar",
+  "455aabf5ecd3bb04": "El plan está listo. Responde para cambiarlo o ábrelo para leerlo.",
+  "36fd1403dd4d2143": "Responder para cambiar el plan",
+  "1bd92fb659ca19bb": "{count, plural, one {{count} mensaje de invitado espera que lo envíes o lo descartes.} other {{count} mensajes de invitados esperan que los envíes o los descartes.}}",
+  "ab47f58386924b4f": "Anterior",
+  "02ffa67a182de97e": "Abrir el chat",
+  "2f2e4209b9ad7809": "Una ventana pequeña que se queda encima de todas las apps: chats que te necesitan, están trabajando o están bloqueados, y el elemento fijado de cada tablero.",
+  "40da0d1b170856b9": "Widget de estado",
+  "0db0d63ff653a9ab": "Vuelve cuando empieza un chat o un elemento fijado te necesita.",
+  "5d9070325263016b": "El widget parpadea hasta que haces clic en él. Compartido con la barra de fijado del tablero.",
+  "3841185bfdfe3b80": "widget escritorio siempre encima flotante chats necesita respuesta trabajando bloqueado fijado",
+  "839ef9606595d7d2": "Acceso de Tack en el escritorio",
+  "b7c49bf078c5012b": "Tack en el widget de escritorio, en un tablero o sin tablero. Sin tablero puede ejecutar cualquier cosa en este equipo, así que pregunta primero salvo que tenga acceso total.",
+  "da158f75d45dac5b": "Tack en el escritorio",
+  "3c1ee9bcc34044e4": "El modelo de Tack en el widget de escritorio, en un tablero o sin tablero. Se usa desde su próximo chat nuevo.",
+  "3363bcaed4b1a10f": "Widget de estado: Alternar"
 }

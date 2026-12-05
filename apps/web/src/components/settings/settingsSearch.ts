@@ -1000,6 +1000,15 @@ export const SETTINGS_SEARCH_ITEMS = [
     desktopOnly: true,
   },
   {
+    id: "desktop-status-widget",
+    title: msg("Status widget"),
+    to: "/settings/general",
+    searchTerms: [
+      msg("desktop widget always on top floating chats needs input working blocked pinned"),
+    ],
+    desktopOnly: true,
+  },
+  {
     id: "text-generation-model",
     title: msg("Text generation model"),
     to: "/settings/threads",

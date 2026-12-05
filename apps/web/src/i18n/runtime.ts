@@ -70,6 +70,20 @@ function applyLanguageSetting(): void {
   void whenLocaleReady();
 }
 
+/**
+ * Project Board fork: a desktop widget window has no settings of its own (reading them would open
+ * a server connection). It starts GT without saving and follows the language the main window sends.
+ */
+export function startWidgetI18n(language: string): void {
+  initializeI18n(() => undefined);
+  followWidgetLanguage(language);
+}
+
+export function followWidgetLanguage(language: string): void {
+  requestedLocale = resolveWebLocaleSelection(language, navigator.languages);
+  void whenLocaleReady();
+}
+
 /** GT's own locale setters write the saved setting, which stays the only source of truth. */
 export function persistGTLocale(locale: string): void {
   void updateClientSettings({ language: locale });

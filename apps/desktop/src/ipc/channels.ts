@@ -155,3 +155,15 @@ export const COMPLETE_LEGACY_LOCAL_STORAGE_CHANNEL = "desktop:complete-legacy-lo
 export const RESTART_AUDIO_SERVICE_CHANNEL = "desktop:restart-audio-service";
 
 export const START_FILE_DRAG_CHANNEL = "desktop:start-file-drag";
+
+// Project Board fork: desktop widgets. Fire-and-forget; the widgets service checks each sender.
+export const WIDGET_SHOW_CHANNEL = "desktop:widget-show";
+export const WIDGET_HIDE_CHANNEL = "desktop:widget-hide";
+export const WIDGET_PUBLISH_CHANNEL = "desktop:widget-publish";
+export const WIDGET_EVENT_CHANNEL = "desktop:widget-event";
+export const WIDGET_STATE_CHANNEL = "desktop:widget-state";
+export const WIDGET_PLACEMENT_CHANNEL = "desktop:widget-placement";
+export const WIDGET_READY_CHANNEL = "desktop:widget-ready";
+export const WIDGET_SEND_CHANNEL = "desktop:widget-send";
+export const WIDGET_RESIZE_CHANNEL = "desktop:widget-resize";
+export const WIDGET_CLOSE_CHANNEL = "desktop:widget-close";

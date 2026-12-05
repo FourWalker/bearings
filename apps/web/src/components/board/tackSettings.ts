@@ -26,8 +26,8 @@ export function useBoardPanelOpen() {
   return useLocalStorage<boolean, boolean>("t3.board.panel.open", true, Schema.Boolean);
 }
 
-/** board: Tack on the board. task: Tack inside an open task or module. */
-export type TackModelRole = "board" | "task";
+/** board: Tack on the board. task: Tack inside an open task or module. desktop: the desktop widget. */
+export type TackModelRole = "board" | "task" | "desktop";
 
 const TACK_ACCESS = ["ask", "full"] as const;
 /** How far Tack's thread may act without asking: every step approved, or full access. */
@@ -35,10 +35,14 @@ export type TackAccess = (typeof TACK_ACCESS)[number];
 const AccessSchema = Schema.Struct({
   board: Schema.Literals(TACK_ACCESS),
   task: Schema.Literals(TACK_ACCESS),
+  // Optional: values stored before the desktop widget have no such key.
+  desktop: Schema.optional(Schema.Literals(TACK_ACCESS)),
 });
 const ACCESS_KEY = "t3.board.assistant.access";
-// Tack on the board answers and shows; Tack in a task is there to do the task's work.
-const DEFAULT_ACCESS: typeof AccessSchema.Type = { board: "ask", task: "full" };
+// Tack on the board answers and shows; Tack in a task is there to do the task's work. The desktop
+// widget can run anything outside a board, so it asks first.
+export const DEFAULT_TACK_ACCESS = { board: "ask", task: "full", desktop: "ask" } as const;
+const DEFAULT_ACCESS: typeof AccessSchema.Type = DEFAULT_TACK_ACCESS;
 const decodeAccess = Schema.decodeUnknownSync(AccessSchema);
 
 export function useTackAccess() {
@@ -52,17 +56,17 @@ const tackRuntimeMode = (access: TackAccess): RuntimeMode =>
 export function readTackRuntimeMode(role: TackModelRole): RuntimeMode {
   try {
     const stored = window.localStorage.getItem(ACCESS_KEY);
-    return tackRuntimeMode(
-      (stored === null ? DEFAULT_ACCESS : decodeAccess(JSON.parse(stored)))[role],
-    );
+    const access = stored === null ? DEFAULT_ACCESS : decodeAccess(JSON.parse(stored));
+    return tackRuntimeMode(access[role] ?? DEFAULT_TACK_ACCESS[role]);
   } catch {
-    return tackRuntimeMode(DEFAULT_ACCESS[role]);
+    return tackRuntimeMode(DEFAULT_TACK_ACCESS[role]);
   }
 }
 const Pick = Schema.Struct({ instanceId: Schema.String, model: Schema.String });
 const Picks = Schema.Struct({
   board: Schema.optional(Schema.NullOr(Pick)),
   task: Schema.optional(Schema.NullOr(Pick)),
+  desktop: Schema.optional(Schema.NullOr(Pick)),
 });
 const ModelsSchema = Schema.Record(Schema.String, Picks);
 const MODELS_KEY = "t3.board.assistant.model";

@@ -60,8 +60,10 @@ import {
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { useStatusWidgetSettings } from "./desktopWidget/DesktopWidgetHost";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
+  AppWindowIcon,
   ArrowLeftIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
@@ -450,6 +452,7 @@ function OpenCommandPaletteDialog(props: {
   const messages = useMessages();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
+  const [statusWidget, setStatusWidget] = useStatusWidgetSettings();
   const { openChildSearch, setOpen } = props;
   // Keyed by palette session: the intent and restored search only seed this
   // mount, and closing must not change what the closing palette shows.
@@ -1441,6 +1444,19 @@ function OpenCommandPaletteDialog(props: {
       description: gt("An agent investigates a T3 Code problem and helps file an issue"),
       icon: <BugIcon className={ITEM_ICON_CLASS} />,
       run: () => startTriage(triageEnvironmentId),
+    });
+  }
+
+  if (window.desktopBridge?.widgets !== undefined) {
+    actionItems.push({
+      kind: "action",
+      value: "action:status-widget",
+      searchTerms: ["widget", "status", "always on top", "floating", "desktop"],
+      title: statusWidget.enabled ? gt("Hide the status widget") : gt("Show the status widget"),
+      icon: <AppWindowIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        setStatusWidget((previous) => ({ ...previous, enabled: !previous.enabled }));
+      },
     });
   }
 
