@@ -38,14 +38,14 @@ import type { TackMotion, TackSkin } from "./tackAvatar.logic";
 import type { PlotterInk, PlotterSpeed } from "./tackPlotter.logic";
 import type { TackShowMode } from "./BoardTack";
 import type { TackPlace } from "./tackPlace.logic";
-import { type TackChat, type TackChatProps, useTackChat, useTackKey } from "./useTackChat";
+import { type BoardTackChatProps, type TackChat, useTackChat, useTackKey } from "./useTackChat";
 
 /**
  * Project Board fork: Tack as a chat that floats over the board, the original way Tack sits on
  * the board. In an open task Tack is `BoardTaskTack`.
  */
 export function BoardAssistant(
-  props: TackChatProps & {
+  props: BoardTackChatProps & {
     readonly place?: TackPlace;
     readonly onPlace?: (place: TackPlace) => void;
     /** A task is open in a dialog, which takes every key and click: the chat waits out of sight. */

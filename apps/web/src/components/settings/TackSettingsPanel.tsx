@@ -24,6 +24,7 @@ import {
 } from "~/components/board/tackSettings";
 import { useTaskTackSize } from "~/components/board/useTaskChat";
 import { isElectron } from "~/env";
+import { useTackWidgetSettings } from "../desktopWidget/TackWidgetHost";
 import { useEnvironmentProviders, useEnvironments } from "~/state/environments";
 
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -148,6 +149,7 @@ export function TackSettingsPanel() {
   const [taskSize, setTaskSize] = useTaskTackSize();
   const [models, setModels] = useTackModels();
   const [access, setAccess] = useTackAccess();
+  const [tackWidget, setTackWidget] = useTackWidgetSettings();
   const accesses: ReadonlyArray<readonly [TackAccess, string]> = [
     ["ask", gt("Asks before each step")],
     ["full", gt("Full access")],
@@ -186,6 +188,17 @@ export function TackSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="tack-place" title={gt("Where Tack lives")}>
+        {isElectron && window.desktopBridge?.widgets !== undefined
+          ? row(
+              gt("On the desktop"),
+              gt(
+                "A small chat with Tack that stays on top of every app. Switch boards with one click, or pick No board for a quick job.",
+              ),
+              toggle(gt("On the desktop"), tackWidget.enabled, (enabled) =>
+                setTackWidget((previous) => ({ ...previous, enabled })),
+              ),
+            )
+          : null}
         {row(
           gt("On the board"),
           gt("How Tack sits on a board: asleep in a corner, hosting the side panel, or a chat."),

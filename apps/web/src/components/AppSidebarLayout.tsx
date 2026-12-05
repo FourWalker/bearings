@@ -14,6 +14,7 @@ import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { isElectron } from "../env";
 import { DesktopWidgetHost, toggleStatusWidget } from "./desktopWidget/DesktopWidgetHost";
+import { toggleTackWidget } from "./desktopWidget/TackWidgetHost";
 import {
   releaseThreadUndoShortcut,
   threadUndoClaimsShortcut,
@@ -371,6 +372,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
     const unsubscribe = window.desktopBridge?.onMenuAction((action) => {
       if (action === "sidebar.toggle") toggleSidebar();
       if (action === "widget.toggleStatus") toggleStatusWidget();
+      if (action === "widget.toggleTack") toggleTackWidget();
     });
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);

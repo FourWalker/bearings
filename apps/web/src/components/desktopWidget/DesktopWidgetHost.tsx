@@ -52,6 +52,7 @@ import {
   widgetRequestOf,
   widgetStatusOf,
 } from "./statusWidget.logic";
+import { TackWidgetPublisher, useTackWidgetSettings } from "./TackWidgetHost";
 
 const Position = Schema.Struct({ x: Schema.Number, y: Schema.Number });
 const StatusWidgetSettings = Schema.Struct({
@@ -92,8 +93,14 @@ export function toggleStatusWidget() {
 export function DesktopWidgetHost() {
   const bridge = window.desktopBridge?.widgets;
   const [settings] = useStatusWidgetSettings();
-  if (bridge === undefined || !settings.enabled) return null;
-  return <StatusWidgetPublisher />;
+  const [tack] = useTackWidgetSettings();
+  if (bridge === undefined) return null;
+  return (
+    <>
+      {settings.enabled ? <StatusWidgetPublisher /> : null}
+      {tack.enabled ? <TackWidgetPublisher /> : null}
+    </>
+  );
 }
 
 function StatusWidgetPublisher() {

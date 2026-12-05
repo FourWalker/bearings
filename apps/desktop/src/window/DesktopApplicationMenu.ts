@@ -51,7 +51,7 @@ const dispatchMenuAction = Effect.fn("desktop.menu.dispatchMenuAction")(function
 ): Effect.fn.Return<void, DesktopWindow.DesktopWindowError, DesktopWindow.DesktopWindow> {
   const desktopWindow = yield* DesktopWindow.DesktopWindow;
   yield* desktopWindow.dispatchMenuAction(action, {
-    reveal: action !== "paste-as-text" && action !== "widget.toggleStatus",
+    reveal: !["paste-as-text", "widget.toggleStatus", "widget.toggleTack"].includes(action),
   });
 });
 
@@ -399,6 +399,11 @@ export const make = Effect.gen(function* () {
             label: m(msg("Status Widget")),
             click: () =>
               runMenuEffect("widget.toggleStatus", dispatchMenuAction("widget.toggleStatus")),
+          },
+          {
+            label: m(msg("Tack on the Desktop")),
+            click: () =>
+              runMenuEffect("widget.toggleTack", dispatchMenuAction("widget.toggleTack")),
           },
           { role: "togglefullscreen", label: m(msg("Toggle Full Screen")) },
         ],

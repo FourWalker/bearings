@@ -61,6 +61,7 @@ import {
 } from "@t3tools/contracts";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useStatusWidgetSettings } from "./desktopWidget/DesktopWidgetHost";
+import { useTackWidgetSettings } from "./desktopWidget/TackWidgetHost";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   AppWindowIcon,
@@ -453,6 +454,7 @@ function OpenCommandPaletteDialog(props: {
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
   const [statusWidget, setStatusWidget] = useStatusWidgetSettings();
+  const [tackWidget, setTackWidget] = useTackWidgetSettings();
   const { openChildSearch, setOpen } = props;
   // Keyed by palette session: the intent and restored search only seed this
   // mount, and closing must not change what the closing palette shows.
@@ -1456,6 +1458,24 @@ function OpenCommandPaletteDialog(props: {
       icon: <AppWindowIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         setStatusWidget((previous) => ({ ...previous, enabled: !previous.enabled }));
+      },
+    });
+    actionItems.push({
+      kind: "action",
+      value: "action:tack-widget",
+      searchTerms: [
+        "tack",
+        "assistant",
+        "widget",
+        "always on top",
+        "floating",
+        "desktop",
+        "quick chat",
+      ],
+      title: tackWidget.enabled ? gt("Hide Tack on the desktop") : gt("Show Tack on the desktop"),
+      icon: <AppWindowIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        setTackWidget((previous) => ({ ...previous, enabled: !previous.enabled }));
       },
     });
   }

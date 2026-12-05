@@ -18,7 +18,7 @@ import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { assistantBubbles, isAssistantBusy } from "./board.logic";
 import { boardThreadModelSelection } from "./boardThread";
 import { tackMood, tackNoteCount } from "./tackAvatar.logic";
-import { readTackRuntimeMode } from "./tackSettings";
+import { type TackModelRole, readTackRuntimeMode } from "./tackSettings";
 
 /** How long after the last keystroke Tack still counts as being typed to. */
 const TYPING_LINGER_MS = 800;
@@ -32,9 +32,19 @@ export type TackView = (typeof AssistantState.Type)["view"];
 
 export interface TackChatProps {
   readonly environmentId: EnvironmentId;
-  readonly boardId: string;
+  /** Null: Tack with no board, the desktop widget's quick chat. */
+  readonly boardId: string | null;
   readonly boardName: string;
-  /** A T3 project in one of the board's workspaces: where the Assistant's thread lives. */
+  /**
+   * A T3 project in one of the board's workspaces: where the Assistant's thread lives. With no
+   * board it is the environment's No project folder, opened when the first message is sent.
+   */
+  readonly projectId: ProjectId | null;
+}
+
+/** Tack on a board: the board and its project are always known. */
+export interface BoardTackChatProps extends TackChatProps {
+  readonly boardId: string;
   readonly projectId: ProjectId;
 }
 
@@ -48,12 +58,19 @@ export function useTackChat(
     readonly follow: boolean;
     /** Tack on the board sleeps until called, whatever view was stored the last time. */
     readonly asleep?: boolean;
+    /** Whose model and access the messages use; the desktop widget has its own. */
+    readonly role?: TackModelRole;
+    /** With no board: opens the No project folder the thread starts in. */
+    readonly resolveProjectId?: () => Promise<ProjectId | null>;
   },
 ) {
   const gt = useGT();
   const { environmentId, boardId, projectId } = props;
+  const role = options.role ?? "board";
   const [state, setState] = useLocalStorage(
-    `t3.board.assistant:${environmentId}:${boardId}`,
+    boardId === null
+      ? `t3.desktopWidget.tack:${environmentId}`
+      : `t3.board.assistant:${environmentId}:${boardId}`,
     CLOSED,
     AssistantState,
   );
@@ -117,7 +134,7 @@ export function useTackChat(
           input: {
             threadId: threadRef.threadId,
             message: turn,
-            runtimeMode: readTackRuntimeMode("board"),
+            runtimeMode: readTackRuntimeMode(role),
             interactionMode: existing.interactionMode,
             createdAt,
           },
@@ -125,27 +142,35 @@ export function useTackChat(
         if (result._tag === "Failure") fail(gt("The message could not be sent."));
         return;
       }
-      const modelSelection = boardThreadModelSelection(environmentId, projectId, "board");
+      const project = projectId ?? (await options.resolveProjectId?.()) ?? null;
+      if (project === null) {
+        fail(gt("There is no project to start Tack in."));
+        return;
+      }
+      const modelSelection = boardThreadModelSelection(environmentId, project, role);
       if (modelSelection === null) {
         fail(gt("No model is set up for this project."));
         return;
       }
       const threadId = newThreadId();
       // Marked as the Assistant before its first turn, so that turn already gets its rules.
-      const linked = await linkThread({
-        environmentId,
-        input: { boardId, taskId: null, threadId, projectId },
-      });
-      if (linked._tag === "Failure") {
-        fail(formatEnvironmentQueryError(linked.cause));
-        return;
+      if (boardId !== null) {
+        const linked = await linkThread({
+          environmentId,
+          input: { boardId, taskId: null, threadId, projectId: project },
+        });
+        if (linked._tag === "Failure") {
+          fail(formatEnvironmentQueryError(linked.cause));
+          return;
+        }
       }
       // The board refuses the Assistant's writes without the person's yes, whatever this mode.
       const modes = {
-        runtimeMode: readTackRuntimeMode("board"),
+        runtimeMode: readTackRuntimeMode(role),
         interactionMode: "default",
       } as const;
-      const title = gt("Tack · {board}", { board: props.boardName });
+      const title =
+        boardId === null ? gt("Tack") : gt("Tack · {board}", { board: props.boardName });
       const result = await startTurn({
         environmentId,
         input: {
@@ -155,7 +180,7 @@ export function useTackChat(
           ...modes,
           bootstrap: {
             createThread: {
-              projectId,
+              projectId: project,
               title,
               modelSelection,
               ...modes,

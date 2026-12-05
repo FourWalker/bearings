@@ -47,7 +47,7 @@ import {
 import { registerTackShow } from "./tackShow";
 import {
   type TackChat,
-  type TackChatProps,
+  type BoardTackChatProps,
   type TackView,
   useTackChat,
   useTackKey,
@@ -114,7 +114,7 @@ const TackBoardContext = createContext<TackBoard | null>(null);
  * panel; while it talks about a note it stands on that note, and its speech bubble is the chat.
  */
 export function TackBoardProvider(
-  props: TackChatProps & {
+  props: BoardTackChatProps & {
     readonly place: Exclude<TackPlace, "float">;
     readonly setPlace: (place: TackPlace) => void;
     readonly tasks: ReadonlyArray<BoardTask>;

@@ -10,6 +10,7 @@ import { overlayModeForCommand } from "../components/CommandPalette.logic";
 import { APPEARANCE_OPTIONS, notifyThemeSaveFailure } from "../components/CommandPaletteThemeItems";
 import { toggleThemeEditorForTheme } from "../components/settings/themeEditorStore";
 import { toggleStatusWidget } from "../components/desktopWidget/DesktopWidgetHost";
+import { toggleTackWidget } from "../components/desktopWidget/TackWidgetHost";
 import { toastManager } from "../components/ui/toast";
 import { getThemeSnapshot, setAppearanceMode } from "../hooks/useTheme";
 import { m } from "../i18n/messages";
@@ -112,6 +113,12 @@ export function installCommandPaletteCommands(
         consume(event);
         if (event.repeat) return;
         toggleStatusWidget();
+      },
+      "widget.toggleTack": (event) => {
+        if (window.desktopBridge?.widgets === undefined) return false;
+        consume(event);
+        if (event.repeat) return;
+        toggleTackWidget();
       },
     },
     {
