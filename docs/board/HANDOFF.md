@@ -210,8 +210,9 @@ the detail; update the board task after it.
   no eval run. One repo per slot. Mobile has no board view, so nothing was built there. No slot
   is set on any real board yet.
 - Releases: `0.1.13-board.7` (tag `v0.1.13-board.7` at `f4fdbe1a0f`, on upstream 0.1.13) is the
-  day-to-day build, in the Bearings `main-programs` slot. The latest trial is `0.1.13-board.10`
-  (tag at `80c4263ec8`, `next` slot); the next is `.11`. Bump the four package.json versions,
+  day-to-day build, in the Bearings `main-programs` slot. The latest trial is `0.1.13-board.11`
+  (tag at `44e59549ae`, `next` slot: `.10` plus the `board_phases` hotfix; its launcher reuses
+  `trial-data-0.1.13-board.10`); the next is `.12`. Bump the four package.json versions,
   commit, tag, build into `C:\Claude-Works\Release\Bearings\<version>`, then set the slot. The
   build needs pnpm on PATH as well as `node_modules/.bin`:
   `%LOCALAPPDATA%\vite-plus\data\package_manager\pnpm\12.14.0\pnpm\bin`. Copying trial data from a
