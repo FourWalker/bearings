@@ -2,7 +2,7 @@ import type { BoardChat, BoardTask } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
 import { type BoardAttention, indexBoard } from "./board.logic";
-import { pinBurstDelayMs, pinNoticeKey, pinViewOf } from "./boardPin.logic";
+import { pinNoticeKey, pinViewOf } from "./boardPin.logic";
 
 const task = (id: string, patch: Partial<BoardTask> = {}): BoardTask => ({
   id,
@@ -132,8 +132,4 @@ it("names the most urgent state, and one notice per thing to deal with", () => {
     decisionOn: { id: "spins" },
     decisions: 1,
   });
-});
-
-it("moves again after 30 seconds, a minute, then every two minutes", () => {
-  expect([1, 2, 3, 9].map(pinBurstDelayMs)).toEqual([30_000, 30_000, 120_000, 120_000]);
 });

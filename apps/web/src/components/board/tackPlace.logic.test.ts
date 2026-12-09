@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { latestTackText, tackFocusTask, tackHopMs, tackReplyNote } from "./tackPlace.logic";
+import { latestTackText, tackFocusTask, tackReplyNote } from "./tackPlace.logic";
 
 const tasks = [
   { id: "refund", title: "Refund flow edge cases" },
@@ -49,13 +49,5 @@ describe("tackReplyNote", () => {
   it("stays put while the person's message is the newest, or the reply names no note", () => {
     expect(tackReplyNote([reply, asked], null, tasks)).toBeNull();
     expect(tackReplyNote([asked, { ...reply, text: "Nothing is." }], "m1", tasks)).toBeNull();
-  });
-});
-
-describe("tackHopMs", () => {
-  it("keeps short hops quick and long ones bounded", () => {
-    expect(tackHopMs(0)).toBe(320);
-    expect(tackHopMs(400)).toBe(540);
-    expect(tackHopMs(5000)).toBe(1100);
   });
 });

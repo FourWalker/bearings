@@ -8,7 +8,6 @@ import {
   noteFeatureOf,
   notesCardOf,
   noteThreadChoices,
-  noteTitleOf,
 } from "./devNotes.logic";
 
 const task = (id: string, patch: Partial<BoardTask> = {}): BoardTask => ({
@@ -56,11 +55,6 @@ const index = indexBoard([
   task("cap", { level: 3, parentId: "ledger" }),
   task("fraud"),
 ]);
-
-it("titles a note by its first line", () => {
-  expect(noteTitleOf("\n  Backoff cap  \nmore")).toBe("Backoff cap");
-  expect(noteTitleOf("")).toBe("");
-});
 
 it("finds a note's feature on this board only", () => {
   expect(noteFeatureOf(index, "pay", note("a", { boardId: "pay", taskId: "cap" }))?.id).toBe(

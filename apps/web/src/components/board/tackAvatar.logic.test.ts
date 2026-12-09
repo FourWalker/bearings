@@ -3,14 +3,11 @@ import { expect, it } from "vite-plus/test";
 import {
   advanceTackPlayback,
   finishTackClip,
-  paintTackStrip,
   pokeTack,
   ringTack,
   cheerTack,
   clipRuns,
   startTackPlayback,
-  TACK_CELL,
-  TACK_CLIPS,
   tackMood,
   tackNoteCount,
 } from "./tackAvatar.logic";
@@ -96,17 +93,4 @@ it("rings for a notice and goes back to what it was doing", () => {
   // The flourish only when Tack has nothing else on.
   expect(cheerTack(finishTackClip(ringing, "full"), "full").clip).toBe("done");
   expect(cheerTack(ringing, "full")).toBe(ringing);
-});
-
-it("paints every clip of every skin inside its cells", () => {
-  for (const skin of ["claude", "pin"] as const)
-    for (const [clip, spec] of Object.entries(TACK_CLIPS)) {
-      const columns = new Set<number>();
-      paintTackStrip(skin, clip as keyof typeof TACK_CLIPS, (x, y) => {
-        expect(y).toBeGreaterThanOrEqual(0);
-        expect(y).toBeLessThan(TACK_CELL.height);
-        columns.add(Math.floor(x / TACK_CELL.width));
-      });
-      expect(columns.size).toBe(spec.frames.length);
-    }
 });

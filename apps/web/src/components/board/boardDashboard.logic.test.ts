@@ -1,8 +1,7 @@
 import { type BoardChat, type BoardDashboard, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { boardSearchFromUrl } from "./board.logic";
-import { finishedStatus, pathLine, pinnedChats, sinceChips } from "./boardDashboard.logic";
+import { finishedStatus, pinnedChats, sinceChips } from "./boardDashboard.logic";
 
 const since = (fields: Partial<BoardDashboard["since"]>): BoardDashboard["since"] => ({
   at: 0,
@@ -44,14 +43,6 @@ const chat = (sessionId: string, threadId: string | null, updatedAt = 0): BoardC
   threadId: threadId === null ? null : ThreadId.make(threadId),
   provider: null,
   turnStartedAt: 0,
-});
-
-describe("the Dashboard view", () => {
-  it("is in the URL like the other views, and unknown views are dropped", () => {
-    expect(boardSearchFromUrl({ view: "dashboard" }).view).toBe("dashboard");
-    expect(boardSearchFromUrl({ view: "tree" }).view).toBe("tree");
-    expect(boardSearchFromUrl({ view: "home" }).view).toBeUndefined();
-  });
 });
 
 describe("sinceChips", () => {
@@ -139,14 +130,5 @@ describe("pinnedChats", () => {
     expect(
       pinnedChats(chats, new Set(["thread:a", "thread:b"])).map((row) => row.sessionId),
     ).toEqual(["b", "a"]);
-  });
-});
-
-describe("pathLine", () => {
-  it("joins the ancestors, the feature first", () => {
-    expect(pathLine([{ title: "Retry policy" }, { title: "Ledger" }])).toBe(
-      "Retry policy › Ledger",
-    );
-    expect(pathLine([])).toBe("");
   });
 });

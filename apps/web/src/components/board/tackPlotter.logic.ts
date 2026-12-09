@@ -297,7 +297,7 @@ export const PLOTTER_CLIP_SECONDS: Record<TackClip, number> = {
 };
 
 /** Pen speed in sheet units a second; "app" fits any drawing in 0.9 s, but never crawls. */
-export function plotterSpeed(speed: PlotterSpeed, distance: number): number {
+function plotterSpeed(speed: PlotterSpeed, distance: number): number {
   if (speed === "slow") return 520;
   if (speed === "fast") return 3600;
   return Math.max(700, distance / 0.9);
