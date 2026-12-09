@@ -1,6 +1,6 @@
 # Handoff: Project Board next features
 
-State (2026-11-26). One living file: rewrite in place, never append.
+State (2026-12-10). One living file: rewrite in place, never append.
 
 **Objective.** Finish the features in [NEXT-FEATURES.md](NEXT-FEATURES.md) so the owner has a usable
 release for NEFX work. Read that brief and [PROGRESS.md](PROGRESS.md) first.
@@ -210,17 +210,21 @@ the detail; update the board task after it.
   no eval run. One repo per slot. Mobile has no board view, so nothing was built there. No slot
   is set on any real board yet.
 - Releases: `0.1.13-board.7` (tag `v0.1.13-board.7` at `f4fdbe1a0f`, on upstream 0.1.13) is the
-  day-to-day build, in the Bearings `main-programs` slot. The latest trial is `0.1.13-board.12`
-  (tag at `a4b8aa92bb`, `next` slot: the desktop status and Tack widgets and Summon Tack; its
-  launcher, like `.11`'s, reuses `trial-data-0.1.13-board.10`); the next is `.13`. A build from a
-  fresh worktree needs the resource monitor exe copied from the main checkout's
-  `native/resource-monitor/target` first. Bump the four package.json versions,
-  commit, tag, build into `C:\Claude-Works\Release\Bearings\<version>`, then set the slot. The
-  build needs pnpm on PATH as well as `node_modules/.bin`:
-  `%LOCALAPPDATA%\vite-plus\data\package_manager\pnpm\12.14.0\pnpm\bin`. Copying trial data from a
+  day-to-day build, in the Bearings `main-programs` slot. `0.1.13-board.12` (tag at `a4b8aa92bb`)
+  is the trial in use, on `trial-data-0.1.13-board.10`. The latest build is `0.1.15-board.13`
+  (upstream `e859acbed8` plus the board speed-ups; tag `v0.1.15-board.13`): its launcher refuses
+  to start until its own data is copied, with 0.1.13-board.12 closed:
+  `node .local-run/scripts/recopy-trial-data.mjs 0.1.13-board.10 0.1.15-board.13`. The copy
+  leaves out T3's thread worktrees (`t3/worktrees`): threads keep their absolute paths into the old
+  folder, and the copies are full checkouts. Migrations are one-way (this build takes a copy to
+  133). A build from a fresh worktree needs the resource monitor exe copied from the main
+  checkout's `native/resource-monitor/target` first. Bump the four package.json versions, commit,
+  tag, build into `C:\Claude-Works\Release\Bearings\<version>`, then set the slot. Build in
+  PowerShell after `. C:\Claude-Works\tools\bearings-env.ps1` (Node 26.14 and corepack's pnpm
+  12.26.0, the repo's pin) with `node_modules\.bin` first on PATH; about 8 minutes. Copying trial data from a
   build that is running: `statev2.sqlite` needs `VACUUM INTO` from a read-only connection (a plain
   copy can tear it; node:sqlite's `backup` fails read-only); `server-owner.sqlite` is only the
-  ownership lock and `server-runtime.json` names the running server, so neither is copied; Electron's `Cookies` stay locked and are skipped. A copy taken while the old build runs holds its unfinished turns, which the new server would continue: re-copy with it closed (`node .local-run/scripts/recopy-trial-data.mjs <from> <to>`).
+  ownership lock and `server-runtime.json` names the running server, so neither is copied; Electron's `Cookies` stay locked and are skipped. A copy taken while the old build runs holds its unfinished turns, which the new server would continue: re-copy with it closed.
 - Branches: the Bearings board merges finished work directly into `beta` (Board settings). `main`
   and `beta` both sit at `6184110b4d` (2026-11-28); `main` moves when the owner promotes a build.
 - Release folders (owner's layout): `C:\Claude-Works\Release\Bearings` holds one folder per version,
@@ -348,7 +352,15 @@ Pin bar's swell and peek never looked at live.
   `git config merge.board-locale.driver "node packages/board-core/scripts/merge-locale.mjs %O %A %B"`.
   It writes plain JSON; the pre-commit `vp fmt` restores the catalog formatting. Where both sides
   translated one string, upstream's text wins.
-- The pre-commit hook runs knip: an export nothing imports blocks the commit.
+- Knip runs on pre-push (`vp run knip:check`): an export nothing imports blocks the push.
+- A T3 worktree under the trial data folder has paths past 260 characters: `.repos` files fail to
+  check out (`Filename too long`) and lint-staged's backup fails the commit. Restore them with
+  `git -c core.longpaths=true checkout -- .repos`, and commit with `GIT_CONFIG_COUNT=1`,
+  `GIT_CONFIG_KEY_0=core.longpaths`, `GIT_CONFIG_VALUE_0=true` in the environment.
+- Board speed (December 2026): board reads list and read files 16 at a time and resolve a view's
+  threads in one `getShellSnapshot`; the board's git never takes optional locks, finds a folder's
+  repo by its nearest `.git`, and runs one state per repo. A bench over copies of the live boards
+  compares old and new board-core on the same data (task `bearings-optimisation`).
 - Seven upstream tests in `ProviderTurnStartService.test.ts` (worktree recreation, restored setup,
   startup and cleanup order) fail on Windows with upstream's own files. Web browser tests do not
   start here (Chromium does not connect).

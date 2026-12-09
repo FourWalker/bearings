@@ -12,7 +12,6 @@ export const SIDEBAR_ROW_DETAILS = [
   { id: "provider", label: msg("Provider and model"), defaultPlacement: "card" },
   { id: "pullRequest", label: msg("Pull request"), defaultPlacement: "card" },
   { id: "issue", label: msg("Linked issues"), defaultPlacement: "card" },
-  { id: "diff", label: msg("Changed lines"), defaultPlacement: "card" },
   { id: "terminal", label: msg("Running terminals"), defaultPlacement: "card" },
   { id: "branch", label: msg("Branch and worktree"), defaultPlacement: "card" },
   { id: "board", label: msg("Board tasks"), defaultPlacement: "card" },

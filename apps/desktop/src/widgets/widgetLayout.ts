@@ -13,7 +13,7 @@ export interface Rect {
 
 const MARGIN = 16;
 const MIN_SIZE = 24;
-export const MAX_WIDGET_SIZE = { width: 480, height: 760 } as const;
+const MAX_WIDGET_SIZE = { width: 480, height: 760 } as const;
 
 /** The quarter of its display the widget's centre is in: it grows away from those edges. */
 export function placementOf(bounds: Rect, workArea: Rect): DesktopWidgetPlacement {

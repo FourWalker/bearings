@@ -177,7 +177,7 @@ export interface WidgetTheme {
   readonly data: Readonly<Record<string, string>>;
 }
 
-export function readWidgetTheme(root: HTMLElement): WidgetTheme {
+function readWidgetTheme(root: HTMLElement): WidgetTheme {
   return {
     className: root.className,
     style: root.style.cssText,
@@ -231,7 +231,7 @@ export type StatusWidgetAction =
 
 export const chatKeyOf = (environmentId: string, threadId: string) =>
   `${environmentId}:${threadId}`;
-export const pinKeyOf = (environmentId: string, boardId: string) => `${environmentId}:${boardId}`;
+const pinKeyOf = (environmentId: string, boardId: string) => `${environmentId}:${boardId}`;
 
 export function widgetRequestOf(
   status: WidgetChatStatus,

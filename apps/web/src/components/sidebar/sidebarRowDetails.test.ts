@@ -29,9 +29,9 @@ describe("sidebar row details", () => {
     expect(
       setSidebarRowDetail({ sidebarRowDetails: moved }, detail("project"), "allBoards"),
     ).toEqual({});
-    expect(resolveSidebarRowPlacements({ sidebarRowDetails: { diff: "hidden" } }).diff).toBe(
-      "hidden",
-    );
+    expect(
+      resolveSidebarRowPlacements({ sidebarRowDetails: { terminal: "hidden" } }).terminal,
+    ).toBe("hidden");
   });
 
   it("reads a row's tone from its status", () => {
