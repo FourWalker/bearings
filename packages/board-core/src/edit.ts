@@ -29,7 +29,7 @@ import {
 } from "./phase.ts";
 import { type BoardStore, cleanMerge, decisionType, levelOf } from "./store.ts";
 import { doneEvidence } from "./verify.ts";
-import { base, isInside, norm, sameRoot, slug, stamp } from "./text.ts";
+import { base, isInside, norm, sameRoot, slug, stamp, parent } from "./text.ts";
 import type {
   Board,
   Decision,
@@ -949,28 +949,66 @@ function ownerHistory(
   ].slice(-30);
 }
 
+interface ServiceFolder {
+  readonly dir: string;
+  readonly service: string;
+}
+
+/**
+ * The existing folders, one per repo, in the order given. A folder's repo is found as git finds
+ * it, by the nearest `.git` at or above it: files are checked instead of starting git for each
+ * folder, as a module's service folders usually share one repo and a git process costs 100 ms or
+ * more on Windows.
+ */
+async function oneFolderPerRepo(
+  io: BoardIO,
+  folders: ReadonlyArray<ServiceFolder>,
+): Promise<ServiceFolder[]> {
+  const topOf = async (dir: string) => {
+    for (let d = norm(dir); d; d = parent(d))
+      if (await io.exists(`${d}/.git`).catch(() => false)) return d;
+    return null;
+  };
+  const found = await Promise.all(
+    folders.map(async (folder) =>
+      (await io.exists(folder.dir).catch(() => false))
+        ? { folder, top: await topOf(folder.dir) }
+        : null,
+    ),
+  );
+  const first = new Map<string, ServiceFolder>();
+  for (const hit of found) if (hit?.top && !first.has(hit.top)) first.set(hit.top, hit.folder);
+  return [...first.values()];
+}
+
+/** Each repo the folders are in and its name: what finding a repo in this copy needs. */
+export async function repoNames(
+  io: BoardIO,
+  git: BoardGit,
+  folders: ReadonlyArray<ServiceFolder>,
+): Promise<Array<{ readonly repo: string; readonly name: string }>> {
+  const named = await Promise.all(
+    (await oneFolderPerRepo(io, folders)).map(({ dir }) =>
+      (git.repo ?? git.state)(dir).catch(() => null),
+    ),
+  );
+  const seen = new Map<string, { readonly repo: string; readonly name: string }>();
+  for (const hit of named)
+    if (hit && !seen.has(hit.repo)) seen.set(hit.repo, { repo: hit.repo, name: hit.name });
+  return [...seen.values()];
+}
+
 /**
  * The state of each repo the folders are in, once per repo, in the order given (a folder's
- * service goes with its repo): a module's service folders often share one repo, and a state
- * runs several git commands.
+ * service goes with its repo): a state runs several git commands.
  */
 export async function repoStates(
   io: BoardIO,
   git: BoardGit,
-  folders: ReadonlyArray<{ readonly dir: string; readonly service: string }>,
+  folders: ReadonlyArray<ServiceFolder>,
 ): Promise<RepoState[]> {
-  const found = await Promise.all(
-    folders.map(async (folder) =>
-      (await io.exists(folder.dir).catch(() => false))
-        ? { ...folder, root: await git.root(folder.dir).catch(() => null) }
-        : null,
-    ),
-  );
-  const first = new Map<string, { readonly dir: string; readonly service: string }>();
-  for (const folder of found)
-    if (folder?.root && !first.has(folder.root)) first.set(folder.root, folder);
   const states = await Promise.all(
-    [...first.values()].map(async ({ dir, service }) => {
+    (await oneFolderPerRepo(io, folders)).map(async ({ dir, service }) => {
       const state = await git.state(dir).catch(() => null);
       return state && { ...state, service };
     }),

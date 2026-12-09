@@ -25,6 +25,7 @@ import {
   moveTask,
   normalKeyword,
   promoteTask,
+  repoNames,
   repoStates,
   setSessionTask,
   setSlot,
@@ -736,12 +737,12 @@ export class BoardChat {
     if (cached && cached.evidenceAt === t.doneEvidence?.at && this.now() - cached.at < 60_000)
       return cached.check;
     // Most finished tasks are settled from their record alone; only a git check needs the repos.
-    let repos: Promise<RepoState[]> | undefined;
+    let repos: Promise<ReadonlyArray<{ readonly repo: string; readonly name: string }>> | undefined;
     const check = await verifyDone(
       this.git,
       t,
       async (name, recorded) =>
-        (await (repos ??= this.reposHere(t))).find((r) => r.name === name)?.repo ?? recorded,
+        (await (repos ??= this.repoNamesHere(t))).find((r) => r.name === name)?.repo ?? recorded,
     );
     if (doneChecks.size > 500) doneChecks.clear();
     doneChecks.set(key, { at: this.now(), evidenceAt: t.doneEvidence?.at, check });
@@ -795,8 +796,8 @@ export class BoardChat {
     return (t.overrides ?? []).some((o) => o.session === this.sess?.sessionId);
   }
 
-  /** The repos a task's module works in here: its tree's service folders, else the chat's repo. */
-  private async reposHere(t: Task): Promise<RepoState[]> {
+  /** The service folders of a task's module tree, in this chat's copy of the workspace. */
+  private async foldersOf(t: Task): Promise<Array<{ dir: string; service: string }>> {
     const node = await this.ownerNodeOf(t);
     const all = await this.listTasks();
     const desc = (id: string): Task[] =>
@@ -808,16 +809,27 @@ export class BoardChat {
     // A worktree outside the board's root holds its own copy of each service folder.
     const s = this.sess;
     const copy = s && !isInside(s.cwd, s.workspace) ? s.cwd : s?.workspace;
-    const found = await repoStates(
-      this.store.io,
-      this.git,
-      (this.board?.services ?? [])
-        .filter((svc) => ids.has(svc.id))
-        .flatMap((svc) => svc.match.map((m) => ({ dir: `${copy}/${m}`, service: svc.id }))),
-    );
-    if (found.length > 0 || !s) return found;
-    const st = await this.git.state(s.cwd);
+    return (this.board?.services ?? [])
+      .filter((svc) => ids.has(svc.id))
+      .flatMap((svc) => svc.match.map((m) => ({ dir: `${copy}/${m}`, service: svc.id })));
+  }
+
+  /** The repos a task's module works in here: its tree's service folders, else the chat's repo. */
+  private async reposHere(t: Task): Promise<RepoState[]> {
+    const found = await repoStates(this.store.io, this.git, await this.foldersOf(t));
+    if (found.length > 0 || !this.sess) return found;
+    const st = await this.git.state(this.sess.cwd);
     return st ? [st] : [];
+  }
+
+  /** As reposHere, naming each repo only. */
+  private async repoNamesHere(
+    t: Task,
+  ): Promise<ReadonlyArray<{ readonly repo: string; readonly name: string }>> {
+    const found = await repoNames(this.store.io, this.git, await this.foldersOf(t));
+    if (found.length > 0 || !this.sess) return found;
+    const own = await (this.git.repo ?? this.git.state)(this.sess.cwd).catch(() => null);
+    return own ? [own] : [];
   }
 
   /** As reposHere, with how far each is ahead of the branch finished work merges into. */

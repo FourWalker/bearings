@@ -114,8 +114,11 @@ export const repoName = (top: string, commonDir: string | null): string => {
 
 export const nodeGit: BoardGit = {
   since: async (dir, head, files) => {
-    if (!(await gitOk(dir, ["cat-file", "-e", `${head}^{commit}`]))) return "unreachable";
-    const merged = await gitOk(dir, ["merge-base", "--is-ancestor", head, "HEAD"]);
+    const [known, merged] = await Promise.all([
+      gitOk(dir, ["cat-file", "-e", `${head}^{commit}`]),
+      gitOk(dir, ["merge-base", "--is-ancestor", head, "HEAD"]),
+    ]);
+    if (!known) return "unreachable";
     if (merged === null) return null;
     if (!merged) return "unreachable";
     // Windows caps a command line near 32k characters.
@@ -125,6 +128,16 @@ export const nodeGit: BoardGit = {
   root: async (dir) => {
     const top = await git(dir, ["rev-parse", "--show-toplevel"]);
     return top ? norm(top) : null;
+  },
+  repo: async (dir) => {
+    const out = await git(dir, [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir",
+    ]);
+    const [top = "", commonDir = null] = out?.split(/\r?\n/) ?? [];
+    return top ? { repo: norm(top), name: repoName(top, commonDir) } : null;
   },
   branch: async (dir) => (await git(dir, ["rev-parse", "--abbrev-ref", "HEAD"], 5000)) ?? "",
   aheadOf: async (dir, target) => {

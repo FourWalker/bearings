@@ -49,6 +49,8 @@ export interface BoardGit {
   readonly branch: (dir: string) => Promise<string>;
   /** The top folder of the repo containing `dir`, or null. */
   readonly root: (dir: string) => Promise<string | null>;
+  /** The repo containing `dir` and its name (a worktree's is its main checkout's), or null. */
+  readonly repo?: (dir: string) => Promise<{ readonly repo: string; readonly name: string } | null>;
   /**
    * How `files` differ between commit `head` and the working tree at `dir`: "unreachable" when
    * `head` is not in the checked-out history, null when git can't say.

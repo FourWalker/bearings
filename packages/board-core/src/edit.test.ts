@@ -679,7 +679,9 @@ describe("structure and ownership", () => {
         ],
       })),
     });
-    for (const dir of ["api", "web"]) await NodeFSP.mkdir(NodePath.join(tmp, dir));
+    // Each service folder is its own repo here.
+    for (const dir of ["api", "web"])
+      await NodeFSP.mkdir(NodePath.join(tmp, dir, ".git"), { recursive: true });
     await createTask(store, "nefx", { title: "Billing" }, actor);
     await createTask(
       store,
@@ -689,10 +691,8 @@ describe("structure and ownership", () => {
     );
     await edit("retries", { op: "setOwner", root: tmp });
     let webAhead = 2;
-    // Each service folder is its own repo here.
     const git = {
       ...noGit,
-      root: async (dir: string) => norm(dir),
       state: async (dir: string) => {
         const name = NodePath.basename(dir);
         const ahead = name === "web" ? webAhead : 0;
