@@ -77,6 +77,24 @@ export function findBoard(reg: Registry, cwd: string): { board: Board; root: Roo
 // several stores over one board home.
 const activityQueues = new Map<string, Promise<void>>();
 
+// A board's listings are read many at a time: one by one, each read waits behind every other file
+// call in the process, and a board has hundreds. Bounded, so a cold listing can't flood them.
+const READS_AT_ONCE = 16;
+
+export async function readAll<A, B>(
+  items: ReadonlyArray<A>,
+  read: (item: A) => Promise<B>,
+  atOnce = READS_AT_ONCE,
+): Promise<B[]> {
+  const out: B[] = Array.from({ length: items.length });
+  let next = 0;
+  const reader = async () => {
+    for (let i = next++; i < items.length; i = next++) out[i] = await read(items[i] as A);
+  };
+  await Promise.all(Array.from({ length: Math.min(atOnce, items.length) }, reader));
+  return out;
+}
+
 const isTask = (value: unknown): value is Task =>
   typeof value === "object" && value !== null && typeof (value as Task).id === "string";
 
@@ -230,13 +248,11 @@ export class BoardStore {
   }
   async listTasks(boardId: string): Promise<Task[]> {
     try {
-      const out: Task[] = [];
-      for (const d of await this.io.list(`${this.projectDir(boardId)}/tasks`))
-        if (d.kind === "dir") {
-          const t = await this.loadTask(boardId, d.name);
-          if (t) out.push(t);
-        }
-      return out;
+      const dirs = (await this.io.list(`${this.projectDir(boardId)}/tasks`)).filter(
+        (d) => d.kind === "dir",
+      );
+      const tasks = await readAll(dirs, (d) => this.loadTask(boardId, d.name));
+      return tasks.filter((t) => t !== null);
     } catch {
       return [];
     }
@@ -262,41 +278,39 @@ export class BoardStore {
     for (let n = 2; await this.loadTask(boardId, id); n++) id = `${base}-${n}`;
     return id;
   }
+  /** A task's step notes by when each was written, newest first; [] when it has none. */
+  async stepNoteTimes(boardId: string, id: string): Promise<Array<{ step: string; at: number }>> {
+    try {
+      const dir = `${this.taskDir(boardId, id)}/handoffs`;
+      const files = (await this.io.list(dir)).filter(
+        (f) => f.kind === "file" && f.name.endsWith(".md"),
+      );
+      const timed = await readAll(files, async (f) => ({
+        step: f.name.replace(/\.md$/, ""),
+        at: (await this.io.stat(`${dir}/${f.name}`).catch(() => ({ mtimeMs: 0 }))).mtimeMs,
+      }));
+      return timed.toSorted((a, b) => b.at - a.at);
+    } catch {
+      return [];
+    }
+  }
   /** A task's step notes, newest first. */
   async stepNotes(
     boardId: string,
     id: string,
   ): Promise<Array<{ step: string; at: number; text: string }>> {
-    try {
-      const dir = `${this.taskDir(boardId, id)}/handoffs`;
-      const files = (await this.io.list(dir))
-        .filter((f) => f.kind === "file" && f.name.endsWith(".md"))
-        .toSorted((a, b) => b.mtimeMs - a.mtimeMs);
-      return Promise.all(
-        files.map(async (f) => ({
-          step: f.name.replace(/\.md$/, ""),
-          at: f.mtimeMs,
-          text: await this.readText(`${dir}/${f.name}`),
-        })),
-      );
-    } catch {
-      return [];
-    }
+    return readAll(await this.stepNoteTimes(boardId, id), async (note) => ({
+      ...note,
+      text: await this.readText(this.stepHandoffPath(boardId, id, note.step)),
+    }));
   }
   async latestHandoff(boardId: string, id: string): Promise<{ step: string; text: string } | null> {
-    try {
-      const files = (await this.io.list(`${this.taskDir(boardId, id)}/handoffs`))
-        .filter((f) => f.name.endsWith(".md"))
-        .toSorted((a, b) => b.mtimeMs - a.mtimeMs);
-      const top = files[0];
-      if (!top) return null;
-      return {
-        step: top.name.replace(/\.md$/, ""),
-        text: await this.readText(`${this.taskDir(boardId, id)}/handoffs/${top.name}`),
-      };
-    } catch {
-      return null;
-    }
+    const [top] = await this.stepNoteTimes(boardId, id);
+    if (!top) return null;
+    return {
+      step: top.step,
+      text: await this.readText(this.stepHandoffPath(boardId, id, top.step)),
+    };
   }
   readSession(boardId: string | null, sessionId: string): Promise<Session | null> {
     return this.readJson<Session | null>(this.sessionPath(boardId, sessionId), null);
@@ -306,15 +320,15 @@ export class BoardStore {
   }
   async listSessions(boardId: string | null): Promise<Session[]> {
     try {
-      const out: Session[] = [];
       const dir =
         boardId === null ? `${this.home}/unassigned` : `${this.projectDir(boardId)}/sessions`;
-      for (const f of await this.io.list(dir)) {
-        if (f.kind !== "file" || !f.name.endsWith(".json")) continue;
-        const s = await this.readJson<Session | null>(`${dir}/${f.name}`, null);
-        if (s) out.push(s);
-      }
-      return out;
+      const files = (await this.io.list(dir)).filter(
+        (f) => f.kind === "file" && f.name.endsWith(".json"),
+      );
+      const sessions = await readAll(files, (f) =>
+        this.readJson<Session | null>(`${dir}/${f.name}`, null),
+      );
+      return sessions.filter((s) => s !== null);
     } catch {
       return [];
     }

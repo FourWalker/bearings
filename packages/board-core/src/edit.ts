@@ -6,7 +6,7 @@
  *
  * @module board-core/edit
  */
-import { type BoardGit, systemClock } from "./io.ts";
+import { type BoardGit, type BoardIO, systemClock } from "./io.ts";
 import {
   markStepDelegated,
   planPhases,
@@ -949,6 +949,37 @@ function ownerHistory(
   ].slice(-30);
 }
 
+/**
+ * The state of each repo the folders are in, once per repo, in the order given (a folder's
+ * service goes with its repo): a module's service folders often share one repo, and a state
+ * runs several git commands.
+ */
+export async function repoStates(
+  io: BoardIO,
+  git: BoardGit,
+  folders: ReadonlyArray<{ readonly dir: string; readonly service: string }>,
+): Promise<RepoState[]> {
+  const found = await Promise.all(
+    folders.map(async (folder) =>
+      (await io.exists(folder.dir).catch(() => false))
+        ? { ...folder, root: await git.root(folder.dir).catch(() => null) }
+        : null,
+    ),
+  );
+  const first = new Map<string, { readonly dir: string; readonly service: string }>();
+  for (const folder of found)
+    if (folder?.root && !first.has(folder.root)) first.set(folder.root, folder);
+  const states = await Promise.all(
+    [...first.values()].map(async ({ dir, service }) => {
+      const state = await git.state(dir).catch(() => null);
+      return state && { ...state, service };
+    }),
+  );
+  const seen = new Map<string, RepoState>();
+  for (const state of states) if (state && !seen.has(state.repo)) seen.set(state.repo, state);
+  return [...seen.values()];
+}
+
 /** The repos a module works in, in workspace copy `root`: its tree's service folders there. */
 async function reposAt(
   store: BoardStore,
@@ -967,20 +998,16 @@ async function reposAt(
       ...(x.mainService ? [x.mainService] : []),
     ]),
   );
-  const seen = new Map<string, RepoState>();
-  for (const svc of board.services ?? [])
-    if (ids.has(svc.id))
-      for (const m of svc.match) {
-        const dir = `${norm(root)}/${m}`;
-        if (!(await store.io.exists(dir).catch(() => false))) continue;
-        const state = await git.state(dir);
-        if (state && !seen.has(state.repo)) seen.set(state.repo, { ...state, service: svc.id });
-      }
-  if (seen.size === 0) {
-    const state = await git.state(norm(root)).catch(() => null);
-    if (state) seen.set(state.repo, state);
-  }
-  return [...seen.values()];
+  const found = await repoStates(
+    store.io,
+    git,
+    (board.services ?? [])
+      .filter((svc) => ids.has(svc.id))
+      .flatMap((svc) => svc.match.map((m) => ({ dir: `${norm(root)}/${m}`, service: svc.id }))),
+  );
+  if (found.length > 0) return found;
+  const state = await git.state(norm(root)).catch(() => null);
+  return state ? [state] : [];
 }
 
 /** Why a module isn't ready to hand over: unpushed or uncommitted work, or a stale handoff. */

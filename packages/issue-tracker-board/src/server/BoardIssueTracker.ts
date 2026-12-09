@@ -112,22 +112,14 @@ export const make = (store: BoardStore): Effect.Effect<LocalIssueTrackerApi> =>
           createdAt: iso(t.updatedAt),
           url: null,
         });
-      try {
-        const files = (await store.io.list(`${store.taskDir(boardId, t.id)}/handoffs`))
-          .filter((f) => f.kind === "file" && f.name.endsWith(".md"))
-          .toSorted((a, b) => a.mtimeMs - b.mtimeMs);
-        for (const f of files) {
-          const step = f.name.replace(/\.md$/, "");
-          const text = await store.readText(store.stepHandoffPath(boardId, t.id, step));
-          notes.push({
-            id: `${t.id}:step:${step}`,
-            author: null,
-            body: `### Step ${step}\n\n${text}`,
-            createdAt: iso(f.mtimeMs),
-            url: null,
-          });
-        }
-      } catch {}
+      for (const { step, at, text } of (await store.stepNotes(boardId, t.id)).toReversed())
+        notes.push({
+          id: `${t.id}:step:${step}`,
+          author: null,
+          body: `### Step ${step}\n\n${text}`,
+          createdAt: iso(at),
+          url: null,
+        });
       return notes;
     };
 

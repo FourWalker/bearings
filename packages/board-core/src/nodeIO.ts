@@ -61,17 +61,11 @@ export const nodeIO: BoardIO = {
   },
   remove: (path) => NodeFSP.rm(path, { force: true }),
   delay: (milliseconds) => NodeTimersPromises.setTimeout(milliseconds),
-  list: async (path) => {
-    const entries = await NodeFSP.readdir(path, { withFileTypes: true });
-    return Promise.all(
-      entries.map(async (e) => ({
-        name: e.name,
-        kind: e.isDirectory() ? ("dir" as const) : ("file" as const),
-        mtimeMs: (await NodeFSP.stat(NodePath.join(path, e.name)).catch(() => ({ mtimeMs: 0 })))
-          .mtimeMs,
-      })),
-    );
-  },
+  list: async (path) =>
+    (await NodeFSP.readdir(path, { withFileTypes: true })).map((e) => ({
+      name: e.name,
+      kind: e.isDirectory() ? ("dir" as const) : ("file" as const),
+    })),
   exists: (path) =>
     NodeFSP.access(path).then(
       () => true,
@@ -84,11 +78,12 @@ export const nodeIO: BoardIO = {
 export const defaultBoardHome = (): string =>
   norm(process.env.T3_BOARD_HOME || NodePath.join(NodeOS.homedir(), ".claude-board"));
 
+// Reads only: never take index.lock, which would fail an agent's commit running at the same time.
 const git = (dir: string, args: ReadonlyArray<string>, timeoutMs = 8000): Promise<string | null> =>
   new Promise((resolve) => {
     NodeChildProcess.execFile(
       "git",
-      ["-C", dir, ...args],
+      ["--no-optional-locks", "-C", dir, ...args],
       { timeout: timeoutMs, windowsHide: true },
       (error, stdout) => resolve(error ? null : String(stdout).trim()),
     );
@@ -99,7 +94,7 @@ const gitOk = (dir: string, args: ReadonlyArray<string>): Promise<boolean | null
   new Promise((resolve) => {
     NodeChildProcess.execFile(
       "git",
-      ["-C", dir, ...args],
+      ["--no-optional-locks", "-C", dir, ...args],
       { timeout: 8000, windowsHide: true },
       (error) => resolve(!error ? true : typeof error.code === "number" ? false : null),
     );
@@ -178,36 +173,36 @@ export const nodeGit: BoardGit = {
       ? gitOk(dir, ["merge-base", "--is-ancestor", commit, ref])
       : null,
   state: async (dir): Promise<RepoState | null> => {
-    const top = await git(dir, ["rev-parse", "--show-toplevel"]);
+    // Each git spawn costs 100 ms or more on Windows: the reads that don't depend on each other
+    // go at once, in two rounds instead of nine in a row.
+    const [top, upstream, status, commonDir, branch, head, lastCommit] = await Promise.all([
+      git(dir, ["rev-parse", "--show-toplevel"]),
+      git(dir, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]),
+      git(dir, ["status", "--porcelain"]),
+      git(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
+      git(dir, ["rev-parse", "--abbrev-ref", "HEAD"]),
+      git(dir, ["rev-parse", "--short", "HEAD"]),
+      git(dir, ["log", "-1", "--format=%ct"]),
+    ]);
     if (!top) return null;
-    const upstream = await git(dir, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
-    let ahead: number | null = null;
-    let behind: number | null = null;
-    if (upstream) {
-      const c = await git(dir, ["rev-list", "--left-right", "--count", `${upstream}...HEAD`]);
-      if (c) {
-        const [b, a] = c.split(/\s+/).map(Number);
-        behind = b ?? null;
-        ahead = a ?? null;
-      }
-    }
-    const status = (await git(dir, ["status", "--porcelain"])) ?? "";
+    const [counts, pushed] = upstream
+      ? await Promise.all([
+          git(dir, ["rev-list", "--left-right", "--count", `${upstream}...HEAD`]),
+          git(dir, ["rev-parse", "--short", "--verify", "--quiet", "@{u}"]),
+        ])
+      : [null, null];
+    const [behind = null, ahead = null] = counts ? counts.split(/\s+/).map(Number) : [];
     return {
       repo: norm(top),
-      name: repoName(
-        top,
-        await git(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
-      ),
-      branch: (await git(dir, ["rev-parse", "--abbrev-ref", "HEAD"])) ?? "?",
-      head: (await git(dir, ["rev-parse", "--short", "HEAD"])) ?? "?",
+      name: repoName(top, commonDir),
+      branch: branch ?? "?",
+      head: head ?? "?",
       upstream,
-      pushed: upstream
-        ? await git(dir, ["rev-parse", "--short", "--verify", "--quiet", "@{u}"])
-        : null,
+      pushed,
       ahead,
       behind,
-      dirty: dirtyCount(status),
-      lastCommitAt: Number((await git(dir, ["log", "-1", "--format=%ct"])) ?? 0) * 1000,
+      dirty: dirtyCount(status ?? ""),
+      lastCommitAt: Number(lastCommit ?? 0) * 1000,
       at: Date.now(),
     };
   },

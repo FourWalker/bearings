@@ -29,6 +29,7 @@ import {
   type BoardView,
   type GitManagerServiceError,
   type VcsStatusResult,
+  type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadTranscript,
   type Project,
   ProjectId,
@@ -144,13 +145,10 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
   const projects = yield* ProjectService.ProjectService;
 
   // A board record can name a thread this server doesn't hold (another T3 install on the machine).
-  const withThread = Effect.fn("BoardService.withThread")(function* (chat: BoardChatRow) {
+  const withThread = (chat: BoardChatRow, shell: OrchestrationV2ThreadShell | undefined) => {
     if (chat.threadId === null) return chat;
-    const shell = yield* threads
-      .getThreadShell(chat.threadId)
-      .pipe(Effect.catchCause(() => Effect.succeed(null)));
     // Untitled and never prompted: a thread linked as a draft that was never sent.
-    if (shell === null) return chat.title === "" ? null : { ...chat, threadId: null };
+    if (shell === undefined) return chat.title === "" ? null : { ...chat, threadId: null };
     return {
       ...chat,
       title: shell.title || chat.title,
@@ -161,6 +159,29 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
             ? ("working" as const)
             : ("idle" as const),
     };
+  };
+
+  // Every thread a response names, in one batch read: a board names dozens and polls every 10 s.
+  const shellsOf = Effect.fn("BoardService.shellsOf")(function* (
+    chats: ReadonlyArray<BoardViewChat>,
+  ) {
+    const threadIds = [
+      ...new Set(chats.flatMap((chat) => (chat.threadId === null ? [] : [chat.threadId]))),
+    ].map((id) => ThreadId.make(id));
+    if (threadIds.length === 0) return new Map<string, OrchestrationV2ThreadShell>();
+    const batch = yield* threads.getShellSnapshot({ threadIds }).pipe(
+      Effect.map((snapshot) => [...snapshot.threads, ...snapshot.archivedThreads]),
+      // A failed batch can't say which thread is bad; one read each keeps the others.
+      Effect.catchCause(() =>
+        Effect.forEach(
+          threadIds,
+          (threadId) =>
+            threads.getThreadShell(threadId).pipe(Effect.catchCause(() => Effect.succeed(null))),
+          { concurrency: 8 },
+        ).pipe(Effect.map((shells) => shells.filter((shell) => shell !== null))),
+      ),
+    );
+    return new Map(batch.map((shell) => [shell.id as string, shell] as const));
   });
 
   const allProjects = Effect.gen(function* () {
@@ -200,16 +221,16 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
     Effect.withSpan("BoardService.list"),
   );
 
-  const resolve = (chats: ReadonlyArray<BoardViewChat>) =>
-    Effect.forEach(
-      chats,
-      (chat) =>
-        withThread({
-          ...chat,
-          threadId: chat.threadId === null ? null : ThreadId.make(chat.threadId),
-        }),
-      { concurrency: 8 },
-    ).pipe(Effect.map((rows) => rows.filter((row) => row !== null)));
+  const resolveWith =
+    (shells: ReadonlyMap<string, OrchestrationV2ThreadShell>) =>
+    (chats: ReadonlyArray<BoardViewChat>) =>
+      chats.flatMap((chat) => {
+        const row = withThread(
+          { ...chat, threadId: chat.threadId === null ? null : ThreadId.make(chat.threadId) },
+          chat.threadId === null ? undefined : shells.get(chat.threadId),
+        );
+        return row === null ? [] : [row];
+      });
 
   const unassigned = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
@@ -217,7 +238,7 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
       try: () => readUnassignedChats(store, now),
       catch: failed,
     });
-    return yield* resolve(chats);
+    return resolveWith(yield* shellsOf(chats))(chats);
   }).pipe(Effect.withSpan("BoardService.unassigned"));
 
   const view = Effect.fn("BoardService.view")(function* (input: { readonly boardId: string }) {
@@ -229,43 +250,54 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
     if (raw === null) {
       return yield* new BoardReadError({ reason: "not-found", detail: "No such board." });
     }
-    const tasks = yield* Effect.forEach(raw.tasks, (task) =>
-      Effect.all([resolve(task.chats), resolve(task.worked.map((entry) => entry.chat))]).pipe(
-        Effect.map(([chats, workers]) => ({
-          ...task,
-          chats,
-          // `resolve` drops a chat whose thread is gone, so match by chat, not by position.
-          worked: task.worked.flatMap((entry) => {
-            const chat = workers.find((row) => row.sessionId === entry.chat.sessionId);
-            return chat === undefined ? [] : [{ ...entry, chat }];
-          }),
-        })),
-      ),
+    const [shells, byRoot, hasArchivedThreads] = yield* Effect.all(
+      [
+        shellsOf([
+          ...raw.tasks.flatMap((task) => [
+            ...task.chats,
+            ...task.worked.map((entry) => entry.chat),
+          ]),
+          ...raw.unlinked,
+          ...[...raw.goals, ...raw.finishedGoals].flatMap((goal) => goal.chats),
+        ]),
+        workspaceProjects(input.boardId),
+        Effect.tryPromise({
+          try: () => BoardFile.hasArchivedThreads(store, input.boardId),
+          catch: failed,
+        }),
+      ],
+      { concurrency: "unbounded" },
     );
+    const resolve = resolveWith(shells);
+    const tasks = raw.tasks.map((task) => {
+      const workers = resolve(task.worked.map((entry) => entry.chat));
+      return {
+        ...task,
+        chats: resolve(task.chats),
+        // `resolve` drops a chat whose thread is gone, so match by chat, not by position.
+        worked: task.worked.flatMap((entry) => {
+          const chat = workers.find((row) => row.sessionId === entry.chat.sessionId);
+          return chat === undefined ? [] : [{ ...entry, chat }];
+        }),
+      };
+    });
     // Only open chats: a T3 thread is open whenever this server holds it, whatever its heartbeat.
-    const unlinked = (yield* resolve(raw.unlinked)).filter(
+    const unlinked = resolve(raw.unlinked).filter(
       (chat) => chat.live === "working" || chat.live === "idle",
     );
-    const byRoot = yield* workspaceProjects(input.boardId);
     const workspaces = raw.workspaces.map((workspace) => ({
       ...workspace,
       projectId: byRoot.get(workspace.root)?.id ?? null,
     }));
-    const hasArchivedThreads = yield* Effect.tryPromise({
-      try: () => BoardFile.hasArchivedThreads(store, input.boardId),
-      catch: failed,
-    });
     const withChats = (goals: typeof raw.goals) =>
-      Effect.forEach(goals, (goal) =>
-        resolve(goal.chats).pipe(Effect.map((chats) => ({ ...goal, chats }))),
-      );
+      goals.map((goal) => ({ ...goal, chats: resolve(goal.chats) }));
     return {
       ...raw,
       workspaces,
       tasks,
       unlinked,
-      goals: yield* withChats(raw.goals),
-      finishedGoals: yield* withChats(raw.finishedGoals),
+      goals: withChats(raw.goals),
+      finishedGoals: withChats(raw.finishedGoals),
       ...(hasArchivedThreads ? { hasArchivedThreads } : {}),
     } satisfies BoardView;
   });
@@ -312,14 +344,16 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
           Effect.orElseSucceed(() => null),
         ),
       );
-    // It keeps the last good read on the item, so it saves under the same lock as edits.
-    const status = yield* editLock.withLock(
-      input.boardId,
-      Effect.tryPromise({
-        try: () => readBranchStatus(store, input.boardId, input.taskId, git, live, lookupPr),
-        catch: failed,
-      }),
-    );
+    // It keeps the last good read on the item: the save takes the edit lock, the read (git, PR
+    // lookups, seconds) does not, so a person's edit never waits behind it.
+    const saving = (save: () => Promise<void>) =>
+      Effect.runPromiseWith(context)(
+        editLock.withLock(input.boardId, Effect.tryPromise({ try: save, catch: failed })),
+      );
+    const status = yield* Effect.tryPromise({
+      try: () => readBranchStatus(store, input.boardId, input.taskId, git, live, lookupPr, saving),
+      catch: failed,
+    });
     if (status === null)
       return yield* new BoardReadError({ reason: "not-found", detail: "No such task." });
     return status satisfies BoardBranchStatus;
@@ -334,15 +368,22 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
     if (raw === null)
       return yield* new BoardReadError({ reason: "not-found", detail: "No such board." });
     // A chat's title and whether it is working come from this server's thread, as on the board.
-    const work = (item: (typeof raw.also)[number]) =>
-      resolve(item.chat === null ? [] : [item.chat]).pipe(
-        Effect.map((rows) => ({ ...item, chat: rows[0] ?? null })),
-      );
+    const items = [...(raw.resume === null ? [] : [raw.resume]), ...raw.also];
+    const resolve = resolveWith(
+      yield* shellsOf([
+        ...items.flatMap((item) => (item.chat === null ? [] : [item.chat])),
+        ...raw.threads,
+      ]),
+    );
+    const work = (item: (typeof raw.also)[number]) => ({
+      ...item,
+      chat: resolve(item.chat === null ? [] : [item.chat])[0] ?? null,
+    });
     return {
       ...raw,
-      resume: raw.resume === null ? null : yield* work(raw.resume),
-      also: yield* Effect.forEach(raw.also, work),
-      threads: (yield* resolve(raw.threads)).filter((chat) => chat.live !== "ended"),
+      resume: raw.resume === null ? null : work(raw.resume),
+      also: raw.also.map(work),
+      threads: resolve(raw.threads).filter((chat) => chat.live !== "ended"),
     } satisfies BoardDashboard;
   });
 

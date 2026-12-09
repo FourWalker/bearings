@@ -10,7 +10,6 @@ import type { RepoState } from "./types.ts";
 export interface BoardDirEntry {
   readonly name: string;
   readonly kind: "file" | "dir";
-  readonly mtimeMs: number;
 }
 
 export interface BoardIO {

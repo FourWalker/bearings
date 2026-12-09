@@ -59,12 +59,12 @@ async function sameSince(
   git: BoardGit,
   evidence: DoneEvidence,
   repos: ReadonlyArray<{ readonly repo: string; readonly name: string; readonly head: string }>,
-  here: (repoName: string, recordedPath: string) => string,
+  here: (repoName: string, recordedPath: string) => Promise<string>,
 ): Promise<"same" | "changed" | { readonly missing: string } | null> {
   if (!git.since || repos.length === 0) return null;
   let changed = false;
   for (const repo of repos) {
-    const dir = here(repo.name, repo.repo);
+    const dir = await here(repo.name, repo.repo);
     const inRepo = evidence.files.filter((file) => file.startsWith(`${repo.repo}/`));
     const since = await git.since(dir, repo.head, inRepo.length > 0 ? inRepo : evidence.files);
     if (since === null) return null;
@@ -76,12 +76,12 @@ async function sameSince(
 
 /**
  * `here` maps a repo's name to its folder in the workspace asking, which may be another copy
- * than the one the task was finished in.
+ * than the one the task was finished in; it is asked only when git has to be read.
  */
 export async function verifyDone(
   git: BoardGit,
   task: Task,
-  here: (repoName: string, recordedPath: string) => string,
+  here: (repoName: string, recordedPath: string) => Promise<string>,
 ): Promise<DoneCheck> {
   const evidence = task.doneEvidence;
   const review = evidence?.review;

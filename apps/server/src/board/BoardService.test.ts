@@ -6,7 +6,13 @@ import * as NodePath from "node:path";
 import { expect, it } from "@effect/vitest";
 import { BoardChat, BoardStore, noGit, norm } from "@t3tools/board-core";
 import { nodeIO } from "@t3tools/board-core/node";
-import { type Project, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  type OrchestrationV2ThreadShell,
+  type Project,
+  ProjectId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -15,6 +21,20 @@ import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as BoardService from "./BoardService.ts";
+
+/** The batch shell read a board response makes, answered from one lookup per thread. */
+const shellSnapshot =
+  (shellOf: (threadId: ThreadId) => OrchestrationV2ThreadShell | null) =>
+  (options?: { readonly threadIds?: ReadonlyArray<ThreadId> }) =>
+    Effect.succeed({
+      schemaVersion: 1,
+      snapshotSequence: 0,
+      threads: (options?.threadIds ?? []).flatMap((id) => {
+        const shell = shellOf(id);
+        return shell === null ? [] : [shell];
+      }),
+      archivedThreads: [],
+    });
 
 const project = (id: string, workspaceRoot: string): Project => ({
   id: ProjectId.make(id),
@@ -67,16 +87,17 @@ it.effect("shows a T3 thread's own status and title, and drops threads this serv
       await unattached.turnStart("Work outside a board");
     });
     const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
-      getThreadShell: (threadId) =>
-        Effect.succeed(
-          threadId === "thread:elsewhere"
-            ? null
-            : {
-                ...liveThreadShell(threadId),
-                title: threadId === "thread:idle" ? "Refund API" : "Payout API",
-                activeRunId: threadId === "thread:running" ? RunId.make("run:1") : null,
-              },
-        ),
+      // A view reads every thread it names in one batch, never one at a time.
+      getThreadShell: () => Effect.die("read one thread at a time"),
+      getShellSnapshot: shellSnapshot((threadId) =>
+        threadId === "thread:elsewhere"
+          ? null
+          : {
+              ...liveThreadShell(threadId),
+              title: threadId === "thread:idle" ? "Refund API" : "Payout API",
+              activeRunId: threadId === "thread:running" ? RunId.make("run:1") : null,
+            },
+      ),
     });
     const layer = Layer.effect(BoardService.BoardService, BoardService.make(store, noGit)).pipe(
       Layer.provide(Layer.merge(threads, projectsAt([]))),
@@ -421,12 +442,11 @@ it.effect("reads the Dashboard from board files and this server's threads alone"
         });
     });
     const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
-      getThreadShell: (threadId) =>
-        Effect.succeed({
-          ...liveThreadShell(threadId),
-          title: "Payout API",
-          activeRunId: RunId.make("run:1"),
-        }),
+      getShellSnapshot: shellSnapshot((threadId) => ({
+        ...liveThreadShell(threadId),
+        title: "Payout API",
+        activeRunId: RunId.make("run:1"),
+      })),
     });
     // Threads and projects are all the service is given: the read has no way to call a model.
     const layer = Layer.effect(BoardService.BoardService, BoardService.make(store, noGit)).pipe(

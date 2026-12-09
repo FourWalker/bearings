@@ -689,8 +689,10 @@ describe("structure and ownership", () => {
     );
     await edit("retries", { op: "setOwner", root: tmp });
     let webAhead = 2;
+    // Each service folder is its own repo here.
     const git = {
       ...noGit,
+      root: async (dir: string) => norm(dir),
       state: async (dir: string) => {
         const name = NodePath.basename(dir);
         const ahead = name === "web" ? webAhead : 0;

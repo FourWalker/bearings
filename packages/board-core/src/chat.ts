@@ -25,6 +25,7 @@ import {
   moveTask,
   normalKeyword,
   promoteTask,
+  repoStates,
   setSessionTask,
   setSlot,
   setTaskLink,
@@ -260,6 +261,12 @@ interface PendingCheckpoint {
 const checkpointMarker = (ref: string | undefined, runId: string | undefined): string =>
   ref ? ` · checkpoint ${ref}` : runId ? ` · awaiting checkpoint ${encodeURIComponent(runId)}` : "";
 
+// What a finished task's check found, by board, task and the asking chat's folder.
+const doneChecks = new Map<
+  string,
+  { readonly at: number; readonly evidenceAt: number | undefined; readonly check: DoneCheck }
+>();
+
 export class BoardChat {
   readonly store: BoardStore;
   readonly git: BoardGit;
@@ -280,10 +287,6 @@ export class BoardChat {
   private aliasTold = false;
   private knowledgeTold = false;
   private readonly told = new Set<T3OnDemandRule>();
-  private readonly doneChecks = new Map<
-    string,
-    { readonly at: number; readonly evidenceAt: number | undefined; readonly check: DoneCheck }
-  >();
   /** A chat is written only once the person has spoken in it (or it was linked or set up). */
   reported = false;
   lastActionSetThisTurn = false;
@@ -723,19 +726,29 @@ export class BoardChat {
     await this.saveTask(t);
   }
 
-  /** Whether a finished task can be relied on from this workspace; cached briefly, as it runs git. */
+  /**
+   * Whether a finished task can be relied on from this workspace. Cached briefly for every chat in
+   * the same folder, as it runs git: a thread's link and its first turn each ask.
+   */
   async doneCheck(t: Task): Promise<DoneCheck> {
-    const cached = this.doneChecks.get(t.id);
+    const key = `${this.boardId}/${t.id}@${this.sess?.cwd ?? ""}`;
+    const cached = doneChecks.get(key);
     if (cached && cached.evidenceAt === t.doneEvidence?.at && this.now() - cached.at < 60_000)
       return cached.check;
-    const repos = await this.reposFor(t);
+    // Most finished tasks are settled from their record alone; only a git check needs the repos.
+    let repos: Promise<RepoState[]> | undefined;
     const check = await verifyDone(
       this.git,
       t,
-      (name, recorded) => repos.find((r) => r.name === name)?.repo ?? recorded,
+      async (name, recorded) =>
+        (await (repos ??= this.reposHere(t))).find((r) => r.name === name)?.repo ?? recorded,
     );
-    this.doneChecks.set(t.id, { at: this.now(), evidenceAt: t.doneEvidence?.at, check });
+    if (doneChecks.size > 500) doneChecks.clear();
+    doneChecks.set(key, { at: this.now(), evidenceAt: t.doneEvidence?.at, check });
     return check;
+  }
+  forgetDoneCheck(t: Task): void {
+    doneChecks.delete(`${this.boardId}/${t.id}@${this.sess?.cwd ?? ""}`);
   }
 
   async fileChanged(file: string): Promise<string | null> {
@@ -782,8 +795,8 @@ export class BoardChat {
     return (t.overrides ?? []).some((o) => o.session === this.sess?.sessionId);
   }
 
-  /** The repos a task's module works in: its tree's service folders, else the chat's own repo. */
-  async reposFor(t: Task): Promise<RepoState[]> {
+  /** The repos a task's module works in here: its tree's service folders, else the chat's repo. */
+  private async reposHere(t: Task): Promise<RepoState[]> {
     const node = await this.ownerNodeOf(t);
     const all = await this.listTasks();
     const desc = (id: string): Task[] =>
@@ -792,27 +805,29 @@ export class BoardChat {
     const ids = new Set(
       tree.flatMap((x) => [...(x.services ?? []), ...(x.mainService ? [x.mainService] : [])]),
     );
-    const seen = new Map<string, RepoState>();
-    for (const svc of this.board?.services ?? [])
-      if (ids.has(svc.id))
-        for (const m of svc.match) {
-          // A worktree outside the board's root holds its own copy of each service folder.
-          const s = this.sess;
-          const copy = s && !isInside(s.cwd, s.workspace) ? s.cwd : s?.workspace;
-          const dir = `${copy}/${m}`;
-          if (!(await this.store.io.exists(dir).catch(() => false))) continue;
-          const st = await this.git.state(dir);
-          if (st && !seen.has(st.repo)) seen.set(st.repo, { ...st, service: svc.id });
-        }
-    if (!seen.size && this.sess) {
-      const st = await this.git.state(this.sess.cwd);
-      if (st) seen.set(st.repo, st);
-    }
+    // A worktree outside the board's root holds its own copy of each service folder.
+    const s = this.sess;
+    const copy = s && !isInside(s.cwd, s.workspace) ? s.cwd : s?.workspace;
+    const found = await repoStates(
+      this.store.io,
+      this.git,
+      (this.board?.services ?? [])
+        .filter((svc) => ids.has(svc.id))
+        .flatMap((svc) => svc.match.map((m) => ({ dir: `${copy}/${m}`, service: svc.id }))),
+    );
+    if (found.length > 0 || !s) return found;
+    const st = await this.git.state(s.cwd);
+    return st ? [st] : [];
+  }
+
+  /** As reposHere, with how far each is ahead of the branch finished work merges into. */
+  async reposFor(t: Task): Promise<RepoState[]> {
+    const seen = await this.reposHere(t);
     const merge = mergeOf(this.board, [t, ...(await this.store.ancestorsOf(this.boardId, t))]);
     const aheadOf = this.git.aheadOf;
-    if (!merge || !aheadOf) return [...seen.values()];
+    if (!merge || !aheadOf) return seen;
     return Promise.all(
-      [...seen.values()].map(async (st) => ({
+      seen.map(async (st) => ({
         ...st,
         target: merge.target,
         aheadOfTarget: await aheadOf(st.repo, merge.target).catch(() => null),
@@ -2058,7 +2073,7 @@ ${this.related}`
       review: { ok: review.ok, note, repos, at, by: this.sess?.sessionId },
     };
     await this.saveTask(t);
-    this.doneChecks.delete(t.id);
+    this.forgetDoneCheck(t);
     return reply(`Review recorded for "${t.title}": ${(await this.doneCheck(t)).text}`);
   }
 
