@@ -12,7 +12,7 @@ import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 
 import type { BoardGit, BoardIO } from "./io.ts";
-import { base, norm } from "./text.ts";
+import { base, norm, parent } from "./text.ts";
 import type { RepoState } from "./types.ts";
 
 async function replaceFile(temp: string, destination: string): Promise<void> {
@@ -112,6 +112,19 @@ export const repoName = (top: string, commonDir: string | null): string => {
   return base(common.endsWith("/.git") ? common.slice(0, -5) : common.replace(/\.git$/, ""));
 };
 
+/** Whether `dir` is in a repo, found as git finds one: a `.git` at or above it. */
+const inRepo = async (dir: string): Promise<boolean> => {
+  for (let d = norm(dir); d; d = parent(d))
+    if (
+      await NodeFSP.access(`${d}/.git`).then(
+        () => true,
+        () => false,
+      )
+    )
+      return true;
+  return false;
+};
+
 export const nodeGit: BoardGit = {
   since: async (dir, head, files) => {
     const [known, merged] = await Promise.all([
@@ -186,8 +199,9 @@ export const nodeGit: BoardGit = {
       ? gitOk(dir, ["merge-base", "--is-ancestor", commit, ref])
       : null,
   state: async (dir): Promise<RepoState | null> => {
-    // Each git spawn costs 100 ms or more on Windows: the reads that don't depend on each other
-    // go at once, in two rounds instead of nine in a row.
+    // Each git spawn costs 100 ms or more on Windows: a folder outside any repo costs none, and
+    // the reads that don't depend on each other go at once, in two rounds instead of nine in a row.
+    if (!(await inRepo(dir))) return null;
     const [top, upstream, status, commonDir, branch, head, lastCommit] = await Promise.all([
       git(dir, ["rev-parse", "--show-toplevel"]),
       git(dir, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]),
