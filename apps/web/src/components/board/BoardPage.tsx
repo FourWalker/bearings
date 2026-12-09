@@ -179,7 +179,7 @@ export function BoardPage() {
     if (environmentId === null || board === null) return;
     await newThread(scopeProjectRef(environmentId, target.projectId), {
       envMode: "local",
-      prompt: gt("Continue this task from its handoff."),
+      prompt: gt`Continue this task from its handoff.`,
       prepareNewDraft: async (threadId) => {
         const result = await linkThread({
           environmentId,
@@ -194,7 +194,7 @@ export function BoardPage() {
         if (result._tag !== "Failure") return true;
         toastManager.add({
           type: "error",
-          title: gt("Could not put the thread on {task}", { task: task.title }),
+          title: gt`Could not put the thread on ${{ task: task.title }}`,
           description: formatEnvironmentQueryError(result.cause),
         });
         return false;
@@ -214,10 +214,10 @@ export function BoardPage() {
 
   const body =
     environmentId === null ? (
-      <BoardEmpty title={gt("No server here serves the board")} />
+      <BoardEmpty title={gt`No server here serves the board`} />
     ) : boards.data === null && boards.error !== null ? (
       <BoardEmpty
-        title={gt("Could not load the boards")}
+        title={gt`Could not load the boards`}
         detail={boards.error}
         onRetry={boards.refresh}
       />
@@ -230,11 +230,7 @@ export function BoardPage() {
         onCreate={canCreateBoard ? () => setCreating(true) : null}
       />
     ) : board === null && view.error !== null ? (
-      <BoardEmpty
-        title={gt("Could not load the board")}
-        detail={view.error}
-        onRetry={view.refresh}
-      />
+      <BoardEmpty title={gt`Could not load the board`} detail={view.error} onRetry={view.refresh} />
     ) : board === null ? (
       <div className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4 p-4">
         <Skeleton className="h-48" />
@@ -273,7 +269,7 @@ export function BoardPage() {
           reserveNativeControls
           className="relative bg-background"
         >
-          <WorkspaceBreadcrumb ariaLabel={gt("Board breadcrumb")}>
+          <WorkspaceBreadcrumb ariaLabel={gt`Board breadcrumb`}>
             <WorkspaceBreadcrumbItem current={boardName === null}>
               {boardName === null ? (
                 <h1 className="truncate">
@@ -314,7 +310,7 @@ export function BoardPage() {
             <div className="[-webkit-app-region:no-drag]" data-workspace-titlebar-controls>
               <Menu>
                 <MenuTrigger
-                  aria-label={gt("Switch board")}
+                  aria-label={gt`Switch board`}
                   render={<Button variant="outline" size="sm" />}
                 >
                   <span className="truncate">{boardName ?? boardId}</span>
@@ -427,7 +423,7 @@ function BoardPicker(props: {
           >
             <span className="font-medium">{candidate.name}</span>
             <span className="text-muted-foreground text-sm">
-              {gt("{count} tasks", { count: candidate.taskCount })}
+              {gt`${{ count: candidate.taskCount }} tasks`}
             </span>
           </button>
         ))}
@@ -555,7 +551,7 @@ function BoardScreen(props: {
       if (result._tag === "Failure") {
         toastManager.add({
           type: "error",
-          title: gt("Could not save the change"),
+          title: gt`Could not save the change`,
           description: formatEnvironmentQueryError(result.cause),
         });
         break;
@@ -802,11 +798,9 @@ function BoardScreen(props: {
             <span className="flex items-center gap-1 text-warning-foreground text-xs">
               <TriangleAlertIcon className="size-3.5" />
               {collisions
-                .map((collision) =>
-                  gt("{count} chats working in {workspace}", {
-                    count: collision.count,
-                    workspace: collision.workspace,
-                  }),
+                .map(
+                  (collision) =>
+                    gt`${{ count: collision.count }} chats working in ${{ workspace: collision.workspace }}`,
                 )
                 .join(" · ")}
             </span>
@@ -825,7 +819,7 @@ function BoardScreen(props: {
               onClick={() => openNotes(NOTEBOOK)}
             >
               <NotebookPenIcon />
-              {gt("Dev Notes")}
+              {gt`Dev Notes`}
             </Button>
           ) : null}
           <BoardSettingsButton
@@ -841,7 +835,7 @@ function BoardScreen(props: {
                   variant="ghost-muted"
                   size="icon-xs"
                   aria-pressed={panelOpen}
-                  aria-label={panelOpen ? gt("Hide the side panel") : gt("Show the side panel")}
+                  aria-label={panelOpen ? gt`Hide the side panel` : gt`Show the side panel`}
                   onClick={() => setPanelOpen(!panelOpen)}
                 />
               }
@@ -849,7 +843,7 @@ function BoardScreen(props: {
               {panelOpen ? <PanelRightCloseIcon /> : <PanelRightOpenIcon />}
             </TooltipTrigger>
             <TooltipPopup>
-              {panelOpen ? gt("Hide the side panel") : gt("Show the side panel")}
+              {panelOpen ? gt`Hide the side panel` : gt`Show the side panel`}
             </TooltipPopup>
           </Tooltip>
           <NewTaskButton
@@ -869,7 +863,7 @@ function BoardScreen(props: {
           />
           <div ref={viewsRef} data-board-views className="contents">
             <ToggleGroup
-              aria-label={gt("Board view")}
+              aria-label={gt`Board view`}
               value={[props.mode]}
               onValueChange={(next) => {
                 const value = next[0];
@@ -886,19 +880,19 @@ function BoardScreen(props: {
                   setSearch({ view: value });
               }}
             >
-              <Toggle value="dashboard">{gt("Dashboard")}</Toggle>
-              <Toggle value="tree">{gt("Tree")}</Toggle>
-              <Toggle value="1">{gt("Level 1")}</Toggle>
-              <Toggle value="2">{gt("Level 2")}</Toggle>
-              <Toggle value="3">{gt("Level 3")}</Toggle>
-              <Toggle value="svc">{gt("By service")}</Toggle>
-              <Toggle value="register">{gt("Register")}</Toggle>
-              <Toggle value="goals">{gt("Goals")}</Toggle>
+              <Toggle value="dashboard">{gt`Dashboard`}</Toggle>
+              <Toggle value="tree">{gt`Tree`}</Toggle>
+              <Toggle value="1">{gt`Level 1`}</Toggle>
+              <Toggle value="2">{gt`Level 2`}</Toggle>
+              <Toggle value="3">{gt`Level 3`}</Toggle>
+              <Toggle value="svc">{gt`By service`}</Toggle>
+              <Toggle value="register">{gt`Register`}</Toggle>
+              <Toggle value="goals">{gt`Goals`}</Toggle>
             </ToggleGroup>
             {props.mode !== "dashboard" && props.mode !== "register" && props.mode !== "goals" ? (
               <ToggleGroup
                 data-board-status-filter
-                aria-label={gt("Task status")}
+                aria-label={gt`Task status`}
                 value={[props.filter]}
                 onValueChange={(next) => {
                   const value = next[0];
@@ -911,10 +905,10 @@ function BoardScreen(props: {
                     setSearch({ filter: value });
                 }}
               >
-                <Toggle value="active">{gt("Active")}</Toggle>
-                <Toggle value="paused">{gt("Paused")}</Toggle>
-                <Toggle value="done">{gt("Done")}</Toggle>
-                <Toggle value="all">{gt("All")}</Toggle>
+                <Toggle value="active">{gt`Active`}</Toggle>
+                <Toggle value="paused">{gt`Paused`}</Toggle>
+                <Toggle value="done">{gt`Done`}</Toggle>
+                <Toggle value="all">{gt`All`}</Toggle>
               </ToggleGroup>
             ) : null}
           </div>
@@ -997,7 +991,7 @@ function BoardScreen(props: {
         {(phone ? sheet : panelOpen) ? (
           <aside
             data-board-panel
-            aria-label={gt("Board panel")}
+            aria-label={gt`Board panel`}
             // Stacked under the board on a narrow window, it takes at most the lower part and scrolls.
             className="max-h-[45%] shrink-0 overflow-y-auto border-t bg-card/40 p-4 lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l"
           >
@@ -1108,7 +1102,7 @@ function BoardPhoneBar(props: {
     props.onSheet(true);
   };
   return (
-    <nav data-board-phone-bar aria-label={gt("Board panel")}>
+    <nav data-board-phone-bar aria-label={gt`Board panel`}>
       <button
         type="button"
         aria-current={at === "board" ? "page" : undefined}
@@ -1126,7 +1120,7 @@ function BoardPhoneBar(props: {
           <BellIcon />
           {props.waiting > 0 ? <b data-board-phone-count>{props.waiting}</b> : null}
         </span>
-        {gt("Where things stand")}
+        {gt`Where things stand`}
       </button>
       {tack !== null ? (
         <button
@@ -1135,7 +1129,7 @@ function BoardPhoneBar(props: {
           onClick={() => open("tack")}
         >
           <MessageCircleIcon />
-          {gt("Tack")}
+          {gt`Tack`}
         </button>
       ) : null}
     </nav>
@@ -1159,10 +1153,8 @@ function BoardArea(props: {
     if (columns.length === 0)
       return (
         <BoardEmpty
-          title={gt("No tasks are tagged with a service yet")}
-          detail={gt(
-            "Tags are added when a thread edits files in a service's folder, or set on a task.",
-          )}
+          title={gt`No tasks are tagged with a service yet`}
+          detail={gt`Tags are added when a thread edits files in a service's folder, or set on a task.`}
         />
       );
     return (
@@ -1174,7 +1166,7 @@ function BoardArea(props: {
           >
             <header className="grid gap-0.5">
               <span className="flex items-center justify-between font-medium text-sm">
-                {column.service?.name ?? gt("No service yet")}
+                {column.service?.name ?? gt`No service yet`}
                 <span className="rounded-full bg-muted px-2 text-xs">{column.tasks.length}</span>
               </span>
               {column.service !== null ? (
@@ -1195,10 +1187,10 @@ function BoardArea(props: {
     if (props.columns.length === 0)
       return (
         <BoardEmpty
-          title={index.tasks.length === 0 ? gt("No tasks yet") : gt("No tasks here")}
+          title={index.tasks.length === 0 ? gt`No tasks yet` : gt`No tasks here`}
           detail={
             index.tasks.length === 0
-              ? gt("Agents add tasks when you ask them to track work.")
+              ? gt`Agents add tasks when you ask them to track work.`
               : undefined
           }
         />
@@ -1215,7 +1207,7 @@ function BoardArea(props: {
   }
   const level = Number(props.mode);
   const list = index.tasks.filter((task) => task.level === level && statusMatches(filter, task));
-  if (list.length === 0) return <BoardEmpty title={gt("No tasks here")} />;
+  if (list.length === 0) return <BoardEmpty title={gt`No tasks here`} />;
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] items-start gap-4">
       {list.map((task) => (
@@ -1282,7 +1274,7 @@ function NewTaskButton(props: {
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: gt("Could not create the task"),
+        title: gt`Could not create the task`,
         description: formatEnvironmentQueryError(result.cause),
       });
       return;
@@ -1302,8 +1294,8 @@ function NewTaskButton(props: {
       <Input
         autoFocus
         size="sm"
-        placeholder={gt("New master task title…")}
-        aria-label={gt("New master task title")}
+        placeholder={gt`New master task title…`}
+        aria-label={gt`New master task title`}
         value={title}
         onChange={(event) => setTitle(event.target.value)}
         onKeyDown={(event) => {
@@ -1311,11 +1303,11 @@ function NewTaskButton(props: {
         }}
       />
       <ChoiceSelect
-        label={gt("Master task type")}
+        label={gt`Master task type`}
         value={kind}
         choices={[
-          ["feature", gt("Feature")],
-          ["backlog", gt("Service backlog")],
+          ["feature", gt`Feature`],
+          ["backlog", gt`Service backlog`],
         ]}
         onChange={setKind}
       />

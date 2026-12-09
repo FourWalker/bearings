@@ -72,7 +72,7 @@ export function useTaskChat(props: {
 
   const fail = (description: string) => {
     setFailed(true);
-    toastManager.add({ type: "error", title: gt("Tack could not send that"), description });
+    toastManager.add({ type: "error", title: gt`Tack could not send that`, description });
   };
 
   const send = async (
@@ -110,16 +110,16 @@ export function useTaskChat(props: {
             createdAt,
           },
         });
-        if (result._tag === "Failure") fail(gt("The message could not be sent."));
+        if (result._tag === "Failure") fail(gt`The message could not be sent.`);
         return;
       }
       if (into === null) {
-        fail(gt("No workspace of this board can start a thread on this task."));
+        fail(gt`No workspace of this board can start a thread on this task.`);
         return;
       }
       const modelSelection = boardThreadModelSelection(environmentId, into.projectId, "task");
       if (modelSelection === null) {
-        fail(gt("No model is set up for this project."));
+        fail(gt`No model is set up for this project.`);
         return;
       }
       const threadId = newThreadId();
@@ -165,7 +165,7 @@ export function useTaskChat(props: {
         },
       });
       if (result._tag === "Failure") {
-        fail(gt("The message could not be sent."));
+        fail(gt`The message could not be sent.`);
         return;
       }
       props.onThread(threadId);
@@ -199,9 +199,9 @@ export function useTaskChat(props: {
     send,
     /** One click: the agent picks the task up from its handoff. */
     resume: (into?: BoardContinueTarget) =>
-      send(gt("Continue this task from its handoff."), {
+      send(gt`Continue this task from its handoff.`, {
         as: "run",
-        title: gt("Continue · {task}", { task: task.title }),
+        title: gt`Continue · ${{ task: task.title }}`,
         ...(into === undefined ? {} : { into }),
       }),
     stop: () =>

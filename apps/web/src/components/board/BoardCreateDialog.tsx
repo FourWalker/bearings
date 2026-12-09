@@ -79,8 +79,8 @@ function CreateBody(props: {
       ...folders,
       ...typed,
     ];
-    if (!name.trim()) return setError(gt("Enter a name for the board."));
-    if (roots.length === 0) return setError(gt("Pick at least one workspace."));
+    if (!name.trim()) return setError(gt`Enter a name for the board.`);
+    if (roots.length === 0) return setError(gt`Pick at least one workspace.`);
     setBusy(true);
     const result = await create({
       environmentId: props.environmentId,
@@ -106,7 +106,7 @@ function CreateBody(props: {
         <Input
           size="sm"
           autoFocus
-          aria-label={gt("Board name")}
+          aria-label={gt`Board name`}
           value={name}
           onChange={(event) => {
             setName(event.target.value);
@@ -141,7 +141,7 @@ function CreateBody(props: {
         )}
         {folders.map((folder) => (
           <div key={folder.path} className="flex items-center gap-2 text-sm">
-            <span className="shrink-0">{folder.label || gt("Folder")}</span>
+            <span className="shrink-0">{folder.label || gt`Folder`}</span>
             <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground text-xs">
               {folder.path}
             </span>
@@ -151,7 +151,7 @@ function CreateBody(props: {
             <Button
               variant="ghost-muted"
               size="icon-xs"
-              aria-label={gt("Remove folder {path}", { path: folder.path })}
+              aria-label={gt`Remove folder ${{ path: folder.path }}`}
               onClick={() => setFolders(folders.filter((entry) => entry.path !== folder.path))}
             >
               <XIcon />
@@ -161,16 +161,16 @@ function CreateBody(props: {
         <div className="flex items-center gap-2">
           <Input
             size="sm"
-            placeholder={gt("Another folder on this machine")}
-            aria-label={gt("Another folder on this machine")}
+            placeholder={gt`Another folder on this machine`}
+            aria-label={gt`Another folder on this machine`}
             spellCheck={false}
             value={path}
             onChange={(event) => setPath(event.target.value)}
           />
           <Input
             size="sm"
-            placeholder={gt("Label (optional)")}
-            aria-label={gt("Label (optional)")}
+            placeholder={gt`Label (optional)`}
+            aria-label={gt`Label (optional)`}
             value={label}
             onChange={(event) => setLabel(event.target.value)}
           />
@@ -183,7 +183,7 @@ function CreateBody(props: {
       <label className="flex items-center gap-3 text-sm">
         <Switch
           checked={boardMode}
-          aria-label={gt("Board Mode")}
+          aria-label={gt`Board Mode`}
           onCheckedChange={(checked) => setBoardMode(Boolean(checked))}
         />
         <span className="grid">
@@ -258,7 +258,7 @@ function WorkspaceCandidateList(props: {
             </span>
             {candidate.board !== null ? (
               <span className="shrink-0 text-muted-foreground text-xs">
-                {gt("On the {board} board", { board: candidate.board.name })}
+                {gt`On the ${{ board: candidate.board.name }} board`}
               </span>
             ) : null}
           </label>

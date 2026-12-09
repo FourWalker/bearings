@@ -3,20 +3,20 @@ import type { BoardChat, EnvironmentId } from "@t3tools/contracts";
 
 import {
   hasUnseenCompletion,
-  resolveSidebarRowStatus,
-  resolveThreadLastVisitedAt,
-} from "~/components/Sidebar.logic";
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
+import { resolveThreadLastVisitedAt } from "~/components/Sidebar.logic";
 
 import type { BoardAttention, BoardChatAttention } from "./board.logic";
 
-type ThreadStatus = Parameters<typeof resolveSidebarRowStatus>[0];
+type ThreadStatus = Parameters<typeof resolveThreadListRowStatus>[0];
 
 /**
  * Project Board fork: what a thread wants from the person, read exactly as the sidebar reads it,
  * so a note and the thread's sidebar row never disagree.
  */
 function chatAttentionOf(thread: ThreadStatus): BoardChatAttention | null {
-  const status = resolveSidebarRowStatus(thread);
+  const status = resolveThreadListRowStatus(thread);
   if (status === "approval") return { kind: "needs", why: "approval" };
   // A guest waiting on the owner is a question to the person too.
   if (status === "input" || status === "request") return { kind: "needs", why: "question" };
@@ -29,7 +29,7 @@ function chatAttentionOf(thread: ThreadStatus): BoardChatAttention | null {
 
 /** A thread sitting on background work it started, or on another thread: not done, not busy. */
 export const isThreadWaiting = (thread: ThreadStatus): boolean =>
-  resolveSidebarRowStatus(thread) === "waiting";
+  resolveThreadListRowStatus(thread) === "waiting";
 
 /** The board's chats that want something, by session id. Chats the app holds no thread for say nothing. */
 export function boardAttentionOf(

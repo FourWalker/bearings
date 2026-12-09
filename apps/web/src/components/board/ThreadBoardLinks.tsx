@@ -40,7 +40,7 @@ export function ThreadBoardLinks(props: {
       search: { env: props.environmentId, board: boardId, task: taskId },
     });
   const levelName = (level: 1 | 2 | 3 | null) =>
-    level === 1 ? gt("Feature") : level === 2 ? gt("Module") : level === 3 ? gt("Task") : null;
+    level === 1 ? gt`Feature` : level === 2 ? gt`Module` : level === 3 ? gt`Task` : null;
   const marked = lines.find((line) => line.inHand) ?? null;
   // Links written before the hand mark existed: the board's own record says which task holds this chat.
   const boardHand =
@@ -66,7 +66,7 @@ export function ThreadBoardLinks(props: {
     index !== null && handTask !== null ? ancestorsOf(index, handTask) : [];
 
   return (
-    <ThreadDetailsSection headingId="thread-details-board-heading" title={gt("Board")}>
+    <ThreadDetailsSection headingId="thread-details-board-heading" title={gt`Board`}>
       <div data-thread-board-links className="flex flex-col gap-1 px-1">
         {inHand !== null ? (
           <div
@@ -80,7 +80,7 @@ export function ThreadBoardLinks(props: {
             />
             {path.length > 0 ? (
               <nav
-                aria-label={gt("Where this task sits")}
+                aria-label={gt`Where this task sits`}
                 className="flex min-w-0 flex-wrap items-center gap-x-0.5 text-2xs text-muted-foreground"
               >
                 {path.map((parent) => (
@@ -107,9 +107,9 @@ export function ThreadBoardLinks(props: {
             </button>
             <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
               {levelName(inHand.level) ? <span>{levelName(inHand.level)}</span> : null}
-              <span className="font-medium text-foreground">{gt("in hand")}</span>
-              {handTask?.status === "paused" ? <span>· {gt("paused")}</span> : null}
-              {handTask?.status === "done" ? <span>· {gt("done")}</span> : null}
+              <span className="font-medium text-foreground">{gt`in hand`}</span>
+              {handTask?.status === "paused" ? <span>· {gt`paused`}</span> : null}
+              {handTask?.status === "done" ? <span>· {gt`done`}</span> : null}
             </div>
           </div>
         ) : null}

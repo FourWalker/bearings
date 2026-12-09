@@ -34,25 +34,20 @@ function useSoftLine() {
   const gt = useGT();
   return (row: Row) => {
     const r = row.record;
-    if (!r) return gt("Not read on this machine yet");
-    if (r.pr?.state === "merged") return gt("merged into {branch}", { branch: r.pr.target });
-    if (row.gone) return gt("branch deleted, record kept");
+    if (!r) return gt`Not read on this machine yet`;
+    if (r.pr?.state === "merged") return gt`merged into ${{ branch: r.pr.target }}`;
+    if (row.gone) return gt`branch deleted, record kept`;
     const n = r.ahead ?? 0;
-    if (!r.pushed && n === 0) return gt("Nothing pushed yet");
+    if (!r.pushed && n === 0) return gt`Nothing pushed yet`;
     if (!r.pushed)
       return n === 1
-        ? gt("Nothing pushed yet · 1 commit only in {where}", {
-            where: r.workspace ?? gt("this copy"),
-          })
-        : gt("Nothing pushed yet · {count} commits only in {where}", {
-            count: n,
-            where: r.workspace ?? gt("this copy"),
-          });
+        ? gt`Nothing pushed yet · 1 commit only in ${{ where: r.workspace ?? gt`this copy` }}`
+        : gt`Nothing pushed yet · ${{ count: n }} commits only in ${{ where: r.workspace ?? gt`this copy` }}`;
     return n === 0
-      ? gt("Soft release at {sha} · nothing newer locally", { sha: r.pushed })
+      ? gt`Soft release at ${{ sha: r.pushed }} · nothing newer locally`
       : n === 1
-        ? gt("Soft release at {sha} · 1 newer commit to push", { sha: r.pushed })
-        : gt("Soft release at {sha} · {count} newer commits to push", { sha: r.pushed, count: n });
+        ? gt`Soft release at ${{ sha: r.pushed }} · 1 newer commit to push`
+        : gt`Soft release at ${{ sha: r.pushed }} · ${{ count: n }} newer commits to push`;
   };
 }
 
@@ -60,37 +55,33 @@ function BranchBadges(props: { readonly row: Row; readonly full: boolean }) {
   const gt = useGT();
   const { record: r, gone, status } = props.row;
   if (!r)
-    return (
-      <Badge variant="outline">{gone ? gt("no local branch yet") : gt("not read here")}</Badge>
-    );
+    return <Badge variant="outline">{gone ? gt`no local branch yet` : gt`not read here`}</Badge>;
   const merged = r.pr?.state === "merged";
   return (
     <>
       {merged ? (
-        <Badge variant="success">
-          {gt("merged into {branch}", { branch: r.pr?.target ?? "" })}
-        </Badge>
+        <Badge variant="success">{gt`merged into ${{ branch: r.pr?.target ?? "" }}`}</Badge>
       ) : null}
       {r.pr?.state === "open" ? (
         <Badge variant="info">
-          {gt("PR #{n} open → {branch}", { n: r.pr.number, branch: r.pr.target })}
+          {gt`PR #${{ n: r.pr.number }} open → ${{ branch: r.pr.target }}`}
         </Badge>
       ) : null}
       {merged || gone ? null : !r.pushed ? (
-        <Badge variant="warning">{gt("not pushed")}</Badge>
+        <Badge variant="warning">{gt`not pushed`}</Badge>
       ) : r.ahead ? (
-        <Badge variant="warning">{gt("{count} not pushed", { count: r.ahead })}</Badge>
+        <Badge variant="warning">{gt`${{ count: r.ahead }} not pushed`}</Badge>
       ) : props.full || !r.dirty ? (
-        <Badge variant="success">{gt("pushed")}</Badge>
+        <Badge variant="success">{gt`pushed`}</Badge>
       ) : null}
       {merged || gone || r.dirty === null ? null : r.dirty > 0 ? (
-        <Badge variant="warning">{gt("{count} uncommitted", { count: r.dirty })}</Badge>
+        <Badge variant="warning">{gt`${{ count: r.dirty }} uncommitted`}</Badge>
       ) : props.full ? (
-        <Badge variant="success">{gt("clean")}</Badge>
+        <Badge variant="success">{gt`clean`}</Badge>
       ) : null}
       {status === "kept" ? (
         <span className="text-muted-foreground text-xs">
-          {gone ? gt("branch deleted, record kept") : gt("last read kept")}
+          {gone ? gt`branch deleted, record kept` : gt`last read kept`}
         </span>
       ) : null}
     </>
@@ -111,11 +102,11 @@ function BranchDetail(props: {
   const phaseNames = row.phases
     .map((id) => (props.item.phases ?? []).findIndex((p) => p.id === id))
     .filter((i) => i >= 0)
-    .map((i) => gt("Phase {n}", { n: i + 1 }));
+    .map((i) => gt`Phase ${{ n: i + 1 }}`);
   return (
     <div className="mt-1 mb-2 grid gap-2 rounded-lg bg-muted/40 p-3">
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">{gt("Latest local")}</dt>
+        <dt className="text-muted-foreground">{gt`Latest local`}</dt>
         <dd>
           {r?.head ? (
             <>
@@ -127,12 +118,12 @@ function BranchDetail(props: {
               ) : null}
             </>
           ) : (
-            <span className="text-muted-foreground">{gt("Not read on this machine yet")}</span>
+            <span className="text-muted-foreground">{gt`Not read on this machine yet`}</span>
           )}
         </dd>
-        <dt className="text-muted-foreground">{gt("Pushed")}</dt>
+        <dt className="text-muted-foreground">{gt`Pushed`}</dt>
         <dd>{soft(row)}</dd>
-        <dt className="text-muted-foreground">{gt("Pull request")}</dt>
+        <dt className="text-muted-foreground">{gt`Pull request`}</dt>
         <dd>
           {r?.pr ? (
             <>
@@ -144,35 +135,35 @@ function BranchDetail(props: {
               >
                 #{r.pr.number}
               </a>{" "}
-              {r.pr.state} · {gt("target {branch}", { branch: r.pr.target })}
+              {r.pr.state} · {gt`target ${{ branch: r.pr.target }}`}
             </>
           ) : (
-            <span className="text-muted-foreground">{gt("None seen.")}</span>
+            <span className="text-muted-foreground">{gt`None seen.`}</span>
           )}
         </dd>
-        <dt className="text-muted-foreground">{gt("Workspace")}</dt>
+        <dt className="text-muted-foreground">{gt`Workspace`}</dt>
         <dd>
           {(!row.gone && r?.workspace) || (
             <span className="text-muted-foreground">
               {row.gone
-                ? gt("No local branch · deleted, the pull request and commit record are kept")
-                : gt("No local copy here")}
+                ? gt`No local branch · deleted, the pull request and commit record are kept`
+                : gt`No local copy here`}
             </span>
           )}
           {!row.gone && r?.workspace && ((r.dirty ?? 0) > 0 || (r.ahead ?? 0) > 0) ? (
             <span className="text-muted-foreground text-xs">
               {" "}
-              · {gt("reports the local changes")}
+              · {gt`reports the local changes`}
             </span>
           ) : null}
         </dd>
-        <dt className="text-muted-foreground">{gt("Checked")}</dt>
+        <dt className="text-muted-foreground">{gt`Checked`}</dt>
         <dd className="text-muted-foreground">
           {r
-            ? `${formatRelativeTimeLabel(iso(r.checkedAt))} · ${gt("git and provider data, no model")}`
-            : gt("Never")}
+            ? `${formatRelativeTimeLabel(iso(r.checkedAt))} · ${gt`git and provider data, no model`}`
+            : gt`Never`}
         </dd>
-        <dt className="text-muted-foreground">{gt("Covers")}</dt>
+        <dt className="text-muted-foreground">{gt`Covers`}</dt>
         <dd>
           {phaseNames.length > 0 ? `${phaseNames.join(", ")} · ` : ""}
           {row.tasks.map((t, i) => {
@@ -206,8 +197,8 @@ function BranchDetail(props: {
             }}
           >
             {row.tasks.length === 1
-              ? gt("Unlink")
-              : gt("Unlink from its {count} tasks", { count: row.tasks.length })}
+              ? gt`Unlink`
+              : gt`Unlink from its ${{ count: row.tasks.length }} tasks`}
           </Button>
         </div>
       ) : null}
@@ -286,14 +277,14 @@ function CanPull(props: { readonly rows: ReadonlyArray<Row> }) {
     const key = `${row.name}\n${row.branch}`;
     if (!r) continue;
     const n = r.ahead ?? 0;
-    const where = r.workspace ?? gt("this copy");
+    const where = r.workspace ?? gt`this copy`;
     if (r.pr?.state === "merged") yes.push({ key, text: `${row.name} ${r.pr.target}`, note: "" });
     else if (row.gone) continue;
     else if (r.pushed)
       yes.push({
         key,
         text: `${row.name} ${row.branch} @ ${r.pushed}`,
-        note: n ? gt("({count} newer only in {where})", { count: n, where }) : "",
+        note: n ? gt`(${{ count: n }} newer only in ${{ where }})` : "",
       });
     else
       no.push({
@@ -301,10 +292,10 @@ function CanPull(props: { readonly rows: ReadonlyArray<Row> }) {
         text: `${row.name} ${row.branch}`,
         note:
           n === 0
-            ? gt("(no upstream)")
+            ? gt`(no upstream)`
             : n === 1
-              ? gt("(1 commit only in {where})", { where })
-              : gt("({count} commits only in {where})", { count: n, where }),
+              ? gt`(1 commit only in ${{ where }})`
+              : gt`(${{ count: n }} commits only in ${{ where }})`,
       });
   }
   const list = (items: typeof yes) => (
@@ -319,15 +310,15 @@ function CanPull(props: { readonly rows: ReadonlyArray<Row> }) {
   );
   return (
     <div className="grid gap-1 border-t border-dashed pt-2.5">
-      <p className="font-semibold text-sm">{gt("A teammate can pull today")}</p>
+      <p className="font-semibold text-sm">{gt`A teammate can pull today`}</p>
       {yes.length > 0 ? (
         list(yes)
       ) : (
-        <p className="text-muted-foreground text-xs">{gt("Nothing is on the remote yet.")}</p>
+        <p className="text-muted-foreground text-xs">{gt`Nothing is on the remote yet.`}</p>
       )}
       {no.length > 0 ? (
         <>
-          <p className="mt-1 text-muted-foreground text-xs">{gt("Not on the remote yet")}</p>
+          <p className="mt-1 text-muted-foreground text-xs">{gt`Not on the remote yet`}</p>
           {list(no)}
         </>
       ) : null}
@@ -340,8 +331,8 @@ function CheckedLabel(props: { readonly at: number | null }) {
   return (
     <span className="text-muted-foreground normal-case tracking-normal">
       {props.at === null
-        ? gt("Checking…")
-        : gt("Checked {when}", { when: formatRelativeTimeLabel(iso(props.at)) })}
+        ? gt`Checking…`
+        : gt`Checked ${{ when: formatRelativeTimeLabel(iso(props.at)) }}`}
     </span>
   );
 }
@@ -371,16 +362,14 @@ function LinkBranchForm(props: {
         );
       }}
     >
-      <p className="font-semibold text-sm">
-        {gt("Link a branch that was started outside Bearings")}
-      </p>
+      <p className="font-semibold text-sm">{gt`Link a branch that was started outside Bearings`}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Input
           className="w-40"
           value={repo}
           list="board-branch-repos"
-          aria-label={gt("Repository")}
-          placeholder={gt("Repository")}
+          aria-label={gt`Repository`}
+          placeholder={gt`Repository`}
           onChange={(event) => setRepo(event.target.value)}
         />
         <datalist id="board-branch-repos">
@@ -391,21 +380,21 @@ function LinkBranchForm(props: {
         <Input
           className="min-w-40 flex-1"
           value={branch}
-          aria-label={gt("Branch name")}
-          placeholder={gt("Branch name")}
+          aria-label={gt`Branch name`}
+          placeholder={gt`Branch name`}
           onChange={(event) => setBranch(event.target.value)}
         />
         <ChoiceSelect
           value={taskId}
-          label={gt("Task")}
+          label={gt`Task`}
           choices={targets.map((t) => [t.id, t.title] as const)}
           onChange={setTaskId}
         />
         <Button size="sm" type="submit">
-          {gt("Link")}
+          {gt`Link`}
         </Button>
         <Button size="sm" variant="outline" type="button" onClick={props.onDone}>
-          {gt("Cancel")}
+          {gt`Cancel`}
         </Button>
       </div>
     </form>
@@ -427,18 +416,18 @@ export function BranchesTab(props: {
   const rows = status.data?.rows ?? [];
   return (
     <Card
-      title={gt("Branches ({count})", { count: rows.length })}
+      title={gt`Branches (${{ count: rows.length }})`}
       actions={
         <span className="flex flex-wrap items-center gap-1.5">
           <CheckedLabel at={status.data?.checkedAt ?? null} />
           <Button size="xs" variant="ghost-muted" onClick={() => status.refresh()}>
             <RefreshCwIcon />
-            {gt("Check now")}
+            {gt`Check now`}
           </Button>
           {canEdit ? (
             <Button size="xs" variant="outline" onClick={() => setLinking(!linking)}>
               <GitBranchIcon />
-              {gt("Link existing branch")}
+              {gt`Link existing branch`}
             </Button>
           ) : null}
         </span>
@@ -460,10 +449,8 @@ export function BranchesTab(props: {
       ) : rows.length === 0 ? (
         <Muted>
           {status.data === null
-            ? gt("Checking…")
-            : gt(
-                "No branch yet. A branch is listed here when a thread on one of its tasks uses it, or when you link one.",
-              )}
+            ? gt`Checking…`
+            : gt`No branch yet. A branch is listed here when a thread on one of its tasks uses it, or when you link one.`}
         </Muted>
       ) : (
         <>
@@ -478,9 +465,7 @@ export function BranchesTab(props: {
         </>
       )}
       <p className="text-muted-foreground text-xs">
-        {gt(
-          "Each repository and branch is listed once, with every task and phase that used it. Status comes from git and the provider.",
-        )}
+        {gt`Each repository and branch is listed once, with every task and phase that used it. Status comes from git and the provider.`}
       </p>
     </Card>
   );
@@ -500,19 +485,19 @@ export function BranchesCard(props: {
   const rows = status.data?.rows ?? [];
   return (
     <Card
-      title={gt("Branches ({count})", { count: rows.length })}
+      title={gt`Branches (${{ count: rows.length }})`}
       actions={
         <span className="flex items-center gap-1.5">
           <CheckedLabel at={status.data?.checkedAt ?? null} />
           <Button size="xs" variant="ghost-muted" onClick={props.onOpenTab}>
-            {gt("Open Branches")}
+            {gt`Open Branches`}
           </Button>
         </span>
       }
     >
       {rows.length === 0 ? (
         <Muted>
-          {status.data === null ? gt("Checking…") : gt("No branch is linked to this feature yet.")}
+          {status.data === null ? gt`Checking…` : gt`No branch is linked to this feature yet.`}
         </Muted>
       ) : (
         <>

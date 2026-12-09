@@ -67,7 +67,7 @@ export function BoardPinToggle(props: { readonly boardId: string; readonly taskI
             variant="ghost-muted"
             size="icon-xs"
             aria-pressed={on}
-            aria-label={on ? gt("Unpin") : gt("Pin")}
+            aria-label={on ? gt`Unpin` : gt`Pin`}
             onClick={() => setPinned(on ? null : props.taskId)}
           />
         }
@@ -75,7 +75,7 @@ export function BoardPinToggle(props: { readonly boardId: string; readonly taskI
         {on ? <PinOffIcon /> : <PinIcon />}
       </TooltipTrigger>
       <TooltipPopup>
-        {on ? gt("Take it off the board's bar") : gt("Keep it in view on the board's bar")}
+        {on ? gt`Take it off the board's bar` : gt`Keep it in view on the board's bar`}
       </TooltipPopup>
     </Tooltip>
   );
@@ -178,36 +178,36 @@ export function BoardPinBar(props: {
   }, [boardCall, onChanged]);
 
   const verbs: Record<PinPeekVerb, string> = {
-    ran: gt("ran"),
-    running: gt("running"),
-    edited: gt("edited"),
-    searched: gt("searched"),
-    tool: gt("tool"),
-    board: gt("board"),
-    wants: gt("wants to"),
+    ran: gt`ran`,
+    running: gt`running`,
+    edited: gt`edited`,
+    searched: gt`searched`,
+    tool: gt`tool`,
+    board: gt`board`,
+    wants: gt`wants to`,
   };
   const chip: Record<PinWhy, string> = {
-    approval: gt("Needs approval"),
-    question: gt("Asks you"),
-    decision: gt("Blocked"),
-    blocked: gt("Blocked"),
-    stopped: gt("Stopped"),
-    working: gt("Working"),
-    waiting: gt("Waiting on background work"),
-    finished: gt("Finished, not seen"),
-    idle: gt("Idle"),
-    none: gt("No chat on it"),
+    approval: gt`Needs approval`,
+    question: gt`Asks you`,
+    decision: gt`Blocked`,
+    blocked: gt`Blocked`,
+    stopped: gt`Stopped`,
+    working: gt`Working`,
+    waiting: gt`Waiting on background work`,
+    finished: gt`Finished, not seen`,
+    idle: gt`Idle`,
+    none: gt`No chat on it`,
   };
   const act =
     view.why === "approval"
-      ? gt("Review")
+      ? gt`Review`
       : view.why === "question"
-        ? gt("Answer")
+        ? gt`Answer`
         : view.why === "decision"
-          ? gt("Decide")
+          ? gt`Decide`
           : view.why === "blocked"
-            ? gt("Open blocker")
-            : gt("Open");
+            ? gt`Open blocker`
+            : gt`Open`;
   const open = () => {
     setQuiet(notice);
     if (view.why === "blocked" && view.blocker !== null) props.onOpenTask(view.blocker);
@@ -217,7 +217,7 @@ export function BoardPinBar(props: {
   const top = rows[0];
   const line =
     view.why === "blocked" && view.blocker !== null
-      ? gt("by {title}", { title: view.blocker.title })
+      ? gt`by ${{ title: view.blocker.title }}`
       : top !== undefined && follows
         ? `${verbs[top.verb]} ${top.text}`
         : (task.lastAction?.text ?? view.chat?.title ?? "");
@@ -234,7 +234,7 @@ export function BoardPinBar(props: {
         data-pin-catch={notice !== null && catching !== "off" ? catching : undefined}
         data-pin-skin={skin}
         data-pin-moving={moving ? "" : undefined}
-        aria-label={gt("Pinned")}
+        aria-label={gt`Pinned`}
       >
         {/* The pinned note keeps an outline wherever the board shows it. */}
         <style>{`[data-board-task="${CSS.escape(task.id)}"]{outline:2px solid var(--app-theme-accent,var(--primary));outline-offset:2px}`}</style>
@@ -248,7 +248,7 @@ export function BoardPinBar(props: {
             data-board-panel-kicker
             className="block truncate text-2xs text-muted-foreground uppercase tracking-wide"
           >
-            {path.length > 0 ? path.join(" › ") : gt("Pinned")}
+            {path.length > 0 ? path.join(" › ") : gt`Pinned`}
           </span>
           <span data-board-task-title className="block truncate font-semibold text-sm">
             {task.title}
@@ -273,7 +273,7 @@ export function BoardPinBar(props: {
             ) : null}
             <span className="whitespace-nowrap font-mono text-2xs text-muted-foreground">
               {progress.unit === "tasks"
-                ? gt("{done}/{total} tasks", { done: progress.done, total: progress.total })
+                ? gt`${{ done: progress.done }}/${{ total: progress.total }} tasks`
                 : `${progress.done}/${progress.total}`}
             </span>
           </div>
@@ -292,15 +292,15 @@ export function BoardPinBar(props: {
                 {slot.text}
               </>
             ) : slot.kind === "task" ? (
-              gt("Task in hand: {title}", { title: slot.task.title })
+              gt`Task in hand: ${{ title: slot.task.title }}`
             ) : slot.kind === "done" ? (
               progress.unit === "tasks" ? (
-                gt("Every task is done")
+                gt`Every task is done`
               ) : (
-                gt("Every step is ticked")
+                gt`Every step is ticked`
               )
             ) : (
-              gt("No plan yet")
+              gt`No plan yet`
             )}
           </div>
         </div>
@@ -327,7 +327,7 @@ export function BoardPinBar(props: {
               size="xs"
               onClick={() => props.onOpenTask(task, "decisions")}
             >
-              {gt("{count} decisions", { count: view.decisions })}
+              {gt`${{ count: view.decisions }} decisions`}
             </Button>
           ) : null}
           <Button variant={pinNeedsYou(view.why) ? "default" : "outline"} size="xs" onClick={open}>
@@ -337,7 +337,7 @@ export function BoardPinBar(props: {
             variant="ghost-muted"
             size="icon-xs"
             aria-expanded={peek}
-            aria-label={gt("Peek")}
+            aria-label={gt`Peek`}
             onClick={() => setPeek(!peek)}
           >
             <ChevronDownIcon />
@@ -345,7 +345,7 @@ export function BoardPinBar(props: {
           <Button
             variant="ghost-muted"
             size="icon-xs"
-            aria-label={gt("Unpin")}
+            aria-label={gt`Unpin`}
             onClick={props.onUnpin}
           >
             <XIcon />
@@ -359,7 +359,7 @@ export function BoardPinBar(props: {
               data-board-panel-kicker
               className="mb-1.5 text-2xs text-muted-foreground uppercase tracking-wide"
             >
-              {gt("What the agent is doing")}
+              {gt`What the agent is doing`}
             </h4>
             {rows.length > 0 ? (
               <ul className="grid gap-0.5 font-mono">
@@ -372,7 +372,7 @@ export function BoardPinBar(props: {
               </ul>
             ) : (
               <p className="text-muted-foreground">
-                {task.lastAction?.text ?? gt("Nothing has run on this yet.")}
+                {task.lastAction?.text ?? gt`Nothing has run on this yet.`}
               </p>
             )}
           </section>
@@ -382,18 +382,18 @@ export function BoardPinBar(props: {
             taskId={slot.kind === "task" ? slot.task.id : task.id}
           />
           <div className="col-span-full flex flex-wrap items-center gap-2 border-t border-dashed px-3 py-1.5 text-muted-foreground">
-            <span>{gt("Catch my eye when it needs me")}</span>
+            <span>{gt`Catch my eye when it needs me`}</span>
             <ToggleGroup
-              aria-label={gt("Catch my eye when it needs me")}
+              aria-label={gt`Catch my eye when it needs me`}
               value={[catching]}
               onValueChange={(next) => {
                 const value = next[0];
                 if (value === "off" || value === "theme" || value === "tack") setCatching(value);
               }}
             >
-              <Toggle value="off">{gt("Off")}</Toggle>
-              <Toggle value="theme">{gt("By theme")}</Toggle>
-              <Toggle value="tack">{gt("By Tack")}</Toggle>
+              <Toggle value="off">{gt`Off`}</Toggle>
+              <Toggle value="theme">{gt`By theme`}</Toggle>
+              <Toggle value="tack">{gt`By Tack`}</Toggle>
             </ToggleGroup>
           </div>
         </div>
@@ -423,7 +423,7 @@ function PinPlan(props: {
         data-board-panel-kicker
         className="mb-1.5 text-2xs text-muted-foreground uppercase tracking-wide"
       >
-        {gt("Plan")}
+        {gt`Plan`}
       </h4>
       {steps.length > 0 ? (
         <ul className="grid max-h-40 gap-0.5 overflow-y-auto font-mono">
@@ -445,7 +445,7 @@ function PinPlan(props: {
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground">{gt("No plan yet")}</p>
+        <p className="text-muted-foreground">{gt`No plan yet`}</p>
       )}
     </section>
   );

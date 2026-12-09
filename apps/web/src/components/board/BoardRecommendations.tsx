@@ -40,22 +40,19 @@ export function BoardRecommendations(props: {
           <T>Recommendations register</T>
         </h2>
         <ToggleGroup
-          aria-label={gt("Recommendation status")}
+          aria-label={gt`Recommendation status`}
           value={[props.filter]}
           onValueChange={([next]) => {
             if (next === "open" || next === "decided" || next === "all") props.onFilterChange(next);
           }}
         >
-          <Toggle value="open">{gt("Open ({count})", { count: open.length })}</Toggle>
-          <Toggle value="decided">{gt("Resolved ({count})", { count: decided.length })}</Toggle>
-          <Toggle value="all">{gt("All ({count})", { count: all.length })}</Toggle>
+          <Toggle value="open">{gt`Open (${{ count: open.length }})`}</Toggle>
+          <Toggle value="decided">{gt`Resolved (${{ count: decided.length }})`}</Toggle>
+          <Toggle value="all">{gt`All (${{ count: all.length }})`}</Toggle>
         </ToggleGroup>
       </div>
       {registers.length > 0 && (
-        <nav
-          aria-label={gt("External registers")}
-          className="flex flex-wrap gap-x-4 gap-y-1 text-sm"
-        >
+        <nav aria-label={gt`External registers`} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {registers.map(({ id, href, topic }) => (
             <a key={id} href={href} target="_blank" rel="noreferrer" className="underline">
               {topic}
@@ -139,18 +136,18 @@ export function BoardRecommendations(props: {
                     <td className="px-3 py-2">
                       <Badge variant="secondary">
                         {decision.status === "open"
-                          ? gt("Open")
+                          ? gt`Open`
                           : decision.status === "decided"
-                            ? gt("Decided")
-                            : gt("Dropped")}
+                            ? gt`Decided`
+                            : gt`Dropped`}
                       </Badge>
                     </td>
                     <td className="wrap-anywhere px-3 py-2">{rec?.verdict}</td>
                     <td className="px-3 py-2 text-muted-foreground">
                       {rec?.implemented
-                        ? gt("Recorded")
+                        ? gt`Recorded`
                         : decision.status === "decided" && rec
-                          ? gt("Pending")
+                          ? gt`Pending`
                           : null}
                     </td>
                   </tr>

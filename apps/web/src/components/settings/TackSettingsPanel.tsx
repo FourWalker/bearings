@@ -104,18 +104,16 @@ function BriefingModelRow(props: {
   });
   return (
     <SettingsRow
-      title={gt("Daily board briefing")}
+      title={gt`Daily board briefing`}
       description={
         own === null
-          ? gt(
-              "The model that writes Tack's briefing on the Dashboard. Follows the text generation model; a small, cheap model is enough.",
-            )
-          : gt("The model that writes Tack's briefing on the Dashboard, on every device.")
+          ? gt`The model that writes Tack's briefing on the Dashboard. Follows the text generation model; a small, cheap model is enough.`
+          : gt`The model that writes Tack's briefing on the Dashboard, on every device.`
       }
       resetAction={
         own === null ? null : (
           <SettingResetButton
-            ariaLabel={gt("Follow the text generation model")}
+            ariaLabel={gt`Follow the text generation model`}
             onClick={() => updateSettings({ boardBriefingModelSelection: null })}
           />
         )
@@ -165,8 +163,8 @@ export function TackSettingsPanel() {
   const [tackWidget, setTackWidget] = useTackWidgetSettings();
   const [shortcutStatus] = useTackShortcutStatus();
   const accesses: ReadonlyArray<readonly [TackAccess, string]> = [
-    ["ask", gt("Asks before each step")],
-    ["full", gt("Full access")],
+    ["ask", gt`Asks before each step`],
+    ["full", gt`Full access`],
   ];
   const { environments } = useEnvironments();
   const providersByEnvironment = useEnvironmentProviders();
@@ -175,18 +173,18 @@ export function TackSettingsPanel() {
   );
 
   const skins: Record<TackSkin, string> = {
-    claude: gt("Claude"),
-    ivory: gt("Claude Ivory"),
-    mint: gt("Claude Mint"),
-    night: gt("Claude Night"),
-    pin: gt("Pushpin"),
-    plotter: gt("Plotter: a pen draws Tack"),
-    emoji: gt("Emoji, no animation"),
+    claude: gt`Claude`,
+    ivory: gt`Claude Ivory`,
+    mint: gt`Claude Mint`,
+    night: gt`Claude Night`,
+    pin: gt`Pushpin`,
+    plotter: gt`Plotter: a pen draws Tack`,
+    emoji: gt`Emoji, no animation`,
   };
   const motions: ReadonlyArray<readonly [TackMotion, string]> = [
-    ["full", gt("Full animation")],
-    ["calm", gt("Calm: reactions only")],
-    ["still", gt("Still")],
+    ["full", gt`Full animation`],
+    ["calm", gt`Calm: reactions only`],
+    ["still", gt`Still`],
   ];
   const row = (title: string, description: string, control: ReactNode) => (
     <SettingsRow title={title} description={description} devicePreference control={control} />
@@ -201,30 +199,26 @@ export function TackSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="tack-place" title={gt("Where Tack lives")}>
+      <SettingsSection id="tack-place" title={gt`Where Tack lives`}>
         {isElectron && window.desktopBridge?.widgets !== undefined
           ? row(
-              gt("On the desktop"),
-              gt(
-                "A small chat with Tack that stays on top of every app. Switch boards with one click, or pick No board for a quick job.",
-              ),
-              toggle(gt("On the desktop"), tackWidget.enabled, (enabled) =>
+              gt`On the desktop`,
+              gt`A small chat with Tack that stays on top of every app. Switch boards with one click, or pick No board for a quick job.`,
+              toggle(gt`On the desktop`, tackWidget.enabled, (enabled) =>
                 setTackWidget((previous) => ({ ...previous, enabled })),
               ),
             )
           : null}
         {isElectron && window.desktopBridge?.widgets !== undefined && tackWidget.enabled
           ? row(
-              gt("Summon Tack"),
+              gt`Summon Tack`,
               shortcutStatus !== null &&
                 shortcutStatus.accelerator === tackWidget.shortcut &&
                 !shortcutStatus.registered
-                ? gt("Another app already uses this shortcut. Pick another one.")
-                : gt(
-                    "A shortcut that opens Tack over any app, with the cursor in the message box. Works while Tack on the desktop is on.",
-                  ),
+                ? gt`Another app already uses this shortcut. Pick another one.`
+                : gt`A shortcut that opens Tack over any app, with the cursor in the message box. Works while Tack on the desktop is on.`,
               <Choice
-                label={gt("Summon Tack")}
+                label={gt`Summon Tack`}
                 value={tackWidget.shortcut ?? "off"}
                 onChange={(value) =>
                   setTackWidget((previous) => ({
@@ -233,7 +227,7 @@ export function TackSettingsPanel() {
                   }))
                 }
                 options={[
-                  ["off", gt("Off")],
+                  ["off", gt`Off`],
                   ...TACK_SHORTCUTS.map(
                     (accelerator) => [accelerator, acceleratorLabel(accelerator)] as const,
                   ),
@@ -242,90 +236,84 @@ export function TackSettingsPanel() {
             )
           : null}
         {row(
-          gt("On the board"),
-          gt("How Tack sits on a board: asleep in a corner, hosting the side panel, or a chat."),
+          gt`On the board`,
+          gt`How Tack sits on a board: asleep in a corner, hosting the side panel, or a chat.`,
           <Choice
             wide
-            label={gt("On the board")}
+            label={gt`On the board`}
             value={place}
             onChange={setPlace}
             options={[
-              ["roam", gt("Roamer: sleeps in its corner, walks to notes")],
-              ["host", gt("Panel host: says where things stand")],
-              ["float", gt("Floating chat")],
+              ["roam", gt`Roamer: sleeps in its corner, walks to notes`],
+              ["host", gt`Panel host: says where things stand`],
+              ["float", gt`Floating chat`],
             ]}
           />,
         )}
         {row(
-          gt("The Roamer's corner"),
-          gt("Where the Roamer sleeps. With the side panel hidden it is always on the board."),
+          gt`The Roamer's corner`,
+          gt`Where the Roamer sleeps. With the side panel hidden it is always on the board.`,
           <Choice
             wide
-            label={gt("The Roamer's corner")}
+            label={gt`The Roamer's corner`}
             value={home}
             onChange={setHome}
             options={[
-              ["board", gt("Bottom right of the board")],
-              ["panel", gt("Foot of the side panel")],
+              ["board", gt`Bottom right of the board`],
+              ["panel", gt`Foot of the side panel`],
             ]}
           />,
         )}
         {row(
-          gt("Show the board's side panel"),
-          gt(
-            "The panel that says where things stand. A button in the board's header does the same.",
-          ),
-          toggle(gt("Show the board's side panel"), panelOpen, setPanelOpen),
+          gt`Show the board's side panel`,
+          gt`The panel that says where things stand. A button in the board's header does the same.`,
+          toggle(gt`Show the board's side panel`, panelOpen, setPanelOpen),
         )}
         {row(
-          gt("When Tack points at a task"),
-          gt("What happens when an agent shows you a task."),
+          gt`When Tack points at a task`,
+          gt`What happens when an agent shows you a task.`,
           <Choice
             wide
-            label={gt("When Tack points at a task")}
+            label={gt`When Tack points at a task`}
             value={show}
             onChange={setShow}
             options={[
-              ["walk", gt("Walk to the note, keep the board in view")],
-              ["open", gt("Open the task right away")],
+              ["walk", gt`Walk to the note, keep the board in view`],
+              ["open", gt`Open the task right away`],
             ]}
           />,
         )}
         {row(
-          gt("In an open task"),
-          gt("How much room Tack takes inside a task or module."),
+          gt`In an open task`,
+          gt`How much room Tack takes inside a task or module.`,
           <Choice
-            label={gt("In an open task")}
+            label={gt`In an open task`}
             value={taskSize}
             onChange={setTaskSize}
             options={[
-              ["line", gt("A row at the foot")],
-              ["panel", gt("A column beside it")],
+              ["line", gt`A row at the foot`],
+              ["panel", gt`A column beside it`],
             ]}
           />,
         )}
       </SettingsSection>
 
-      <SettingsSection id="tack-access" title={gt("What Tack may do")}>
+      <SettingsSection id="tack-access" title={gt`What Tack may do`}>
         {row(
-          gt("Board Tack access"),
-          gt(
-            "Tack on a board answers and shows tasks. Creating a task always needs your yes, whatever is set here.",
-          ),
+          gt`Board Tack access`,
+          gt`Tack on a board answers and shows tasks. Creating a task always needs your yes, whatever is set here.`,
           <Choice
-            label={gt("Board Tack access")}
+            label={gt`Board Tack access`}
             value={access.board}
             onChange={(board) => setAccess({ ...access, board })}
             options={accesses}
           />,
         )}
         {row(
-          gt("Task Tack access"),
-          gt(
-            "Tack in an open task, module or feature. With full access its chats start in Run; switching a message to Ask still asks before each step.",
-          ),
+          gt`Task Tack access`,
+          gt`Tack in an open task, module or feature. With full access its chats start in Run; switching a message to Ask still asks before each step.`,
           <Choice
-            label={gt("Task Tack access")}
+            label={gt`Task Tack access`}
             value={access.task}
             onChange={(task) => setAccess({ ...access, task })}
             options={accesses}
@@ -333,12 +321,10 @@ export function TackSettingsPanel() {
         )}
         {isElectron
           ? row(
-              gt("Desktop Tack access"),
-              gt(
-                "Tack in the desktop widget, on a board or with no board. With no board it can run anything on this computer, so it asks first unless set to full access.",
-              ),
+              gt`Desktop Tack access`,
+              gt`Tack in the desktop widget, on a board or with no board. With no board it can run anything on this computer, so it asks first unless set to full access.`,
               <Choice
-                label={gt("Desktop Tack access")}
+                label={gt`Desktop Tack access`}
                 value={access.desktop ?? DEFAULT_TACK_ACCESS.desktop}
                 onChange={(desktop) => setAccess({ ...access, desktop })}
                 options={accesses}
@@ -347,16 +333,16 @@ export function TackSettingsPanel() {
           : null}
       </SettingsSection>
 
-      <SettingsSection id="tack-look" title={gt("Look")}>
+      <SettingsSection id="tack-look" title={gt`Look`}>
         <SettingsRow
-          title={gt("Avatar")}
-          description={gt("Tack's skin. Sub Tacks and its notices follow it.")}
+          title={gt`Avatar`}
+          description={gt`Tack's skin. Sub Tacks and its notices follow it.`}
           devicePreference
           control={
             <div className="flex items-center gap-3">
               <TackAvatar skin={look.skin} motion="still" mood="idle" scale={2} />
               <Choice
-                label={gt("Avatar")}
+                label={gt`Avatar`}
                 value={look.skin}
                 onChange={(skin) => setLook((previous) => ({ ...previous, skin }))}
                 options={TACK_SKINS.map((skin) => [skin, skins[skin]] as const)}
@@ -365,10 +351,10 @@ export function TackSettingsPanel() {
           }
         />
         {row(
-          gt("Animation"),
-          gt("How much Tack moves. Still also stops the Pin bar's movement."),
+          gt`Animation`,
+          gt`How much Tack moves. Still also stops the Pin bar's movement.`,
           <Choice
-            label={gt("Animation")}
+            label={gt`Animation`}
             value={look.motion}
             onChange={(motion) => setLook((previous) => ({ ...previous, motion }))}
             options={motions}
@@ -377,45 +363,45 @@ export function TackSettingsPanel() {
         {look.skin === "plotter" ? (
           <>
             {row(
-              gt("Pen speed"),
-              gt("How fast the Plotter draws a new figure."),
+              gt`Pen speed`,
+              gt`How fast the Plotter draws a new figure.`,
               <Choice
                 wide
-                label={gt("Pen speed")}
+                label={gt`Pen speed`}
                 value={pen.speed}
                 onChange={(speed) => setPen((previous) => ({ ...previous, speed }))}
                 options={[
-                  ["slow", gt("Slow, to watch it draw")],
-                  ["app", gt("Quick: draws in under a second")],
-                  ["fast", gt("Fast")],
+                  ["slow", gt`Slow, to watch it draw`],
+                  ["app", gt`Quick: draws in under a second`],
+                  ["fast", gt`Fast`],
                 ]}
               />,
             )}
             {row(
-              gt("Old ink"),
-              gt("How the drawing before leaves the paper."),
+              gt`Old ink`,
+              gt`How the drawing before leaves the paper.`,
               <Choice
                 wide
-                label={gt("Old ink")}
+                label={gt`Old ink`}
                 value={pen.ink}
                 onChange={(ink) => setPen((previous) => ({ ...previous, ink }))}
                 options={[
-                  ["chase", gt("Old ink: its tail chases it off")],
-                  ["retrace", gt("Old ink: the pen eats it back")],
+                  ["chase", gt`Old ink: its tail chases it off`],
+                  ["retrace", gt`Old ink: the pen eats it back`],
                 ]}
               />,
             )}
             {row(
-              gt("Show the pen moving between strokes"),
-              gt("The pen's travel between strokes, as a real plotter's."),
-              toggle(gt("Show the pen moving between strokes"), pen.hops, (hops) =>
+              gt`Show the pen moving between strokes`,
+              gt`The pen's travel between strokes, as a real plotter's.`,
+              toggle(gt`Show the pen moving between strokes`, pen.hops, (hops) =>
                 setPen((previous) => ({ ...previous, hops })),
               ),
             )}
             {row(
-              gt("Hand-inked wobble"),
-              gt("A slight unevenness in every line."),
-              toggle(gt("Hand-inked wobble"), pen.wobble, (wobble) =>
+              gt`Hand-inked wobble`,
+              gt`A slight unevenness in every line.`,
+              toggle(gt`Hand-inked wobble`, pen.wobble, (wobble) =>
                 setPen((previous) => ({ ...previous, wobble })),
               ),
             )}
@@ -423,31 +409,29 @@ export function TackSettingsPanel() {
         ) : null}
       </SettingsSection>
 
-      <SettingsSection id="tack-pin" title={gt("Pinned task or module")}>
+      <SettingsSection id="tack-pin" title={gt`Pinned task or module`}>
         {row(
-          gt("Catch my eye when it needs me"),
-          gt("What the Pin bar does when the pinned item is blocked or waits for you."),
+          gt`Catch my eye when it needs me`,
+          gt`What the Pin bar does when the pinned item is blocked or waits for you.`,
           <Choice
             wide
-            label={gt("Catch my eye when it needs me")}
+            label={gt`Catch my eye when it needs me`}
             value={catching}
             onChange={setCatching}
             options={[
-              ["off", gt("Off: colour only")],
-              ["theme", gt("By theme: the bar itself moves")],
-              ["tack", gt("By Tack: a Sub Tack goes to the bar")],
+              ["off", gt`Off: colour only`],
+              ["theme", gt`By theme: the bar itself moves`],
+              ["tack", gt`By Tack: a Sub Tack goes to the bar`],
             ]}
           />,
         )}
       </SettingsSection>
 
-      <SettingsSection id="board-stars" title={gt("Starred items")}>
+      <SettingsSection id="board-stars" title={gt`Starred items`}>
         {row(
-          gt("Daily star review"),
-          gt(
-            "The first time a board opens each day, list its starred items so you can unstar some.",
-          ),
-          toggle(gt("Daily star review"), !reviewOff, (on) => setReviewOff(!on)),
+          gt`Daily star review`,
+          gt`The first time a board opens each day, list its starred items so you can unstar some.`,
+          toggle(gt`Daily star review`, !reviewOff, (on) => setReviewOff(!on)),
         )}
       </SettingsSection>
 
@@ -456,7 +440,7 @@ export function TackSettingsPanel() {
           (provider) => provider.enabled && provider.installed,
         );
         const options: ReadonlyArray<readonly [string, string]> = [
-          [DEFAULT_MODEL, gt("The project's default model")],
+          [DEFAULT_MODEL, gt`The project's default model`],
           ...providers.flatMap((provider) =>
             provider.models.map(
               (model) =>
@@ -493,31 +477,27 @@ export function TackSettingsPanel() {
             id={`tack-model-${environment.environmentId}`}
             title={
               boards.length > 1
-                ? gt("AI model on {environment}", { environment: environment.label })
-                : gt("AI model")
+                ? gt`AI model on ${{ environment: environment.label }}`
+                : gt`AI model`
             }
           >
             {row(
-              gt("Tack on the board"),
-              gt(
-                "The model that answers when you talk to Tack on a board. Used from Tack's next new chat.",
-              ),
+              gt`Tack on the board`,
+              gt`The model that answers when you talk to Tack on a board. Used from Tack's next new chat.`,
               <Choice
                 wide
-                label={gt("Tack on the board")}
+                label={gt`Tack on the board`}
                 value={valueOf("board")}
                 onChange={choose("board")}
                 options={options}
               />,
             )}
             {row(
-              gt("Tack in an open task or module"),
-              gt(
-                "The model for a chat started from inside a task, and for Continue. A thread already running keeps its own.",
-              ),
+              gt`Tack in an open task or module`,
+              gt`The model for a chat started from inside a task, and for Continue. A thread already running keeps its own.`,
               <Choice
                 wide
-                label={gt("Tack in an open task or module")}
+                label={gt`Tack in an open task or module`}
                 value={valueOf("task")}
                 onChange={choose("task")}
                 options={options}
@@ -525,13 +505,11 @@ export function TackSettingsPanel() {
             )}
             {isElectron
               ? row(
-                  gt("Tack on the desktop"),
-                  gt(
-                    "The model for Tack in the desktop widget, on a board or with no board. Used from its next new chat.",
-                  ),
+                  gt`Tack on the desktop`,
+                  gt`The model for Tack in the desktop widget, on a board or with no board. Used from its next new chat.`,
                   <Choice
                     wide
-                    label={gt("Tack on the desktop")}
+                    label={gt`Tack on the desktop`}
                     value={valueOf("desktop")}
                     onChange={choose("desktop")}
                     options={options}

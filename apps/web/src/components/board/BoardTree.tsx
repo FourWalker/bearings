@@ -115,12 +115,12 @@ export function BoardTreeBar(props: {
   const { tree } = props;
   const { options } = tree;
   const orders: Record<TreeOrder, string> = {
-    last: gt("Last action"),
-    done: gt("Done date"),
-    blocked: gt("Blocked first"),
-    name: gt("Name"),
-    completion: gt("Completion"),
-    deps: gt("Dependencies"),
+    last: gt`Last action`,
+    done: gt`Done date`,
+    blocked: gt`Blocked first`,
+    name: gt`Name`,
+    completion: gt`Completion`,
+    deps: gt`Dependencies`,
   };
   const anyOpen = props.cards.some((id) => tree.open.has(id));
   return (
@@ -132,15 +132,15 @@ export function BoardTreeBar(props: {
         <Input
           size="sm"
           type="search"
-          placeholder={gt("Filter by name…")}
-          aria-label={gt("Filter by name")}
+          placeholder={gt`Filter by name…`}
+          aria-label={gt`Filter by name`}
           value={options.query}
           onChange={(event) => tree.setQuery(event.target.value)}
         />
       </div>
       <ChoiceSelect
         width="sm"
-        label={gt("Order")}
+        label={gt`Order`}
         value={options.order}
         choices={TREE_ORDERS.map((order) => [order, orders[order]] as const)}
         onChange={(order) => tree.set({ order, reversed: false })}
@@ -148,7 +148,7 @@ export function BoardTreeBar(props: {
       <Button
         variant="ghost-muted"
         size="icon-xs"
-        aria-label={gt("Reverse the order")}
+        aria-label={gt`Reverse the order`}
         aria-pressed={options.reversed}
         onClick={() => tree.set({ reversed: !options.reversed })}
       >
@@ -161,7 +161,7 @@ export function BoardTreeBar(props: {
         onPressedChange={tree.setStarredOnly}
       >
         <StarIcon />
-        {gt("Starred")}
+        {gt`Starred`}
       </Toggle>
       <Toggle
         size="xs"
@@ -169,12 +169,12 @@ export function BoardTreeBar(props: {
         pressed={options.showDone}
         onPressedChange={(showDone) => tree.set({ showDone })}
       >
-        {gt("Show done")}
+        {gt`Show done`}
       </Toggle>
       <div className="min-w-0 flex-1" />
       {props.starred > 0 ? (
         <Button variant="ghost-muted" size="xs" onClick={props.onReview}>
-          {gt("Review stars")}
+          {gt`Review stars`}
         </Button>
       ) : null}
       <Button
@@ -182,7 +182,7 @@ export function BoardTreeBar(props: {
         size="xs"
         onClick={() => tree.setOpen(anyOpen ? [] : props.cards)}
       >
-        {anyOpen ? gt("Shut all") : gt("Open all")}
+        {anyOpen ? gt`Shut all` : gt`Open all`}
       </Button>
     </div>
   );
@@ -247,7 +247,7 @@ export function BoardTreeColumns(props: {
               className="ms-3 mt-4 justify-self-start text-muted-foreground text-xs underline decoration-dotted underline-offset-4 hover:text-foreground"
               onClick={() => tree.set({ showDone: true })}
             >
-              {gt("{count} done hidden", { count: column.hiddenDone })}
+              {gt`${{ count: column.hiddenDone }} done hidden`}
             </button>
           ) : null}
         </section>
@@ -324,9 +324,9 @@ export function BoardStarReview(props: {
       }}
     >
       <DialogPopup className="max-h-[90dvh] w-[min(96vw,30rem)]">
-        <DialogTitle className="mx-5 mt-5">{gt("Review your stars")}</DialogTitle>
+        <DialogTitle className="mx-5 mt-5">{gt`Review your stars`}</DialogTitle>
         <DialogDescription className="mx-5">
-          {gt("Untick what no longer needs a star. Finished work is suggested first.")}
+          {gt`Untick what no longer needs a star. Finished work is suggested first.`}
         </DialogDescription>
         {props.open ? <StarReviewBody {...props} /> : null}
       </DialogPopup>
@@ -345,12 +345,12 @@ function StarReviewBody(props: {
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [off, setOff] = useState(false);
   const kind = (task: BoardTask) =>
-    task.level === 1 ? gt("Feature") : task.level === 2 ? gt("Module") : gt("Task");
+    task.level === 1 ? gt`Feature` : task.level === 2 ? gt`Module` : gt`Task`;
   return (
     <>
       <div className="grid max-h-[50dvh] gap-0.5 overflow-y-auto px-3 py-2">
         {entries.length === 0 ? (
-          <p className="px-2 py-4 text-muted-foreground text-sm">{gt("Nothing is starred.")}</p>
+          <p className="px-2 py-4 text-muted-foreground text-sm">{gt`Nothing is starred.`}</p>
         ) : null}
         {entries.map(({ task, suggested }) => (
           <label
@@ -372,7 +372,7 @@ function StarReviewBody(props: {
               <span className="truncate text-sm">{task.title}</span>
               <span className="text-muted-foreground text-xs">
                 {kind(task)}
-                {task.status === "done" ? ` · ${gt("done")}` : ""}
+                {task.status === "done" ? ` · ${gt`done`}` : ""}
               </span>
             </span>
             {suggested ? (
@@ -380,7 +380,7 @@ function StarReviewBody(props: {
                 data-board-star-suggested
                 className="shrink-0 rounded-full border border-board-attention px-2 py-px font-semibold text-3xs text-board-attention uppercase tracking-wide"
               >
-                {gt("Suggested")}
+                {gt`Suggested`}
               </span>
             ) : null}
           </label>
@@ -389,11 +389,11 @@ function StarReviewBody(props: {
       <div className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
         <label className="flex cursor-pointer items-center gap-2 text-muted-foreground text-xs">
           <Checkbox checked={off} onCheckedChange={(checked) => setOff(checked === true)} />
-          {gt("Don't ask me again")}
+          {gt`Don't ask me again`}
         </label>
         <div className="min-w-0 flex-1" />
         <Button variant="outline" size="sm" onClick={() => props.onClose(off)}>
-          {gt("Keep all")}
+          {gt`Keep all`}
         </Button>
         <Button
           size="sm"
@@ -402,7 +402,7 @@ function StarReviewBody(props: {
             props.onClose(off);
           }}
         >
-          {gt("Save")}
+          {gt`Save`}
         </Button>
       </div>
     </>

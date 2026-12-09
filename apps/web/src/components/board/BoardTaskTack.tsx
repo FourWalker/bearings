@@ -65,7 +65,7 @@ export function BoardTaskTack(props: {
   const [shown, setShown] = useState(PAGE);
   const loaded = props.chats.find((candidate) => candidate.threadId === props.threadId);
   const title =
-    props.threadId === null ? gt("New chat") : (chat.title ?? loaded?.title ?? gt("Thread"));
+    props.threadId === null ? gt`New chat` : (chat.title ?? loaded?.title ?? gt`Thread`);
   const canSend = chat.threadRef !== null || chat.target !== null;
   const pick = (threadId: ThreadId | null) => {
     setShown(PAGE);
@@ -96,14 +96,14 @@ export function BoardTaskTack(props: {
         <ChevronDownIcon />
       </MenuTrigger>
       <MenuPopup align="start">
-        <MenuItem onClick={() => pick(null)}>{gt("New chat")}</MenuItem>
+        <MenuItem onClick={() => pick(null)}>{gt`New chat`}</MenuItem>
         {props.chats.map((candidate) => (
           <MenuItem key={candidate.sessionId} onClick={() => pick(candidate.threadId)}>
             <BoardDotMark
               dot={attentionDot(props.attention.get(candidate.sessionId), candidate.live)}
             />
             <span className="min-w-0 max-w-64 flex-1 truncate">
-              {candidate.title || gt("Thread")}
+              {candidate.title || gt`Thread`}
             </span>
             <span className="text-muted-foreground text-xs">
               {formatRelativeTimeLabel(iso(candidate.updatedAt))}
@@ -116,9 +116,9 @@ export function BoardTaskTack(props: {
   const chips =
     chat.busy && !chat.waiting ? (
       <>
-        <span className="text-muted-foreground text-xs">{gt("Working…")}</span>
+        <span className="text-muted-foreground text-xs">{gt`Working…`}</span>
         <Button size="compact" variant="destructive-outline" onClick={chat.stop}>
-          {gt("Stop")}
+          {gt`Stop`}
         </Button>
       </>
     ) : chat.waiting ? null : (
@@ -134,16 +134,16 @@ export function BoardTaskTack(props: {
             <Button
               size="compact"
               variant="outline"
-              onClick={() => say(gt("What is next on this task?"))}
+              onClick={() => say(gt`What is next on this task?`)}
             >
-              {gt("What's next?")}
+              {gt`What's next?`}
             </Button>
             <Button
               size="compact"
               variant="outline"
-              onClick={() => say(gt("Where does this task stand?"))}
+              onClick={() => say(gt`Where does this task stand?`)}
             >
-              {gt("Status")}
+              {gt`Status`}
             </Button>
           </>
         ) : null}
@@ -152,9 +152,9 @@ export function BoardTaskTack(props: {
   // A setting for the next message, not a button that sends anything.
   const mode = (
     <span className="flex items-center gap-1.5">
-      <span className="text-muted-foreground text-xs">{gt("Mode")}</span>
+      <span className="text-muted-foreground text-xs">{gt`Mode`}</span>
       <ToggleGroup
-        aria-label={gt("What a message does")}
+        aria-label={gt`What a message does`}
         value={[chat.how]}
         onValueChange={(next) => {
           const value = next[0];
@@ -163,19 +163,15 @@ export function BoardTaskTack(props: {
       >
         <Toggle
           value="ask"
-          title={gt(
-            "Ask: Tack answers and asks before it changes anything. Nothing is sent until you send a message.",
-          )}
+          title={gt`Ask: Tack answers and asks before it changes anything. Nothing is sent until you send a message.`}
         >
-          {gt("Ask")}
+          {gt`Ask`}
         </Toggle>
         <Toggle
           value="run"
-          title={gt(
-            "Run: your next message has the agent work on the task. Nothing is sent until you send a message.",
-          )}
+          title={gt`Run: your next message has the agent work on the task. Nothing is sent until you send a message.`}
         >
-          {gt("Run")}
+          {gt`Run`}
         </Toggle>
       </ToggleGroup>
     </span>
@@ -194,13 +190,13 @@ export function BoardTaskTack(props: {
           rows={1}
           value={chat.draft}
           disabled={!canSend}
-          aria-label={gt("Message to Tack about this task")}
+          aria-label={gt`Message to Tack about this task`}
           placeholder={
             !canSend
-              ? gt("Pick one of this task's threads to talk here…")
+              ? gt`Pick one of this task's threads to talk here…`
               : chat.how === "run"
-                ? gt("Tell Tack what to do on this task…")
-                : gt("Ask about this task, or tell Tack to continue…")
+                ? gt`Tell Tack what to do on this task…`
+                : gt`Ask about this task, or tell Tack to continue…`
           }
           onChange={(event) => chat.setDraft(event.target.value)}
           onKeyDown={(event) => {
@@ -213,7 +209,7 @@ export function BoardTaskTack(props: {
       <Button
         type="submit"
         size="icon-sm"
-        aria-label={gt("Send")}
+        aria-label={gt`Send`}
         disabled={chat.sending || chat.draft.trim().length === 0 || !canSend}
       >
         <ArrowUpIcon />
@@ -231,14 +227,14 @@ export function BoardTaskTack(props: {
       environmentId={props.environmentId}
       bubbles={bubbles}
       className={className}
-      working={gt("Working on it…")}
+      working={gt`Working on it…`}
       empty={
         <p className="text-muted-foreground text-sm">
           {chat.threadRef !== null
             ? chat.loaded
-              ? gt("Nothing said in this thread yet.")
-              : gt("Loading the thread…")
-            : gt("Ask a quick question, or press Continue to have the task picked up.")}
+              ? gt`Nothing said in this thread yet.`
+              : gt`Loading the thread…`
+            : gt`Ask a quick question, or press Continue to have the task picked up.`}
         </p>
       }
     />
@@ -246,7 +242,7 @@ export function BoardTaskTack(props: {
   const full =
     chat.threadRef !== null ? (
       <HeaderButton
-        label={gt("Open as a full thread")}
+        label={gt`Open as a full thread`}
         onClick={() =>
           void navigate({
             to: "/$environmentId/$threadId",
@@ -264,7 +260,7 @@ export function BoardTaskTack(props: {
     props.threadId !== null ? null : chat.target === null ? null : targets.length > 1 ? (
       <Menu>
         <MenuTrigger render={<Button size="micro" variant="ghost-muted" />}>
-          {gt("New thread in {workspace}", { workspace: targetLabel(gt, chat.target) })}
+          {gt`New thread in ${{ workspace: targetLabel(gt, chat.target) }}`}
           <ChevronDownIcon />
         </MenuTrigger>
         <MenuPopup align="start">
@@ -280,9 +276,7 @@ export function BoardTaskTack(props: {
       </Menu>
     ) : (
       <span className="px-1 text-muted-foreground text-xs">
-        {gt("Sending starts a new thread on this task, in {workspace}.", {
-          workspace: chat.target.label,
-        })}
+        {gt`Sending starts a new thread on this task, in ${{ workspace: chat.target.label }}.`}
       </span>
     );
 
@@ -298,7 +292,7 @@ export function BoardTaskTack(props: {
           {threads}
           <span className="flex-1" />
           {full}
-          <HeaderButton label={gt("Shrink Tack to one row")} onClick={() => props.onSize("line")}>
+          <HeaderButton label={gt`Shrink Tack to one row`} onClick={() => props.onSize("line")}>
             <PanelBottomIcon />
           </HeaderButton>
         </header>
@@ -309,7 +303,7 @@ export function BoardTaskTack(props: {
               className="mx-auto mt-2 shrink-0 rounded-full border border-dashed px-3 py-0.5 text-muted-foreground text-xs hover:text-foreground"
               onClick={() => setShown(shown + PAGE)}
             >
-              {gt("Show earlier ({count})", { count: chat.bubbles.length - shown })}
+              {gt`Show earlier (${{ count: chat.bubbles.length - shown }})`}
             </button>
           ) : null}
           {messages(chat.bubbles.slice(-shown), "")}
@@ -341,7 +335,7 @@ export function BoardTaskTack(props: {
           <div className="flex items-center gap-1">
             <span className="min-w-0 flex-1 truncate px-1 font-medium text-sm">{title}</span>
             {full}
-            <HeaderButton label={gt("Fold the reply")} onClick={() => setPeek(false)}>
+            <HeaderButton label={gt`Fold the reply`} onClick={() => setPeek(false)}>
               <XIcon />
             </HeaderButton>
           </div>
@@ -353,12 +347,12 @@ export function BoardTaskTack(props: {
       <div className={cn("flex items-center gap-1.5", chat.waiting && "hidden")}>{chips}</div>
       {chat.threadRef !== null && !showPeek && chat.bubbles.length > 0 ? (
         <Button size="compact" variant="ghost" onClick={() => setPeek(true)}>
-          {gt("Show reply")}
+          {gt`Show reply`}
         </Button>
       ) : null}
       {mode}
       {composer}
-      <HeaderButton label={gt("Give Tack a column")} onClick={() => props.onSize("panel")}>
+      <HeaderButton label={gt`Give Tack a column`} onClick={() => props.onSize("panel")}>
         <PanelRightIcon />
       </HeaderButton>
     </div>
@@ -367,9 +361,9 @@ export function BoardTaskTack(props: {
 
 function targetLabel(gt: ReturnType<typeof useGT>, target: BoardContinueTarget): string {
   return target.override === "once"
-    ? gt("Continue once in {workspace}", { workspace: target.label })
+    ? gt`Continue once in ${{ workspace: target.label }}`
     : target.override === "takeover"
-      ? gt("Take over in {workspace}", { workspace: target.label })
+      ? gt`Take over in ${{ workspace: target.label }}`
       : target.label;
 }
 
@@ -390,12 +384,12 @@ function ContinueChip(props: {
   if (only === undefined || (rest.length === 0 && !only.override))
     return (
       <Button size="compact" disabled={props.disabled} onClick={() => start()}>
-        {gt("Continue ▸")}
+        {gt`Continue ▸`}
       </Button>
     );
   return (
     <Menu>
-      <MenuTrigger render={<Button size="compact" />}>{gt("Continue ▸")}</MenuTrigger>
+      <MenuTrigger render={<Button size="compact" />}>{gt`Continue ▸`}</MenuTrigger>
       <MenuPopup align="start">
         {props.targets.map((target) => (
           <MenuItem

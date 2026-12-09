@@ -37,8 +37,8 @@ export function BoardSidebarScope(props: {
   }, [all, scope, setScope]);
   if (scope === "") return null;
   const label = all
-    ? gt("The sidebar lists every thread")
-    : gt("The sidebar lists this board's threads");
+    ? gt`The sidebar lists every thread`
+    : gt`The sidebar lists this board's threads`;
   return (
     <Tooltip>
       <TooltipTrigger

@@ -69,15 +69,15 @@ function useLevelLabel(index: BoardIndex) {
   return (task: BoardTask) => {
     switch (levelKindOf(index, task)) {
       case "master":
-        return gt("Master task");
+        return gt`Master task`;
       case "backlog":
-        return gt("Service backlog");
+        return gt`Service backlog`;
       case "module":
-        return gt("Module");
+        return gt`Module`;
       case "backlogItem":
-        return gt("Backlog item");
+        return gt`Backlog item`;
       case "task":
-        return gt("Task");
+        return gt`Task`;
     }
   };
 }
@@ -85,7 +85,7 @@ function useLevelLabel(index: BoardIndex) {
 function useStatusLabel() {
   const gt = useGT();
   return (status: BoardTask["status"]) =>
-    status === "active" ? gt("active") : status === "paused" ? gt("paused") : gt("done");
+    status === "active" ? gt`active` : status === "paused" ? gt`paused` : gt`done`;
 }
 
 export function BoardDotMark(props: {
@@ -129,22 +129,19 @@ export function useGoalStandingLabel() {
   return (standing: BoardGoalStanding): string | null => {
     switch (standing.kind) {
       case "running":
-        return gt("running");
+        return gt`running`;
       case "needs":
         return standing.why === "approval"
-          ? gt("halted, needs you: an approval is waiting")
-          : gt("halted, needs you: it asked a question");
+          ? gt`halted, needs you: an approval is waiting`
+          : gt`halted, needs you: it asked a question`;
       case "stopped":
-        return gt("stopped on an error");
+        return gt`stopped on an error`;
       case "stalled":
-        return gt("stalled: its thread stopped with {count} tasks open", { count: standing.open });
+        return gt`stalled: its thread stopped with ${{ count: standing.open }} tasks open`;
       case "paused":
         return standing.waiting > 0
-          ? gt("paused: {reason} · {count} decisions wait for you", {
-              reason: standing.reason,
-              count: standing.waiting,
-            })
-          : gt("paused: {reason}", { reason: standing.reason });
+          ? gt`paused: ${{ reason: standing.reason }} · ${{ count: standing.waiting }} decisions wait for you`
+          : gt`paused: ${{ reason: standing.reason }}`;
       case "done":
         return null;
     }
@@ -162,15 +159,12 @@ function NoteFlags(props: { readonly index: BoardIndex; readonly task: BoardTask
       {firstBlocker !== undefined ? (
         <div data-board-stamp="blocked" className="font-medium text-destructive text-xs">
           {moreBlockers.length > 0
-            ? gt("⛔ Blocked by {task} +{more}", {
-                task: firstBlocker.title,
-                more: moreBlockers.length,
-              })
-            : gt("⛔ Blocked by {task}", { task: firstBlocker.title })}
+            ? gt`⛔ Blocked by ${{ task: firstBlocker.title }} +${{ more: moreBlockers.length }}`
+            : gt`⛔ Blocked by ${{ task: firstBlocker.title }}`}
         </div>
       ) : flags.blockedBelow > 0 ? (
         <div className="text-destructive/80 text-xs">
-          {gt("⛔ {count} blocked below", { count: flags.blockedBelow })}
+          {gt`⛔ ${{ count: flags.blockedBelow }} blocked below`}
         </div>
       ) : null}
       {props.task.goal !== null ? (
@@ -185,30 +179,26 @@ function NoteFlags(props: { readonly index: BoardIndex; readonly task: BoardTask
           )}
         >
           {goalStanding === "needs"
-            ? gt("🎯 Goal halted, needs you · {goal}", { goal: props.task.goal.title })
+            ? gt`🎯 Goal halted, needs you · ${{ goal: props.task.goal.title }}`
             : goalStanding === "stopped"
-              ? gt("🎯 Goal stopped on an error · {goal}", { goal: props.task.goal.title })
+              ? gt`🎯 Goal stopped on an error · ${{ goal: props.task.goal.title }}`
               : goalStanding === "stalled"
-                ? gt("🎯 Goal stalled · {goal}", { goal: props.task.goal.title })
+                ? gt`🎯 Goal stalled · ${{ goal: props.task.goal.title }}`
                 : props.task.goal.status === "paused"
-                  ? gt("🎯 Goal paused · {goal}", { goal: props.task.goal.title })
-                  : gt("🎯 Goal · {goal}", { goal: props.task.goal.title })}
+                  ? gt`🎯 Goal paused · ${{ goal: props.task.goal.title }}`
+                  : gt`🎯 Goal · ${{ goal: props.task.goal.title }}`}
         </div>
       ) : null}
       {props.task.bug ? (
         <div className="text-xs">
-          {flags.fixes !== null
-            ? gt("🐞 Bug fix · {task}", { task: flags.fixes.title })
-            : gt("🐞 Bug fix")}
+          {flags.fixes !== null ? gt`🐞 Bug fix · ${{ task: flags.fixes.title }}` : gt`🐞 Bug fix`}
         </div>
       ) : null}
       {flags.openFixes > 0 ? (
-        <div className="font-medium text-xs">
-          {gt("🐞 {count} open fixes", { count: flags.openFixes })}
-        </div>
+        <div className="font-medium text-xs">{gt`🐞 ${{ count: flags.openFixes }} open fixes`}</div>
       ) : flags.openFixesBelow > 0 ? (
         <div className="text-xs opacity-80">
-          {gt("🐞 {count} open fixes below", { count: flags.openFixesBelow })}
+          {gt`🐞 ${{ count: flags.openFixesBelow }} open fixes below`}
         </div>
       ) : null}
     </>
@@ -226,13 +216,13 @@ function OwnerChip(props: { readonly index: BoardIndex; readonly task: BoardTask
         render={<span className="rounded-full bg-foreground/10 px-2 py-px text-xs" />}
       >
         {owner.state === "soft"
-          ? gt("🤝 ready · {workspace}", { workspace: owner.label })
-          : gt("🏠 {workspace}", { workspace: owner.label })}
+          ? gt`🤝 ready · ${{ workspace: owner.label }}`
+          : gt`🏠 ${{ workspace: owner.label }}`}
       </TooltipTrigger>
       <TooltipPopup>
         {owner.state === "soft"
-          ? gt("Soft-released: another workspace can take over")
-          : gt("Owned by this workspace copy")}
+          ? gt`Soft-released: another workspace can take over`
+          : gt`Owned by this workspace copy`}
         {holder.id !== props.task.id ? ` (${holder.title})` : ""}
       </TooltipPopup>
     </Tooltip>
@@ -243,13 +233,11 @@ function PlanLine(props: { readonly task: BoardTask; readonly showEmpty: boolean
   const gt = useGT();
   const { steps, next } = props.task;
   if (steps.total === 0)
-    return props.showEmpty ? <div className="text-xs opacity-60">{gt("No plan yet")}</div> : null;
+    return props.showEmpty ? <div className="text-xs opacity-60">{gt`No plan yet`}</div> : null;
   return (
     <>
       <div className="text-xs">
-        {next !== null
-          ? gt("Next: {id} – {text}", { id: next.id, text: next.text })
-          : gt("All steps done")}
+        {next !== null ? gt`Next: ${{ id: next.id }} – ${{ text: next.text }}` : gt`All steps done`}
       </div>
       <div data-board-progress className="h-1 overflow-hidden rounded-full bg-foreground/15">
         <div
@@ -269,24 +257,22 @@ function StatusStrip(props: { readonly index: BoardIndex; readonly task: BoardTa
   const wants =
     status.kind === "needs"
       ? status.count > 1
-        ? gt("{count} chats need you", { count: status.count })
+        ? gt`${{ count: status.count }} chats need you`
         : status.why === "approval"
-          ? gt("1 chat needs you · approval")
-          : gt("1 chat needs you · a question")
+          ? gt`1 chat needs you · approval`
+          : gt`1 chat needs you · a question`
       : status.kind === "stopped"
         ? status.count > 1
-          ? gt("{count} chats stopped on an error", { count: status.count })
-          : gt("Stopped on an error")
+          ? gt`${{ count: status.count }} chats stopped on an error`
+          : gt`Stopped on an error`
         : status.kind === "finished"
           ? status.count > 1
-            ? gt("{count} turns finished · not seen", { count: status.count })
-            : gt("Turn finished · not seen")
+            ? gt`${{ count: status.count }} turns finished · not seen`
+            : gt`Turn finished · not seen`
           : null;
   const when =
     status.kind === "needs"
-      ? gt("waiting {duration}", {
-          duration: formatElapsedDurationLabel(iso(status.since), now),
-        })
+      ? gt`waiting ${{ duration: formatElapsedDurationLabel(iso(status.since), now) }}`
       : status.kind === "stopped"
         ? formatRelativeTimeLabel(iso(status.since))
         : status.kind === "finished"
@@ -295,24 +281,17 @@ function StatusStrip(props: { readonly index: BoardIndex; readonly task: BoardTa
   const text =
     status.kind === "needs" || status.kind === "stopped" || status.kind === "finished"
       ? status.inSubtasks > 0
-        ? gt("{what} · {count} in subtasks", { what: wants ?? "", count: status.inSubtasks })
+        ? gt`${{ what: wants ?? "" }} · ${{ count: status.inSubtasks }} in subtasks`
         : (wants ?? "")
       : status.kind === "working"
         ? status.inSubtasks > 0
-          ? gt("Working · {where} · {duration} · {count} in subtasks", {
-              where: status.workspaces.join(", "),
-              duration: formatElapsedDurationLabel(iso(status.since), now),
-              count: status.inSubtasks,
-            })
-          : gt("Working · {where} · {duration}", {
-              where: status.workspaces.join(", "),
-              duration: formatElapsedDurationLabel(iso(status.since), now),
-            })
+          ? gt`Working · ${{ where: status.workspaces.join(", ") }} · ${{ duration: formatElapsedDurationLabel(iso(status.since), now) }} · ${{ count: status.inSubtasks }} in subtasks`
+          : gt`Working · ${{ where: status.workspaces.join(", ") }} · ${{ duration: formatElapsedDurationLabel(iso(status.since), now) }}`
         : status.kind === "idle"
-          ? gt("Idle · {count} chats open", { count: status.open })
+          ? gt`Idle · ${{ count: status.open }} chats open`
           : status.kind === "offline"
-            ? gt("No chat open")
-            : gt("No chats linked yet");
+            ? gt`No chat open`
+            : gt`No chats linked yet`;
   return (
     <div
       data-board-note-strip={status.kind}
@@ -340,16 +319,13 @@ function LastAction(props: { readonly task: BoardTask; readonly actions: BoardNo
       <div className="flex justify-between gap-2 text-3xs uppercase tracking-wide opacity-60">
         <span className="truncate">
           {last !== null
-            ? gt("Last action · {workspace} · {when}", {
-                workspace: last.workspaceLabel,
-                when: formatRelativeTimeLabel(iso(last.at)),
-              })
-            : gt("Last action")}
+            ? gt`Last action · ${{ workspace: last.workspaceLabel }} · ${{ when: formatRelativeTimeLabel(iso(last.at)) }}`
+            : gt`Last action`}
         </span>
-        {canOpen ? <span>{gt("Open thread ↗")}</span> : null}
+        {canOpen ? <span>{gt`Open thread ↗`}</span> : null}
       </div>
       <div data-board-note-quote className="line-clamp-3 text-start text-sm">
-        {last !== null ? last.text : <span className="opacity-60">{gt("Nothing yet")}</span>}
+        {last !== null ? last.text : <span className="opacity-60">{gt`Nothing yet`}</span>}
       </div>
     </>
   );
@@ -393,11 +369,7 @@ export function BoardStar(props: {
       disabled={onStar === undefined}
       aria-pressed={on}
       aria-label={
-        on
-          ? gt("Remove the star")
-          : state === "below"
-            ? gt("Star (contains starred items)")
-            : gt("Star")
+        on ? gt`Remove the star` : state === "below" ? gt`Star (contains starred items)` : gt`Star`
       }
       className={cn(
         "grid size-5 shrink-0 place-items-center rounded outline-none ring-ring hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-inset",
@@ -419,17 +391,17 @@ function useStampLabel() {
   return (stamp: TreeStamp) => {
     switch (stamp) {
       case "done":
-        return gt("Done");
+        return gt`Done`;
       case "blocked":
-        return gt("Blocked");
+        return gt`Blocked`;
       case "needs":
-        return gt("Needs you");
+        return gt`Needs you`;
       case "stopped":
-        return gt("Stopped");
+        return gt`Stopped`;
       case "working":
-        return gt("Working");
+        return gt`Working`;
       case "paused":
-        return gt("Paused");
+        return gt`Paused`;
     }
   };
 }
@@ -499,18 +471,16 @@ function NoteTimes(props: { readonly task: BoardTask; readonly last: boolean }) 
   return (
     <div data-board-note-times className="flex flex-wrap gap-x-3 text-xs opacity-70">
       {props.last ? (
-        <span>
-          {gt("Last action {when}", { when: formatRelativeTimeLabel(iso(task.lastActionAt)) })}
-        </span>
+        <span>{gt`Last action ${{ when: formatRelativeTimeLabel(iso(task.lastActionAt)) }}`}</span>
       ) : null}
       {task.doneAt !== null ? (
         <span>
-          {gt("Done {when}", {
+          {gt`Done ${{
             when: new Date(task.doneAt).toLocaleString(undefined, {
               dateStyle: "medium",
               timeStyle: "short",
             }),
-          })}
+          }}`}
         </span>
       ) : null}
     </div>
@@ -565,7 +535,7 @@ function NoteFrame(props: {
             {deck !== undefined ? (
               <button
                 type="button"
-                aria-label={gt("Shut the card")}
+                aria-label={gt`Shut the card`}
                 className="grid size-5 place-items-center rounded opacity-60 outline-none ring-ring hover:bg-foreground/10 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-inset"
                 onClick={(event) => {
                   event.stopPropagation();
@@ -611,8 +581,8 @@ export function BoardNote(props: {
     kids.length === 0
       ? ""
       : task.level === 1
-        ? gt(" · {modules} modules · {tasks} tasks", { modules: kids.length, tasks: taskCount })
-        : gt(" · {tasks} tasks", { tasks: kids.length });
+        ? gt` · ${{ modules: kids.length }} modules · ${{ tasks: taskCount }} tasks`
+        : gt` · ${{ tasks: kids.length }} tasks`;
   const parents = props.showParents === true ? ancestorsOf(index, task) : [];
   return (
     <NoteFrame kind="note" index={index} task={task} actions={props.actions} deck={props.deck}>
@@ -639,17 +609,17 @@ export function BoardNote(props: {
       <div className="flex flex-wrap gap-1.5 text-xs">
         {task.steps.total > 0 ? (
           <span className="rounded-full bg-foreground/10 px-2 py-px">
-            {gt("{done}/{total} steps", { done: task.steps.done, total: task.steps.total })}
+            {gt`${{ done: task.steps.done }}/${{ total: task.steps.total }} steps`}
           </span>
         ) : null}
         {mustDo > 0 ? (
           <span className="rounded-full bg-destructive/25 px-2 py-px">
-            {gt("{count} must-do", { count: mustDo })}
+            {gt`${{ count: mustDo }} must-do`}
           </span>
         ) : null}
         {decisions > 0 ? (
           <span className="rounded-full bg-foreground/10 px-2 py-px">
-            {gt("{count} decisions", { count: decisions })}
+            {gt`${{ count: decisions }} decisions`}
           </span>
         ) : null}
         <OwnerChip index={index} task={task} />
@@ -724,7 +694,7 @@ function BoardTaskRow(props: {
         </span>
         <span className="text-xs opacity-70">
           {task.status === "done"
-            ? gt("done")
+            ? gt`done`
             : task.next !== null
               ? task.next.id
               : task.steps.total > 0
@@ -843,7 +813,7 @@ export function BoardServiceRow(props: {
       ) : null}
       {task.next !== null ? (
         <span className="truncate text-xs">
-          {gt("Next: {id} – {text}", { id: task.next.id, text: task.next.text })}
+          {gt`Next: ${{ id: task.next.id }} – ${{ text: task.next.text }}`}
         </span>
       ) : null}
     </button>

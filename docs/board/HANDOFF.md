@@ -329,12 +329,21 @@ Pin bar's swell and peek never looked at live.
 - Dev on the Dev Board copy: `T3_BOARD_HOME=<clone>/.t3/claude-board node_modules/.bin/vp.cmd run dev
   --home-dir <clone>/.t3`. Without `T3_BOARD_HOME` the dev server reads the real boards in
   `~/.claude-board` (used for the NEFX Goal run; `C:\nfx` is a project in the dev T3 home).
-- Upstream: `upstream` is pingdotgg/t3code, merged in full up to `cef444e553` (2026-11-27). Merge it
-  weekly with `git merge upstream/main` (never rebase); `git rerere` is on, so resolutions repeat
-  themselves. Size a merge first with `git merge-tree --write-tree --name-only HEAD upstream/main`,
-  which writes no files. Board hooks in upstream files: `ProviderTurnStartService.ts`, `server.ts`,
-  `IssueService.ts`, `IssueTrackerRegistry.ts`, `Sidebar.tsx`, `SidebarThreadRow.tsx`,
-  `SidebarThreadHeader.tsx`, `ChatHeader.tsx`, `useHandleNewThread.ts`, `mainAppLocation.ts`.
+- Upstream: `upstream` is pingdotgg/t3code, merged in full up to `e859acbed8` (2026-12-09) on
+  `sync/upstream-2026-12-09`. Merge it with `git merge <pinned sha>` (never rebase); `git rerere` is
+  on, so resolutions repeat themselves. Size a merge first with
+  `git merge-tree --write-tree --name-only HEAD <sha>`, which writes no files. Never hand-merge
+  `pnpm-lock.yaml`: take upstream's and let `vp i` add the fork's packages. Board hooks in upstream
+  files: `ProviderTurnStartService.ts`, `server.ts` (board layers in one pipe step: pipe takes 20),
+  `ws.ts`, `IssueService.ts`, `IssueTrackerRegistry.ts` (board tracker beside upstream's lazy
+  cache), `Sidebar.tsx` (working elsewhere after `partitionThreadList`), `SidebarThreadRow.tsx`,
+  `SidebarThreadHeader.tsx`, `ChatHeader.tsx`, `ThreadDetailsPanel.tsx` + `threadDetailsItems.ts`
+  (board, proBaseline and tokens blocks), `useHandleNewThread.ts`, `mainAppLocation.ts`,
+  `CodexTextGeneration.ts`, desktop `ipc/channels.ts` + `preload.ts`, `i18n/runtime.ts`.
+- Upstream is on GT v12 and Node 26.14. Messages are tagged templates (`` gt`…${{ name }}` ``,
+  see `docs/internals/14_i18n.md`); a `gt("…")` call is skipped by `gt generate`. Catalog values are
+  arrays, keyed by a hash of the English. Polish (`pl`) has no board translations yet (English
+  copies). On this machine Node 26 is portable: `. C:\Claude-Works\tools\bearings-env.ps1`.
 - Locale catalogs merge by key, not as text. A new clone needs the driver set up once:
   `git config merge.board-locale.driver "node packages/board-core/scripts/merge-locale.mjs %O %A %B"`.
   It writes plain JSON; the pre-commit `vp fmt` restores the catalog formatting. Where both sides

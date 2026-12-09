@@ -99,7 +99,7 @@ export function useTackChat(
     setFailed(true);
     toastManager.add({
       type: "error",
-      title: gt("Could not start the Board Assistant"),
+      title: gt`Could not start the Board Assistant`,
       description,
     });
   };
@@ -139,17 +139,17 @@ export function useTackChat(
             createdAt,
           },
         });
-        if (result._tag === "Failure") fail(gt("The message could not be sent."));
+        if (result._tag === "Failure") fail(gt`The message could not be sent.`);
         return;
       }
       const project = projectId ?? (await options.resolveProjectId?.()) ?? null;
       if (project === null) {
-        fail(gt("There is no project to start Tack in."));
+        fail(gt`There is no project to start Tack in.`);
         return;
       }
       const modelSelection = boardThreadModelSelection(environmentId, project, role);
       if (modelSelection === null) {
-        fail(gt("No model is set up for this project."));
+        fail(gt`No model is set up for this project.`);
         return;
       }
       const threadId = newThreadId();
@@ -169,8 +169,7 @@ export function useTackChat(
         runtimeMode: readTackRuntimeMode(role),
         interactionMode: "default",
       } as const;
-      const title =
-        boardId === null ? gt("Tack") : gt("Tack · {board}", { board: props.boardName });
+      const title = boardId === null ? gt`Tack` : gt`Tack · ${{ board: props.boardName }}`;
       const result = await startTurn({
         environmentId,
         input: {
@@ -193,7 +192,7 @@ export function useTackChat(
         },
       });
       if (result._tag === "Failure") {
-        fail(gt("The message could not be sent."));
+        fail(gt`The message could not be sent.`);
         return;
       }
       setState((previous) => ({ ...previous, threadId }));

@@ -1,5 +1,5 @@
 import type { DesktopWidgetHostBridge, DesktopWidgetPlacement } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -196,28 +196,26 @@ export function StatusWidget(props: { readonly host: DesktopWidgetHostBridge }) 
   if (state.hideWhenQuiet && quiet && !open) return <div ref={rootRef} data-widget-root />;
 
   const label: Record<WidgetChatStatus, string> = {
-    approval: gt("Pending Approval"),
-    input: gt("Awaiting Input"),
-    request: gt("Guest Request"),
-    plan: gt("Plan Ready"),
-    working: gt("Working"),
-    connecting: gt("Connecting"),
-    waiting: gt("Waiting"),
-    failed: gt("Failed"),
-    limited: gt("Usage limit reached"),
+    approval: gt`Pending Approval`,
+    input: gt`Awaiting Input`,
+    request: gt`Guest Request`,
+    plan: gt`Plan Ready`,
+    working: gt`Working`,
+    connecting: gt`Connecting`,
+    waiting: gt`Waiting`,
+    failed: gt`Failed`,
+    limited: gt`Usage limit reached`,
   };
   const groupName: Record<WidgetGroup, string> = {
-    needs: gt("Needs you"),
-    work: gt("Working"),
-    blocked: gt("Blocked"),
+    needs: gt`Needs you`,
+    work: gt`Working`,
+    blocked: gt`Blocked`,
   };
   const age = (since: string | null) => {
     if (since === null) return "";
     const minutes = Math.floor((now - Date.parse(since)) / 60_000);
-    if (!Number.isFinite(minutes) || minutes < 1) return gt("now");
-    return minutes < 60
-      ? gt("{count}m", { count: minutes })
-      : gt("{count}h", { count: Math.floor(minutes / 60) });
+    if (!Number.isFinite(minutes) || minutes < 1) return gt`now`;
+    return minutes < 60 ? gt`${{ count: minutes }}m` : gt`${{ count: Math.floor(minutes / 60) }}h`;
   };
   const stop = (key: string) => {
     setStopping((previous) => new Set(previous).add(key));
@@ -237,7 +235,7 @@ export function StatusWidget(props: { readonly host: DesktopWidgetHostBridge }) 
         type="button"
         data-widget-stop
         disabled={busy}
-        aria-label={busy ? gt("Stopping") : gt("Stop generation")}
+        aria-label={busy ? gt`Stopping` : gt`Stop generation`}
         onClick={() => stop(key)}
       >
         <SquareIcon aria-hidden />
@@ -247,14 +245,14 @@ export function StatusWidget(props: { readonly host: DesktopWidgetHostBridge }) 
 
   const pill = (
     <div ref={pillRef} data-widget-pill data-tint={tint ? "" : undefined}>
-      <span data-widget-grip aria-label={gt("Drag to move")}>
+      <span data-widget-grip aria-label={gt`Drag to move`}>
         <GripVerticalIcon aria-hidden />
       </span>
       <button
         type="button"
         data-widget-sum
         aria-expanded={open}
-        aria-label={gt("Chats and pins")}
+        aria-label={gt`Chats and pins`}
         onClick={() => {
           setOpen(!open);
           setMenu(false);
@@ -270,7 +268,7 @@ export function StatusWidget(props: { readonly host: DesktopWidgetHostBridge }) 
           ) : null,
         )}
         {counts.needs + counts.work + counts.blocked === 0 && !state.pins.some(pinIsNeedy) ? (
-          <span data-widget-count="quiet">{gt("All quiet")}</span>
+          <span data-widget-count="quiet">{gt`All quiet`}</span>
         ) : null}
         {state.pins.length > 0 ? (
           <>
@@ -326,12 +324,12 @@ export function StatusWidget(props: { readonly host: DesktopWidgetHostBridge }) 
         />
       ) : null}
       {open ? (
-        <div data-widget-panel role="dialog" aria-label={gt("Chats and pins")}>
+        <div data-widget-panel role="dialog" aria-label={gt`Chats and pins`}>
           <div data-widget-scroll>
             {state.pins.length > 0 ? (
               <section data-widget-section>
                 <h2 data-widget-kicker>
-                  {gt("Pinned")} <b>{state.pins.length}</b>
+                  {gt`Pinned`} <b>{state.pins.length}</b>
                 </h2>
                 {state.pins.map((pin) => (
                   <PinCard
@@ -374,7 +372,7 @@ export function StatusWidget(props: { readonly host: DesktopWidgetHostBridge }) 
                         <span data-widget-dot={chat.status === "waiting" ? "hollow" : ""} />
                         <span data-widget-title>{chat.title}</span>
                         <span data-widget-age>{age(chat.since)}</span>
-                        <span data-widget-open>{group === "needs" ? gt("Reply") : gt("Open")}</span>
+                        <span data-widget-open>{group === "needs" ? gt`Reply` : gt`Open`}</span>
                         <span data-widget-sub>
                           <span data-widget-status>{label[chat.status]}</span>
                           <span data-widget-line>
@@ -392,7 +390,7 @@ export function StatusWidget(props: { readonly host: DesktopWidgetHostBridge }) 
               );
             })}
             {chats.length === 0 ? (
-              <p data-widget-empty>{gt("No chats are working, waiting on you or blocked.")}</p>
+              <p data-widget-empty>{gt`No chats are working, waiting on you or blocked.`}</p>
             ) : null}
           </div>
           <footer data-widget-foot>
@@ -400,20 +398,20 @@ export function StatusWidget(props: { readonly host: DesktopWidgetHostBridge }) 
               type="button"
               data-widget-icon
               aria-expanded={menu}
-              aria-label={gt("Widget settings")}
+              aria-label={gt`Widget settings`}
               onClick={() => setMenu(!menu)}
             >
               <EllipsisIcon aria-hidden />
             </button>
             <span className="flex-1" />
             <button type="button" data-widget-btn onClick={() => send({ type: "open-app" }, true)}>
-              {gt("Open the app")}
+              {gt`Open the app`}
             </button>
           </footer>
           {menu ? (
             <div data-widget-menu>
               <label data-widget-menu-row>
-                <span>{gt("Hide when all is quiet")}</span>
+                <span>{gt`Hide when all is quiet`}</span>
                 <input
                   type="checkbox"
                   checked={state.hideWhenQuiet}
@@ -423,7 +421,7 @@ export function StatusWidget(props: { readonly host: DesktopWidgetHostBridge }) 
                 />
               </label>
               <div data-widget-menu-row>
-                <span>{gt("Catch my eye when it needs me")}</span>
+                <span>{gt`Catch my eye when it needs me`}</span>
                 <span data-widget-toggle>
                   {(["off", "theme"] as const).map((value) => (
                     <button
@@ -434,14 +432,14 @@ export function StatusWidget(props: { readonly host: DesktopWidgetHostBridge }) 
                       }
                       onClick={() => send({ type: "set-catch", value })}
                     >
-                      {value === "off" ? gt("Off") : gt("By theme")}
+                      {value === "off" ? gt`Off` : gt`By theme`}
                     </button>
                   ))}
                 </span>
               </div>
               <div data-widget-menu-row>
                 <button type="button" data-widget-btn onClick={() => send({ type: "close" })}>
-                  {gt("Close widget")}
+                  {gt`Close widget`}
                 </button>
               </div>
             </div>
@@ -463,27 +461,27 @@ function PinCard(props: {
   const gt = useGT();
   const { pin } = props;
   const chip: Record<PinWhy, string> = {
-    approval: gt("Needs approval"),
-    question: gt("Asks you"),
-    decision: gt("Blocked"),
-    blocked: gt("Blocked"),
-    stopped: gt("Stopped"),
-    working: gt("Working"),
-    waiting: gt("Waiting on background work"),
-    finished: gt("Finished, not seen"),
-    idle: gt("Idle"),
-    none: gt("No chat on it"),
+    approval: gt`Needs approval`,
+    question: gt`Asks you`,
+    decision: gt`Blocked`,
+    blocked: gt`Blocked`,
+    stopped: gt`Stopped`,
+    working: gt`Working`,
+    waiting: gt`Waiting on background work`,
+    finished: gt`Finished, not seen`,
+    idle: gt`Idle`,
+    none: gt`No chat on it`,
   };
   const act =
     pin.why === "approval"
-      ? gt("Review")
+      ? gt`Review`
       : pin.why === "question"
-        ? gt("Answer")
+        ? gt`Answer`
         : pin.why === "decision"
-          ? gt("Decide")
+          ? gt`Decide`
           : pin.why === "blocked"
-            ? gt("Open blocker")
-            : gt("Open");
+            ? gt`Open blocker`
+            : gt`Open`;
   const { progress, step } = pin;
   const pips = progress.total <= 14 ? progress.total : 0;
   return (
@@ -511,7 +509,7 @@ function PinCard(props: {
         ) : null}
         <span data-widget-progress>
           {progress.unit === "tasks"
-            ? gt("{done}/{total} tasks", { done: progress.done, total: progress.total })
+            ? gt`${{ done: progress.done }}/${{ total: progress.total }} tasks`
             : `${progress.done}/${progress.total}`}
         </span>
         <span data-widget-step>
@@ -520,15 +518,15 @@ function PinCard(props: {
               <b>{step.id}</b> {step.text}
             </>
           ) : step.kind === "task" ? (
-            gt("Task in hand: {title}", { title: step.title })
+            gt`Task in hand: ${{ title: step.title }}`
           ) : step.kind === "done" ? (
             progress.unit === "tasks" ? (
-              gt("Every task is done")
+              gt`Every task is done`
             ) : (
-              gt("Every step is ticked")
+              gt`Every step is ticked`
             )
           ) : (
-            gt("No plan yet")
+            gt`No plan yet`
           )}
         </span>
       </div>
@@ -538,9 +536,7 @@ function PinCard(props: {
           {pin.others > 0 ? ` +${pin.others}` : ""}
         </span>
         <span data-widget-line>
-          {pin.why === "blocked" && pin.line !== ""
-            ? gt("by {title}", { title: pin.line })
-            : pin.line}
+          {pin.why === "blocked" && pin.line !== "" ? gt`by ${{ title: pin.line }}` : pin.line}
         </span>
         {props.working && pin.chatKey !== null ? props.stopButton(pin.chatKey) : null}
         <button
@@ -574,10 +570,10 @@ function RequestCard(props: {
   const gt = useGT();
   const { chat, request, draft, send } = props;
   const openInApp = () => send({ type: "open-chat", key: chat.key }, true);
-  let body: React.ReactNode = <p data-widget-muted>{gt("Open the chat to see what it asks.")}</p>;
+  let body: React.ReactNode = <p data-widget-muted>{gt`Open the chat to see what it asks.`}</p>;
   let acts: React.ReactNode = (
     <button type="button" data-widget-btn="primary" onClick={openInApp}>
-      {gt("Open")}
+      {gt`Open`}
     </button>
   );
 
@@ -597,24 +593,24 @@ function RequestCard(props: {
           type="button"
           data-widget-btn
           aria-expanded={props.more}
-          aria-label={gt("More approval options")}
+          aria-label={gt`More approval options`}
           onClick={() => props.onMore(!props.more)}
         >
-          {gt("More", { $context: "button that opens more approval options" })}
+          {gt({ context: "button that opens more approval options" })`More`}
         </button>
         <button type="button" data-widget-btn onClick={() => answer("decline")}>
-          {gt("Decline", { $context: "verb, response to an approval request" })}
+          {gt({ context: "verb, response to an approval request" })`Decline`}
         </button>
         <button type="button" data-widget-btn="primary" onClick={() => answer("accept")}>
-          {gt("Approve", { $context: "verb, response to an approval request" })}
+          {gt({ context: "verb, response to an approval request" })`Approve`}
         </button>
         {props.more ? (
           <div data-widget-more>
             <button type="button" onClick={() => answer("acceptForSession")}>
-              {gt("Always allow this session")}
+              {gt`Always allow this session`}
             </button>
             <button type="button" onClick={() => answer("cancel")}>
-              {gt("Cancel", { $context: "verb, response to an approval request" })}
+              {gt({ context: "verb, response to an approval request" })`Cancel`}
             </button>
           </div>
         ) : null}
@@ -664,10 +660,7 @@ function RequestCard(props: {
             <span>{question.header}</span>
             {request.questions.length > 1 ? (
               <span>
-                {gt("{index} of {total}", {
-                  index: draft.question + 1,
-                  total: request.questions.length,
-                })}
+                {gt`${{ index: draft.question + 1 }} of ${{ total: request.questions.length }}`}
               </span>
             ) : null}
           </div>
@@ -703,10 +696,8 @@ function RequestCard(props: {
             <input
               data-widget-reply
               value={text}
-              aria-label={gt("Your own answer")}
-              placeholder={gt(
-                "Type your own answer, or leave this blank to use the selected option",
-              )}
+              aria-label={gt`Your own answer`}
+              placeholder={gt`Type your own answer, or leave this blank to use the selected option`}
               onChange={(event) =>
                 props.onDraft({
                   ...draft,
@@ -726,14 +717,14 @@ function RequestCard(props: {
             <button
               type="button"
               data-widget-btn
-              aria-label={gt("Dismiss question without answering")}
+              aria-label={gt`Dismiss question without answering`}
               onClick={() => send({ type: "dismiss", key: chat.key, requestId: request.requestId })}
             >
-              {gt("Dismiss")}
+              {gt`Dismiss`}
             </button>
           ) : null}
           <button type="button" data-widget-btn="primary" disabled={!ready} onClick={submit}>
-            {last ? gt("Submit") : gt("Next")}
+            {last ? gt`Submit` : gt`Next`}
           </button>
         </>
       );
@@ -756,14 +747,14 @@ function RequestCard(props: {
           </div>
         ) : (
           <p data-widget-muted>
-            {gt("The plan is ready. Reply to change it, or open it to read it.")}
+            {gt`The plan is ready. Reply to change it, or open it to read it.`}
           </p>
         )}
         <input
           data-widget-reply
           value={text}
-          aria-label={gt("Reply to change the plan")}
-          placeholder={gt("Reply to change the plan")}
+          aria-label={gt`Reply to change the plan`}
+          placeholder={gt`Reply to change the plan`}
           onChange={(event) =>
             props.onDraft({ ...draft, text: { ...draft.text, plan: event.target.value } })
           }
@@ -776,7 +767,7 @@ function RequestCard(props: {
     acts = (
       <>
         <button type="button" data-widget-btn onClick={openInApp}>
-          {gt("Open plan")}
+          {gt`Open plan`}
         </button>
         <button
           type="button"
@@ -784,22 +775,19 @@ function RequestCard(props: {
           disabled={text.trim() === ""}
           onClick={reply}
         >
-          {gt("Send")}
+          {gt`Send`}
         </button>
       </>
     );
   } else if (request?.kind === "guest") {
     body = (
       <p>
-        {gt(
-          "{count, plural, one {{count} guest message is waiting for you to send or dismiss.} other {{count} guest messages are waiting for you to send or dismiss.}}",
-          { count: request.count },
-        )}
+        {gt`${plural({ count: request.count }, { one: part`${{ count: request.count }} guest message is waiting for you to send or dismiss.`, other: part`${{ count: request.count }} guest messages are waiting for you to send or dismiss.` })}`}
       </p>
     );
     acts = (
       <button type="button" data-widget-btn="primary" onClick={openInApp}>
-        {gt("Review")}
+        {gt`Review`}
       </button>
     );
   }
@@ -824,23 +812,23 @@ function RequestCard(props: {
             <button
               type="button"
               data-widget-icon
-              aria-label={gt("Previous")}
+              aria-label={gt`Previous`}
               onClick={() => props.onNav(-1)}
             >
               <ChevronLeftIcon aria-hidden />
             </button>
-            {gt("{index} of {total}", { index: props.index + 1, total: props.total })}
+            {gt`${{ index: props.index + 1 }} of ${{ total: props.total }}`}
             <button
               type="button"
               data-widget-icon
-              aria-label={gt("Next")}
+              aria-label={gt`Next`}
               onClick={() => props.onNav(1)}
             >
               <ChevronRightIcon aria-hidden />
             </button>
           </span>
         ) : null}
-        <button type="button" data-widget-icon aria-label={gt("Hide")} onClick={props.onHide}>
+        <button type="button" data-widget-icon aria-label={gt`Hide`} onClick={props.onHide}>
           <MinusIcon aria-hidden />
         </button>
       </div>
@@ -848,7 +836,7 @@ function RequestCard(props: {
       <div data-widget-card-body>{body}</div>
       <footer data-widget-card-foot>
         <button type="button" data-widget-link onClick={openInApp}>
-          {gt("Open the chat")}
+          {gt`Open the chat`}
         </button>
         <span className="flex-1" />
         {acts}

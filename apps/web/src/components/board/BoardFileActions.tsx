@@ -46,7 +46,7 @@ export function BoardFileActions(props: {
       if (result._tag === "Failure") {
         toastManager.add({
           type: "error",
-          title: gt("Could not open archived threads"),
+          title: gt`Could not open archived threads`,
           description: formatEnvironmentQueryError(result.cause),
         });
       } else {
@@ -72,7 +72,7 @@ export function BoardFileActions(props: {
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: gt("Could not open the board file"),
+        title: gt`Could not open the board file`,
         description: error instanceof Error ? error.message : String(error),
       });
     } finally {
@@ -100,7 +100,7 @@ export function BoardFileActions(props: {
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: gt("Could not export the board"),
+        title: gt`Could not export the board`,
         description: error instanceof Error ? error.message : String(error),
       });
     } finally {
@@ -154,7 +154,7 @@ export function BoardFileActions(props: {
           {archive !== null && (
             <div className="grid gap-4 overflow-y-auto p-5">
               <select
-                aria-label={gt("Archived thread")}
+                aria-label={gt`Archived thread`}
                 className="rounded-md border bg-background p-2 text-sm"
                 value={threadIndex}
                 onChange={(event) => setThreadIndex(Number(event.currentTarget.value))}

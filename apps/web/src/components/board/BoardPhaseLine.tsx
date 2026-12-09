@@ -15,14 +15,8 @@ export function PhasePlanLine(props: { readonly index: BoardIndex; readonly task
     <>
       <div className="text-xs">
         {row === null
-          ? gt("All phases closed")
-          : gt("Phase {n} of {total} – {name} · {done}/{total2}", {
-              n: row.n,
-              total: rows.length,
-              name: row.phase.name,
-              done: row.done,
-              total2: row.total,
-            })}
+          ? gt`All phases closed`
+          : gt`Phase ${{ n: row.n }} of ${{ total: rows.length }} – ${{ name: row.phase.name }} · ${{ done: row.done }}/${{ total2: row.total }}`}
       </div>
       <div aria-hidden className="flex gap-0.75">
         {rows.map((r) => {
@@ -55,9 +49,9 @@ export function PhaseLabel(props: { readonly row: PhaseRow }) {
   const { row } = props;
   return (
     <div className="flex items-center gap-1.5 px-1 pt-1 text-3xs uppercase tracking-wide opacity-75 after:h-px after:flex-1 after:bg-current/25">
-      {gt("Phase {n} · {name}", { n: row.n, name: row.phase.name })}
-      {row.standing === "current" ? ` · ${gt("current")}` : ""}
-      {row.standing === "closed" ? ` · ${gt("closed")}` : ""}
+      {gt`Phase ${{ n: row.n }} · ${{ name: row.phase.name }}`}
+      {row.standing === "current" ? ` · ${gt`current`}` : ""}
+      {row.standing === "closed" ? ` · ${gt`closed`}` : ""}
     </div>
   );
 }

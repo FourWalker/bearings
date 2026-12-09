@@ -67,13 +67,13 @@ export function BoardAssistant(
         <button
           type="button"
           data-board-assistant="closed"
-          aria-label={gt("Ask the board")}
+          aria-label={gt`Ask the board`}
           className="pointer-events-auto flex items-center gap-2 rounded-full border bg-popover py-2 ps-3 pe-4 text-sm shadow-lg hover:bg-accent"
           onClick={() => chat.setView("open")}
         >
           {/* The sprite's cell has empty rows around the body; the margins trim them in the pill. */}
           <TackAvatar {...avatar} scale={2} className="-my-3 -ms-3 -me-2" />
-          <span className="font-medium">{gt("Ask Tack")}</span>
+          <span className="font-medium">{gt`Ask Tack`}</span>
           {chat.busy || chat.waiting ? (
             <span
               aria-hidden
@@ -95,7 +95,7 @@ export function BoardAssistant(
       )}
       <section
         data-board-assistant={chat.view}
-        aria-label={gt("Board Assistant")}
+        aria-label={gt`Board Assistant`}
         className={cn(
           "pointer-events-auto flex flex-col overflow-hidden rounded-xl border bg-popover shadow-xl",
           expanded
@@ -106,7 +106,7 @@ export function BoardAssistant(
         <header className="flex items-center gap-1 border-b px-3 py-2">
           {look.skin === "emoji" ? <TackAvatar {...avatar} scale={1} /> : null}
           <span className="min-w-0 flex-1 truncate">
-            <span className="font-medium text-sm">{gt("Tack")}</span>
+            <span className="font-medium text-sm">{gt`Tack`}</span>
             <span className="ms-2 text-muted-foreground text-xs">{props.boardName}</span>
           </span>
           <TackLookMenu
@@ -119,13 +119,13 @@ export function BoardAssistant(
               : {})}
           />
           <HeaderButton
-            label={expanded ? gt("Hide history") : gt("Show history")}
+            label={expanded ? gt`Hide history` : gt`Show history`}
             onClick={() => chat.setView(expanded ? "open" : "expanded")}
           >
             {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
           </HeaderButton>
           <TackThreadButtons chat={chat} />
-          <HeaderButton label={gt("Minimize")} onClick={() => chat.setView("closed")}>
+          <HeaderButton label={gt`Minimize`} onClick={() => chat.setView("closed")}>
             <MinusIcon />
           </HeaderButton>
         </header>
@@ -149,7 +149,7 @@ export function TackThreadButtons(props: { readonly chat: TackChat }) {
   return (
     <>
       <HeaderButton
-        label={gt("Open as a thread")}
+        label={gt`Open as a thread`}
         onClick={() =>
           void navigate({
             to: "/$environmentId/$threadId",
@@ -159,7 +159,7 @@ export function TackThreadButtons(props: { readonly chat: TackChat }) {
       >
         <ExternalLinkIcon />
       </HeaderButton>
-      <HeaderButton label={gt("New conversation")} onClick={props.chat.reset}>
+      <HeaderButton label={gt`New conversation`} onClick={props.chat.reset}>
         <RotateCcwIcon />
       </HeaderButton>
     </>
@@ -253,8 +253,8 @@ export function TackComposer(props: {
           rows={1}
           value={chat.draft}
           autoFocus={props.autoFocus}
-          aria-label={gt("Message to the Board Assistant")}
-          placeholder={gt("Ask Tack about this board…")}
+          aria-label={gt`Message to the Board Assistant`}
+          placeholder={gt`Ask Tack about this board…`}
           onChange={(event) => chat.setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -266,7 +266,7 @@ export function TackComposer(props: {
       <Button
         type="submit"
         size="icon-sm"
-        aria-label={gt("Send")}
+        aria-label={gt`Send`}
         disabled={chat.sending || chat.draft.trim().length === 0}
       >
         <ArrowUpIcon />
@@ -312,42 +312,42 @@ export function TackLookMenu(props: {
 }) {
   const gt = useGT();
   const shows: ReadonlyArray<readonly [TackShowMode, string]> = [
-    ["walk", gt("Walk to the note, keep the board in view")],
-    ["open", gt("Open the task right away")],
+    ["walk", gt`Walk to the note, keep the board in view`],
+    ["open", gt`Open the task right away`],
   ];
   const places: ReadonlyArray<readonly [TackPlace, string]> = [
-    ["roam", gt("Roamer: sleeps in its corner, walks to notes")],
-    ["host", gt("Panel host: says where things stand")],
-    ["float", gt("Floating chat")],
+    ["roam", gt`Roamer: sleeps in its corner, walks to notes`],
+    ["host", gt`Panel host: says where things stand`],
+    ["float", gt`Floating chat`],
   ];
   const skins: ReadonlyArray<readonly [TackSkin, string]> = [
-    ["claude", gt("Claude")],
-    ["ivory", gt("Claude Ivory")],
-    ["mint", gt("Claude Mint")],
-    ["night", gt("Claude Night")],
-    ["pin", gt("Pushpin")],
-    ["plotter", gt("Plotter: a pen draws Tack")],
-    ["emoji", gt("Emoji, no animation")],
+    ["claude", gt`Claude`],
+    ["ivory", gt`Claude Ivory`],
+    ["mint", gt`Claude Mint`],
+    ["night", gt`Claude Night`],
+    ["pin", gt`Pushpin`],
+    ["plotter", gt`Plotter: a pen draws Tack`],
+    ["emoji", gt`Emoji, no animation`],
   ];
   const [pen, setPen] = useTackPen();
   const speeds: ReadonlyArray<readonly [PlotterSpeed, string]> = [
-    ["slow", gt("Slow, to watch it draw")],
-    ["app", gt("Quick: draws in under a second")],
-    ["fast", gt("Fast")],
+    ["slow", gt`Slow, to watch it draw`],
+    ["app", gt`Quick: draws in under a second`],
+    ["fast", gt`Fast`],
   ];
   const inks: ReadonlyArray<readonly [PlotterInk, string]> = [
-    ["chase", gt("Old ink: its tail chases it off")],
-    ["retrace", gt("Old ink: the pen eats it back")],
+    ["chase", gt`Old ink: its tail chases it off`],
+    ["retrace", gt`Old ink: the pen eats it back`],
   ];
   const motions: ReadonlyArray<readonly [TackMotion, string]> = [
-    ["full", gt("Full animation")],
-    ["calm", gt("Calm: reactions only")],
-    ["still", gt("Still")],
+    ["full", gt`Full animation`],
+    ["calm", gt`Calm: reactions only`],
+    ["still", gt`Still`],
   ];
   return (
     <Menu>
       <MenuTrigger
-        aria-label={gt("Tack's look")}
+        aria-label={gt`Tack's look`}
         render={<Button size="icon-xs" variant="ghost-muted" />}
       >
         <PaletteIcon />
@@ -356,7 +356,7 @@ export function TackLookMenu(props: {
         {props.place !== undefined && props.onPlace !== undefined ? (
           <>
             <MenuGroup>
-              <MenuGroupLabel>{gt("Where Tack lives")}</MenuGroupLabel>
+              <MenuGroupLabel>{gt`Where Tack lives`}</MenuGroupLabel>
               <MenuRadioGroup
                 value={props.place}
                 onValueChange={(next) => props.onPlace?.(next as TackPlace)}
@@ -374,7 +374,7 @@ export function TackLookMenu(props: {
         {props.show !== undefined && props.onShow !== undefined ? (
           <>
             <MenuGroup>
-              <MenuGroupLabel>{gt("When Tack points at a task")}</MenuGroupLabel>
+              <MenuGroupLabel>{gt`When Tack points at a task`}</MenuGroupLabel>
               <MenuRadioGroup
                 value={props.show}
                 onValueChange={(next) => props.onShow?.(next as TackShowMode)}
@@ -390,7 +390,7 @@ export function TackLookMenu(props: {
           </>
         ) : null}
         <MenuGroup>
-          <MenuGroupLabel>{gt("Avatar")}</MenuGroupLabel>
+          <MenuGroupLabel>{gt`Avatar`}</MenuGroupLabel>
           <MenuRadioGroup
             value={props.skin}
             onValueChange={(next) => props.onSkin(next as TackSkin)}
@@ -407,7 +407,7 @@ export function TackLookMenu(props: {
         </MenuGroup>
         <MenuSeparator />
         <MenuGroup>
-          <MenuGroupLabel>{gt("Animation")}</MenuGroupLabel>
+          <MenuGroupLabel>{gt`Animation`}</MenuGroupLabel>
           <MenuRadioGroup
             value={props.motion}
             onValueChange={(next) => props.onMotion(next as TackMotion)}
@@ -423,7 +423,7 @@ export function TackLookMenu(props: {
           <>
             <MenuSeparator />
             <MenuGroup>
-              <MenuGroupLabel>{gt("Pen")}</MenuGroupLabel>
+              <MenuGroupLabel>{gt`Pen`}</MenuGroupLabel>
               <MenuRadioGroup
                 value={pen.speed}
                 onValueChange={(next) =>
@@ -454,13 +454,13 @@ export function TackLookMenu(props: {
                 checked={pen.hops}
                 onCheckedChange={(hops) => setPen((previous) => ({ ...previous, hops }))}
               >
-                {gt("Show the pen moving between strokes")}
+                {gt`Show the pen moving between strokes`}
               </MenuCheckboxItem>
               <MenuCheckboxItem
                 checked={pen.wobble}
                 onCheckedChange={(wobble) => setPen((previous) => ({ ...previous, wobble }))}
               >
-                {gt("Hand-inked wobble")}
+                {gt`Hand-inked wobble`}
               </MenuCheckboxItem>
             </MenuGroup>
           </>
@@ -474,9 +474,9 @@ export function TackLookMenu(props: {
 function AssistantWelcome(props: { readonly onAsk: (question: string) => void }) {
   const gt = useGT();
   const starters = [
-    gt("What is in progress?"),
-    gt("What is blocked?"),
-    gt("What should I pick up next?"),
+    gt`What is in progress?`,
+    gt`What is blocked?`,
+    gt`What should I pick up next?`,
   ];
   return (
     <div className="grid gap-2 py-1">
@@ -526,7 +526,7 @@ export function AssistantApprovals(props: {
     });
   return (
     <div data-board-assistant-approval className="grid gap-1.5 rounded-lg border px-3 py-2 text-sm">
-      <span>{approval.detail ?? gt("Tack wants to make a change.")}</span>
+      <span>{approval.detail ?? gt`Tack wants to make a change.`}</span>
       {approval.responseCapability === "live" ? (
         <span className="flex gap-2">
           <Button size="compact" onClick={() => answer("accept")}>

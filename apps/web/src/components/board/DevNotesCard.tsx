@@ -47,7 +47,7 @@ export function DevNotesCard(props: {
     if (result._tag === "Failure")
       toastManager.add({
         type: "error",
-        title: gt("Could not unpin the note"),
+        title: gt`Could not unpin the note`,
         description: formatEnvironmentQueryError(result.cause),
       });
     query.refresh();
@@ -57,26 +57,26 @@ export function DevNotesCard(props: {
       note.link !== null && note.link.boardId === props.board.id
         ? props.index.byId.get(note.link.taskId)
         : undefined;
-    return task === undefined ? gt("No task") : gt("Linked to {title}", { title: task.title });
+    return task === undefined ? gt`No task` : gt`Linked to ${{ title: task.title }}`;
   };
   const empty =
     rest.length > 0
-      ? gt("Pin a note in the notebook and it is shown here in full.")
+      ? gt`Pin a note in the notebook and it is shown here in full.`
       : props.featureId === null
-        ? gt("No notes yet.")
-        : gt("No note is linked to this feature yet.");
+        ? gt`No notes yet.`
+        : gt`No note is linked to this feature yet.`;
   return (
     <Card
-      title={props.featureId === null ? gt("Dev Notes") : gt("Your notes")}
+      title={props.featureId === null ? gt`Dev Notes` : gt`Your notes`}
       actions={
         <span className="flex items-center gap-1.5 font-normal normal-case tracking-normal">
           <Badge variant="outline">
             <LockIcon />
-            {gt("Private")}
+            {gt`Private`}
           </Badge>
           <Button size="xs" variant="outline" onClick={() => props.onOpen(NEW_NOTE)}>
             <PlusIcon />
-            {gt("New note")}
+            {gt`New note`}
           </Button>
         </span>
       }
@@ -86,27 +86,27 @@ export function DevNotesCard(props: {
           <div className="flex min-w-0 items-center gap-1.5">
             <PinIcon
               className="size-3.5 shrink-0 text-muted-foreground"
-              aria-label={gt("Pinned here")}
+              aria-label={gt`Pinned here`}
             />
             <button
               type="button"
               className="min-w-0 flex-1 truncate text-left font-medium text-sm hover:underline"
               onClick={() => props.onOpen(pinned.id)}
             >
-              {pinned.title || gt("Untitled note")}
+              {pinned.title || gt`Untitled note`}
             </button>
             <Button size="xs" variant="ghost" onClick={() => void unpin()}>
-              {gt("Unpin")}
+              {gt`Unpin`}
             </Button>
           </div>
           <PinnedBody environmentId={props.environmentId} note={pinned} onSaved={query.refresh} />
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">
               {pinned.link !== null ? `${linkOf(pinned)} · ` : ""}
-              {gt("edited {time}", { time: when(pinned.updatedAt) })}
+              {gt`edited ${{ time: when(pinned.updatedAt) }}`}
             </span>
             <Button size="xs" variant="outline" onClick={() => props.onOpen(pinned.id)}>
-              {gt("Open note")}
+              {gt`Open note`}
             </Button>
           </div>
         </div>
@@ -122,19 +122,17 @@ export function DevNotesCard(props: {
                 className="truncate text-left text-sm hover:underline"
                 onClick={() => props.onOpen(note.id)}
               >
-                {note.title || gt("Untitled note")}
+                {note.title || gt`Untitled note`}
               </button>
               <span className="truncate text-muted-foreground text-xs">
-                {linkOf(note)} · {gt("edited {time}", { time: when(note.updatedAt) })}
+                {linkOf(note)} · {gt`edited ${{ time: when(note.updatedAt) }}`}
               </span>
             </li>
           ))}
         </ul>
       ) : null}
       <p className="text-muted-foreground text-xs">
-        {gt(
-          "Only you see this. It is never sent to a thread, Tack or search unless you attach it.",
-        )}
+        {gt`Only you see this. It is never sent to a thread, Tack or search unless you attach it.`}
       </p>
     </Card>
   );

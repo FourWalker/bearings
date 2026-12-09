@@ -44,10 +44,10 @@ export function SidebarRowSettings() {
   const paper = useClientSettings((settings) => settings.sidebarPaper);
   const placements = useClientSettings(resolveSidebarRowPlacements);
   const placementLabel: Record<SidebarRowDetailPlacement, string> = {
-    row: gt("In the row"),
-    allBoards: gt("In the row while All boards is on"),
-    card: gt("On the hover card"),
-    hidden: gt("Hidden"),
+    row: gt`In the row`,
+    allBoards: gt`In the row while All boards is on`,
+    card: gt`On the hover card`,
+    hidden: gt`Hidden`,
   };
   const inRow = SIDEBAR_ROW_DETAILS.filter(
     (detail) => placements[detail.id] === "row" || placements[detail.id] === "allBoards",
@@ -65,7 +65,7 @@ export function SidebarRowSettings() {
         resetAction={
           style === "compact" ? null : (
             <SettingResetButton
-              ariaLabel={gt("Reset chat rows to default")}
+              ariaLabel={gt`Reset chat rows to default`}
               onClick={() => updateClientSettings({ sidebarRowStyle: "compact" })}
             />
           )
@@ -79,15 +79,15 @@ export function SidebarRowSettings() {
               }
             }}
           >
-            <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt("Chat rows")}>
-              <SelectValue>{style === "compact" ? gt("Compact") : gt("Classic")}</SelectValue>
+            <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Chat rows`}>
+              <SelectValue>{style === "compact" ? gt`Compact` : gt`Classic`}</SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               <SelectItem hideIndicator value="compact">
-                {gt("Compact")}
+                {gt`Compact`}
               </SelectItem>
               <SelectItem hideIndicator value="classic">
-                {gt("Classic")}
+                {gt`Classic`}
               </SelectItem>
             </SelectPopup>
           </Select>
@@ -104,7 +104,7 @@ export function SidebarRowSettings() {
         resetAction={
           paper === "paper" ? null : (
             <SettingResetButton
-              ariaLabel={gt("Reset sidebar background to default")}
+              ariaLabel={gt`Reset sidebar background to default`}
               onClick={() => updateClientSettings({ sidebarPaper: "paper" })}
             />
           )
@@ -118,23 +118,17 @@ export function SidebarRowSettings() {
               }
             }}
           >
-            <SelectTrigger
-              size="sm"
-              className="w-full sm:w-44"
-              aria-label={gt("Sidebar background")}
-            >
+            <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Sidebar background`}>
               <SelectValue>
-                {paper === "paper"
-                  ? gt("Paper", { $context: "sidebar background" })
-                  : gt("Original")}
+                {paper === "paper" ? gt({ context: "sidebar background" })`Paper` : gt`Original`}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               <SelectItem hideIndicator value="paper">
-                {gt("Paper", { $context: "sidebar background" })}
+                {gt({ context: "sidebar background" })`Paper`}
               </SelectItem>
               <SelectItem hideIndicator value="original">
-                {gt("Original")}
+                {gt`Original`}
               </SelectItem>
             </SelectPopup>
           </Select>
@@ -152,7 +146,7 @@ export function SidebarRowSettings() {
           resetAction={
             isDefaultSidebarRowPlacements(placements) ? null : (
               <SettingResetButton
-                ariaLabel={gt("Reset row details to default")}
+                ariaLabel={gt`Reset row details to default`}
                 onClick={() => updateClientSettings({ sidebarRowDetails: {} })}
               />
             )
@@ -165,7 +159,7 @@ export function SidebarRowSettings() {
                     variant="outline"
                     size="sm"
                     className="w-full justify-between sm:w-44"
-                    aria-label={gt("Row details: {count} in the row", { count: inRow })}
+                    aria-label={gt`Row details: ${{ count: inRow }} in the row`}
                   />
                 }
               >

@@ -108,7 +108,7 @@ export function TackWidgetPublisher() {
       ? (environments.find((env) => env.environmentId === id)?.label ?? null)
       : null;
   const contexts: TackWidgetContext[] = [
-    { key: NO_BOARD, name: gt("No board"), environment: null },
+    { key: NO_BOARD, name: gt`No board`, environment: null },
     ...Object.values(boards).flat(),
   ];
   const current = contexts.some((context) => context.key === settings.current)

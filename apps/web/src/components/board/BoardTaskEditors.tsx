@@ -62,7 +62,7 @@ export function BoardEditProvider(props: {
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: gt("Could not save the change"),
+        title: gt`Could not save the change`,
         description: formatEnvironmentQueryError(result.cause),
       });
       return false;
@@ -147,11 +147,11 @@ export function MergeModeForm(props: {
     >
       <ChoiceSelect
         value={mode}
-        label={gt("Merge mode")}
+        label={gt`Merge mode`}
         choices={[
           ["unset", props.unset],
-          ["request", gt("Review first")],
-          ["direct", gt("Merge directly")],
+          ["request", gt`Review first`],
+          ["direct", gt`Merge directly`],
         ]}
         onChange={setMode}
       />
@@ -159,8 +159,8 @@ export function MergeModeForm(props: {
         <div className="w-40">
           <Input
             size="sm"
-            placeholder={gt("Target branch")}
-            aria-label={gt("Target branch")}
+            placeholder={gt`Target branch`}
+            aria-label={gt`Target branch`}
             value={target}
             onChange={(event) => setTarget(event.target.value)}
           />
@@ -275,7 +275,7 @@ export function MarkdownEditor(props: {
       {canEdit ? (
         <div>
           <Button variant="outline" size="xs" onClick={() => setDraft(props.value)}>
-            {props.editLabel ?? (props.value ? gt("Edit") : gt("Write"))}
+            {props.editLabel ?? (props.value ? gt`Edit` : gt`Write`)}
           </Button>
         </div>
       ) : null}
@@ -347,7 +347,7 @@ export function ItemRow(props: {
         <Button
           variant="ghost-muted"
           size="icon-xs"
-          aria-label={gt("Delete")}
+          aria-label={gt`Delete`}
           onClick={() => void edit({ op: "deleteItem", itemId: item.id }, props.taskId)}
         >
           <XIcon />
@@ -364,15 +364,15 @@ export function ItemAdder(props: { readonly taskId: string }) {
   const [kind, setKind] = useState<"mandatory" | "todo">("todo");
   return (
     <AddRow
-      placeholder={gt("Add…")}
-      button={gt("Add")}
+      placeholder={gt`Add…`}
+      button={gt`Add`}
       before={
         <ChoiceSelect
           value={kind}
-          label={gt("Item kind")}
+          label={gt`Item kind`}
           choices={[
-            ["mandatory", gt("Mandatory")],
-            ["todo", gt("To do")],
+            ["mandatory", gt`Mandatory`],
+            ["todo", gt`To do`],
           ]}
           onChange={setKind}
         />
@@ -422,21 +422,21 @@ export function DocAdder() {
     >
       <ChoiceSelect
         value={kind}
-        label={gt("Document kind")}
+        label={gt`Document kind`}
         choices={DOC_KINDS.map((k) => [k, k] as const)}
         onChange={setKind}
       />
       <Input
         size="sm"
-        placeholder={fact ? gt("Title") : gt("Title (optional)")}
-        aria-label={fact ? gt("Title") : gt("Title (optional)")}
+        placeholder={fact ? gt`Title` : gt`Title (optional)`}
+        aria-label={fact ? gt`Title` : gt`Title (optional)`}
         value={title}
         onChange={(event) => setTitle(event.target.value)}
       />
       <Input
         size="sm"
-        placeholder={fact ? gt("File path or URL (optional)") : gt("File path or URL")}
-        aria-label={fact ? gt("File path or URL (optional)") : gt("File path or URL")}
+        placeholder={fact ? gt`File path or URL (optional)` : gt`File path or URL`}
+        aria-label={fact ? gt`File path or URL (optional)` : gt`File path or URL`}
         spellCheck={false}
         value={ref}
         onChange={(event) => setRef(event.target.value)}
@@ -444,10 +444,10 @@ export function DocAdder() {
       <Input
         size="sm"
         placeholder={
-          fact ? gt("The fact, in one line (no secrets)") : gt("What it covers / when to read it")
+          fact ? gt`The fact, in one line (no secrets)` : gt`What it covers / when to read it`
         }
         aria-label={
-          fact ? gt("The fact, in one line (no secrets)") : gt("What it covers / when to read it")
+          fact ? gt`The fact, in one line (no secrets)` : gt`What it covers / when to read it`
         }
         value={note}
         onChange={(event) => setNote(event.target.value)}
@@ -490,22 +490,22 @@ export function LinkAdder(props: {
     >
       <ChoiceSelect
         value={type}
-        label={gt("Link kind")}
+        label={gt`Link kind`}
         choices={[
-          ["blocked_by", gt("is blocked by")],
-          ["blocks", gt("blocks")],
-          ["found_during", gt("was found during")],
-          ["led_to", gt("led to")],
-          ["related", gt("is related to")],
-          ["fixes", gt("fixes (bug in)")],
-          ["superseded_by", gt("was replaced by")],
+          ["blocked_by", gt`is blocked by`],
+          ["blocks", gt`blocks`],
+          ["found_during", gt`was found during`],
+          ["led_to", gt`led to`],
+          ["related", gt`is related to`],
+          ["fixes", gt`fixes (bug in)`],
+          ["superseded_by", gt`was replaced by`],
         ]}
         onChange={setType}
       />
       <ChoiceSelect
         value={target}
         width="full"
-        label={gt("Linked task")}
+        label={gt`Linked task`}
         choices={props.targets.map((t) => [t.id, t.label] as const)}
         onChange={setTo}
       />
@@ -522,10 +522,10 @@ export function LinkAdder(props: {
 const useDecisionTypes = (): ReadonlyArray<readonly [BoardDecisionType, string]> => {
   const gt = useGT();
   return [
-    ["blocker", gt("Blocker")],
-    ["mandatory", gt("Mandatory")],
-    ["optional", gt("Optional")],
-    ["feature", gt("Feature")],
+    ["blocker", gt`Blocker`],
+    ["mandatory", gt`Mandatory`],
+    ["optional", gt`Optional`],
+    ["feature", gt`Feature`],
   ];
 };
 
@@ -540,7 +540,7 @@ export function DecisionTypeSelect(props: {
   return (
     <ChoiceSelect
       value={props.type}
-      label={gt("Decision type")}
+      label={gt`Decision type`}
       width="sm"
       disabled={!canEdit}
       choices={types}
@@ -609,26 +609,26 @@ export function DecisionAdder(props: {
       </h3>
       <Input
         size="sm"
-        placeholder={gt("The question to decide")}
-        aria-label={gt("The question to decide")}
+        placeholder={gt`The question to decide`}
+        aria-label={gt`The question to decide`}
         value={title}
         onChange={(event) => setTitle(event.target.value)}
       />
       <Textarea
-        placeholder={gt("Context: what's being decided and why it matters")}
-        aria-label={gt("Context")}
+        placeholder={gt`Context: what's being decided and why it matters`}
+        aria-label={gt`Context`}
         value={description}
         onChange={(event) => setDescription(event.target.value)}
       />
       <Textarea
-        placeholder={gt("Options / recommendation (optional)")}
-        aria-label={gt("Options / recommendation (optional)")}
+        placeholder={gt`Options / recommendation (optional)`}
+        aria-label={gt`Options / recommendation (optional)`}
         value={options}
         onChange={(event) => setOptions(event.target.value)}
       />
       <Textarea
-        placeholder={gt("References, one per line: handoff paths, docs, URLs (optional)")}
-        aria-label={gt("References")}
+        placeholder={gt`References, one per line: handoff paths, docs, URLs (optional)`}
+        aria-label={gt`References`}
         value={refs}
         onChange={(event) => setRefs(event.target.value)}
       />
@@ -643,24 +643,24 @@ export function DecisionAdder(props: {
         <>
           <Input
             size="sm"
-            placeholder={gt("Area")}
-            aria-label={gt("Area")}
+            placeholder={gt`Area`}
+            aria-label={gt`Area`}
             value={area}
             onChange={(event) => setArea(event.target.value)}
           />
           <Input
             size="sm"
-            placeholder={gt("LLD check (optional)")}
-            aria-label={gt("LLD check (optional)")}
+            placeholder={gt`LLD check (optional)`}
+            aria-label={gt`LLD check (optional)`}
             value={lldCheck}
             onChange={(event) => setLldCheck(event.target.value)}
           />
           {props.registers.length > 0 ? (
             <ChoiceSelect
               value={register}
-              label={gt("External register")}
+              label={gt`External register`}
               choices={[
-                ["", gt("Board register")],
+                ["", gt`Board register`],
                 ...props.registers.map(({ id, topic }) => [id, topic] as const),
               ]}
               onChange={setRegister}
@@ -674,13 +674,13 @@ export function DecisionAdder(props: {
         </span>
         <ChoiceSelect
           value={level}
-          label={gt("Level to file it at")}
+          label={gt`Level to file it at`}
           choices={props.levels.map(([l, label]) => [String(l), label] as const)}
           onChange={setLevel}
         />
         <ChoiceSelect
           value={type}
-          label={gt("Decision type")}
+          label={gt`Decision type`}
           width="sm"
           choices={types}
           onChange={setType}
@@ -734,8 +734,8 @@ export function VerdictControls(props: {
       <Input
         size="sm"
         className="min-w-48 flex-1"
-        placeholder={gt("Verdict (what was decided, by whom)…")}
-        aria-label={gt("Verdict")}
+        placeholder={gt`Verdict (what was decided, by whom)…`}
+        aria-label={gt`Verdict`}
         value={verdict}
         onChange={(event) => setVerdict(event.target.value)}
       />
@@ -784,7 +784,7 @@ export function MoveMenu(props: {
       <MenuPopup align="end" className="max-h-80 overflow-y-auto">
         {props.canBeTopLevel ? (
           <MenuItem onClick={() => void edit({ op: "move", parentId: null })}>
-            {gt("Top level (master task)")}
+            {gt`Top level (master task)`}
           </MenuItem>
         ) : null}
         {props.targets.map((target) => (
@@ -811,9 +811,9 @@ export function WorkspaceControls(props: {
       <ChoiceSelect
         value={props.owner?.root ?? NOBODY}
         width="full"
-        label={gt("Owning workspace")}
+        label={gt`Owning workspace`}
         choices={[
-          [NOBODY, props.owner ? gt("Release (nobody)") : gt("Nobody owns it")],
+          [NOBODY, props.owner ? gt`Release (nobody)` : gt`Nobody owns it`],
           ...props.workspaces.map((w) => [w.root, w.label] as const),
         ]}
         onChange={(root) => void edit({ op: "setOwner", root: root === NOBODY ? null : root })}
@@ -894,22 +894,22 @@ export function DecisionTextEditor(props: {
     >
       <Input
         size="sm"
-        aria-label={gt("The question to decide")}
+        aria-label={gt`The question to decide`}
         value={draft.title}
         onChange={(event) => setDraft({ ...draft, title: event.target.value })}
       />
       <Textarea
-        aria-label={gt("Context")}
+        aria-label={gt`Context`}
         value={draft.description}
         onChange={(event) => setDraft({ ...draft, description: event.target.value })}
       />
       <Textarea
-        aria-label={gt("Options / recommendation (optional)")}
+        aria-label={gt`Options / recommendation (optional)`}
         value={draft.options}
         onChange={(event) => setDraft({ ...draft, options: event.target.value })}
       />
       <Textarea
-        aria-label={gt("References")}
+        aria-label={gt`References`}
         value={draft.refs}
         onChange={(event) => setDraft({ ...draft, refs: event.target.value })}
       />
@@ -959,11 +959,11 @@ export function ImplementedForm(props: { readonly decisionId: string }) {
         );
       }}
     >
-      {field("problem", gt("Problem"))}
-      {field("approach", gt("Approach"))}
-      {field("api", gt("New API (method, path, purpose, responses)"))}
-      {field("code", gt("Code (repo, branch, commit, classes)"))}
-      {field("tests", gt("Tests"))}
+      {field("problem", gt`Problem`)}
+      {field("approach", gt`Approach`)}
+      {field("api", gt`New API (method, path, purpose, responses)`)}
+      {field("code", gt`Code (repo, branch, commit, classes)`)}
+      {field("tests", gt`Tests`)}
       <div className="flex gap-2">
         <Button type="submit" size="xs">
           <T>Save</T>

@@ -13,7 +13,7 @@
 
 Bearings puts a project board inside a desktop app for coding agents. Features, modules and tasks live on the board. Each chat with an agent is linked to the task it works on, so the agent picks up the task's plan, handoff and decisions without being told, and writes its progress back when it stops.
 
-You keep using your own agent subscriptions: Claude Code, Codex, Cursor, OpenCode and the other agents T3 Code supports.
+You keep using your own agent subscriptions: Claude Code, Codex, OpenCode and the other agents T3 Code supports.
 
 ## What you get
 

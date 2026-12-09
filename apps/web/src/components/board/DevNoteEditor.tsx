@@ -56,7 +56,7 @@ export function DevNoteEditor(props: {
         class: cn(PROSE, "min-h-full px-4 py-3 outline-none"),
         role: "textbox",
         "aria-multiline": "true",
-        "aria-label": gt("Note"),
+        "aria-label": gt`Note`,
       },
     },
     onUpdate: ({ editor: changed }) => props.onChange(changed),
@@ -97,9 +97,9 @@ function DevNoteToolbar(props: { readonly editor: Editor | null }) {
   const editor = props.editor;
   if (editor === null || state === null) return null;
   const sizes = [
-    ["p", gt("Normal")],
-    ["h3", gt("Heading")],
-    ["h4", gt("Subheading")],
+    ["p", gt`Normal`],
+    ["h3", gt`Heading`],
+    ["h4", gt`Subheading`],
   ] as const;
   const mark = (
     label: string,
@@ -122,11 +122,11 @@ function DevNoteToolbar(props: { readonly editor: Editor | null }) {
   return (
     <div
       role="toolbar"
-      aria-label={gt("Formatting")}
+      aria-label={gt`Formatting`}
       className="flex flex-wrap items-center gap-1 border-b px-3 py-1.5"
     >
-      {mark(gt("Bold"), state.bold, <BoldIcon />, (chain) => chain.toggleBold())}
-      {mark(gt("Italic"), state.italic, <ItalicIcon />, (chain) => chain.toggleItalic())}
+      {mark(gt`Bold`, state.bold, <BoldIcon />, (chain) => chain.toggleBold())}
+      {mark(gt`Italic`, state.italic, <ItalicIcon />, (chain) => chain.toggleItalic())}
       <div className="w-36 shrink-0">
         <Select
           value={state.size}
@@ -137,7 +137,7 @@ function DevNoteToolbar(props: { readonly editor: Editor | null }) {
             else chain.setParagraph().run();
           }}
         >
-          <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt("Text size")}>
+          <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Text size`}>
             <SelectValue>{sizes.find(([value]) => value === state.size)?.[1]}</SelectValue>
           </SelectTrigger>
           <SelectPopup>
@@ -149,9 +149,9 @@ function DevNoteToolbar(props: { readonly editor: Editor | null }) {
           </SelectPopup>
         </Select>
       </div>
-      {mark(gt("List"), state.bullet, <ListIcon />, (chain) => chain.toggleBulletList())}
-      {mark(gt("Tick list"), state.tasks, <ListChecksIcon />, (chain) => chain.toggleTaskList())}
-      {mark(gt("Code"), state.code, <CodeIcon />, (chain) => chain.toggleCode())}
+      {mark(gt`List`, state.bullet, <ListIcon />, (chain) => chain.toggleBulletList())}
+      {mark(gt`Tick list`, state.tasks, <ListChecksIcon />, (chain) => chain.toggleTaskList())}
+      {mark(gt`Code`, state.code, <CodeIcon />, (chain) => chain.toggleCode())}
     </div>
   );
 }
@@ -191,7 +191,7 @@ export function DevNotePreview(props: {
       content: props.html,
       editable: false,
       editorProps: {
-        attributes: { class: PROSE, "aria-label": gt("Pinned note") },
+        attributes: { class: PROSE, "aria-label": gt`Pinned note` },
       },
     },
     [props.html],

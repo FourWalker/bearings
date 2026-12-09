@@ -56,7 +56,7 @@ export function DevNoteShare(props: {
     const editor = props.editor.current;
     const text = editor === null ? "" : sharedText(editor);
     if (text === "") {
-      toastManager.add({ type: "info", title: gt("Write or select some text first.") });
+      toastManager.add({ type: "info", title: gt`Write or select some text first.` });
       return;
     }
     setOpen({ kind, text });
@@ -89,10 +89,10 @@ export function DevNoteShare(props: {
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="xs" variant="outline" onClick={() => start("attach")}>
-          {gt("Attach note or selection to a thread…")}
+          {gt`Attach note or selection to a thread…`}
         </Button>
         <Button size="xs" variant="outline" onClick={() => start("knowledge")}>
-          {gt("Add to Board Knowledge…")}
+          {gt`Add to Board Knowledge…`}
         </Button>
       </div>
     </div>
@@ -113,7 +113,7 @@ function AttachPanel(props: {
     const ref = scopeThreadRef(props.environmentId, threadId as ThreadId);
     const shell = readThreadShell(ref);
     if (shell === null) {
-      toastManager.add({ type: "error", title: gt("That thread is not loaded yet. Try again.") });
+      toastManager.add({ type: "error", title: gt`That thread is not loaded yet. Try again.` });
       return;
     }
     setSending(true);
@@ -136,49 +136,47 @@ function AttachPanel(props: {
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: gt("Could not attach it"),
+        title: gt`Could not attach it`,
         description: formatEnvironmentQueryError(result.cause),
       });
       return;
     }
     toastManager.add({
       type: "success",
-      title: gt("Attached to the thread. The rest of your notes stayed private."),
+      title: gt`Attached to the thread. The rest of your notes stayed private.`,
     });
     props.onDone();
   };
   return (
     <div className="grid gap-2 rounded-md border p-2">
       <p className="font-medium text-sm">
-        {gt("This text will be sent to the thread. Nothing else from your notes goes with it.")}
+        {gt`This text will be sent to the thread. Nothing else from your notes goes with it.`}
       </p>
       <blockquote className="max-h-40 overflow-y-auto whitespace-pre-wrap border-l-2 pl-2 text-muted-foreground text-sm">
         {props.text}
       </blockquote>
       {props.choices.length === 0 ? (
-        <p className="text-muted-foreground text-xs">
-          {gt("No thread on this board to attach to.")}
-        </p>
+        <p className="text-muted-foreground text-xs">{gt`No thread on this board to attach to.`}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <ChoiceSelect
-            label={gt("Thread")}
+            label={gt`Thread`}
             width="full"
             value={threadId}
             choices={props.choices.map((choice) => [choice.threadId, choice.label] as const)}
             onChange={setThreadId}
           />
           <Button size="xs" disabled={sending || threadId === ""} onClick={() => void send()}>
-            {gt("Attach to thread")}
+            {gt`Attach to thread`}
           </Button>
           <Button size="xs" variant="ghost" onClick={props.onDone}>
-            {gt("Cancel")}
+            {gt`Cancel`}
           </Button>
         </div>
       )}
       {props.choices.length === 0 ? (
         <Button size="xs" variant="ghost" className="justify-self-start" onClick={props.onDone}>
-          {gt("Cancel")}
+          {gt`Cancel`}
         </Button>
       ) : null}
     </div>
@@ -217,47 +215,43 @@ function KnowledgePanel(props: {
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: gt("Not added to Board Knowledge"),
+        title: gt`Not added to Board Knowledge`,
         description: formatEnvironmentQueryError(result.cause),
       });
       return;
     }
     toastManager.add({
       type: "success",
-      title: gt("Added to the Knowledge of {task}. The note itself stays private.", {
-        task: task.title,
-      }),
+      title: gt`Added to the Knowledge of ${{ task: task.title }}. The note itself stays private.`,
     });
     props.onDone();
   };
   return (
     <div className="grid gap-2 rounded-md border p-2">
       <p className="font-medium text-sm">
-        {gt(
-          "Copies this into Board Knowledge as a new entry, which threads under the task start with. The note itself stays private.",
-        )}
+        {gt`Copies this into Board Knowledge as a new entry, which threads under the task start with. The note itself stays private.`}
       </p>
       <Input
         size="sm"
-        aria-label={gt("Title")}
-        placeholder={gt("Title")}
+        aria-label={gt`Title`}
+        placeholder={gt`Title`}
         value={title}
         onChange={(event) => setTitle(event.currentTarget.value)}
       />
       <Input
         size="sm"
-        aria-label={gt("The fact, on one line")}
-        placeholder={gt("The fact, on one line")}
+        aria-label={gt`The fact, on one line`}
+        placeholder={gt`The fact, on one line`}
         value={note}
         onChange={(event) => setNote(event.currentTarget.value)}
       />
       <div className="flex flex-wrap items-center gap-2">
         <ChoiceSelect
-          label={gt("Task")}
+          label={gt`Task`}
           width="full"
           value={taskId}
           choices={[
-            ["", gt("Choose the task it belongs to")],
+            ["", gt`Choose the task it belongs to`],
             ...props.index.tasks.map((t) => [t.id, t.title] as const),
           ]}
           onChange={setTaskId}
@@ -267,10 +261,10 @@ function KnowledgePanel(props: {
           disabled={!canEdit || saving || task === null || note.trim() === ""}
           onClick={() => void save()}
         >
-          {gt("Add to Knowledge")}
+          {gt`Add to Knowledge`}
         </Button>
         <Button size="xs" variant="ghost" onClick={props.onDone}>
-          {gt("Cancel")}
+          {gt`Cancel`}
         </Button>
       </div>
     </div>

@@ -153,27 +153,19 @@ export function BoardTaskView(props: BoardTaskViewProps) {
   };
   const tabs: ReadonlyArray<readonly [Tab, string]> = [
     ...(master
-      ? [["overview", gt("Overview")] as const]
+      ? [["overview", gt`Overview`] as const]
       : [
-          [
-            "threads",
-            gt("Threads ({count})", { count: chatsForView(index, task, false).length }),
-          ] as const,
+          ["threads", gt`Threads (${{ count: chatsForView(index, task, false).length }})`] as const,
         ]),
-    ["plan", gt("Plan & Docs")],
-    ...(task.level < 3 ? [["branches", gt("Branches")] as const] : []),
-    ["handoff", gt("Handoff")],
+    ["plan", gt`Plan & Docs`],
+    ...(task.level < 3 ? [["branches", gt`Branches`] as const] : []),
+    ["handoff", gt`Handoff`],
     ...(!master && (task.level < 3 || kids.length > 0)
-      ? [["subtasks", gt("Tasks ({count})", { count: kids.length })] as const]
+      ? [["subtasks", gt`Tasks (${{ count: kids.length }})`] as const]
       : []),
-    ["decisions", gt("Decisions ({count})", { count: openDecisions })],
+    ["decisions", gt`Decisions (${{ count: openDecisions }})`],
     ...(master
-      ? [
-          [
-            "threads",
-            gt("Threads ({count})", { count: chatsForView(index, task, true).length }),
-          ] as const,
-        ]
+      ? [["threads", gt`Threads (${{ count: chatsForView(index, task, true).length }})`] as const]
       : []),
   ];
   const requestedTab = props.tab ?? localTab;
@@ -321,8 +313,8 @@ function TaskHeader(props: BoardTaskViewProps & { readonly detail: BoardTaskDeta
         {task.goal !== null ? (
           <Badge variant={task.goal.status === "paused" ? "warning" : "info"}>
             {task.goal.status === "paused"
-              ? gt("🎯 Goal paused · {goal}", { goal: task.goal.title })
-              : gt("🎯 Goal · {goal}", { goal: task.goal.title })}
+              ? gt`🎯 Goal paused · ${{ goal: task.goal.title }}`
+              : gt`🎯 Goal · ${{ goal: task.goal.title }}`}
           </Badge>
         ) : null}
       </div>
@@ -330,7 +322,7 @@ function TaskHeader(props: BoardTaskViewProps & { readonly detail: BoardTaskDeta
         <div className="min-w-0 flex-1 max-md:basis-full">
           <EditableText
             value={task.title}
-            label={gt("Title")}
+            label={gt`Title`}
             onSave={(title) => void edit({ op: "update", title })}
           >
             <h2 data-board-task-title className="font-semibold text-lg leading-tight">
@@ -340,13 +332,13 @@ function TaskHeader(props: BoardTaskViewProps & { readonly detail: BoardTaskDeta
         </div>
         {canEdit && task.level > 1 ? (
           <Button variant="outline" size="xs" onClick={() => void edit({ op: "promote" })}>
-            {task.level === 3 ? gt("Promote to module") : gt("Promote to master task")}
+            {task.level === 3 ? gt`Promote to module` : gt`Promote to master task`}
           </Button>
         ) : null}
         <MoveMenu canBeTopLevel={task.parentId !== null} targets={moveTargets(index, task)} />
         <Menu>
           <MenuTrigger render={<Button variant="outline" size="xs" />}>
-            {clipboard.isCopied ? gt("Copied") : gt("Share")}
+            {clipboard.isCopied ? gt`Copied` : gt`Share`}
           </MenuTrigger>
           <MenuPopup align="end">
             <MenuItem onClick={copyLink}>
@@ -368,21 +360,21 @@ function TaskHeader(props: BoardTaskViewProps & { readonly detail: BoardTaskDeta
           <ChoiceSelect
             value={task.status}
             width="sm"
-            label={gt("Status")}
+            label={gt`Status`}
             choices={[
-              ["active", gt("active")],
-              ["paused", gt("paused")],
-              ["done", gt("done")],
+              ["active", gt`active`],
+              ["paused", gt`paused`],
+              ["done", gt`done`],
             ]}
             onChange={(status) => void edit({ op: "update", status })}
           />
         ) : (
           <Badge variant={task.status === "done" ? "secondary" : "outline"}>
             {task.status === "active"
-              ? gt("active")
+              ? gt`active`
               : task.status === "paused"
-                ? gt("paused")
-                : gt("done")}
+                ? gt`paused`
+                : gt`done`}
           </Badge>
         )}
         <BoardStar
@@ -395,7 +387,7 @@ function TaskHeader(props: BoardTaskViewProps & { readonly detail: BoardTaskDeta
           <Button
             variant="ghost-muted"
             size="icon-xs"
-            aria-label={gt("Close")}
+            aria-label={gt`Close`}
             onClick={props.onClose}
           >
             <XIcon />
@@ -404,15 +396,15 @@ function TaskHeader(props: BoardTaskViewProps & { readonly detail: BoardTaskDeta
       </div>
       <EditableText
         value={task.description}
-        label={gt("Description")}
+        label={gt`Description`}
         multiline
-        placeholder={gt("What is this for?")}
+        placeholder={gt`What is this for?`}
         onSave={(description) => void edit({ op: "update", description })}
       >
         {task.description ? (
           <p className="text-muted-foreground text-sm">{task.description}</p>
         ) : canEdit ? (
-          <p className="text-muted-foreground text-sm italic">{gt("Add a purpose…")}</p>
+          <p className="text-muted-foreground text-sm italic">{gt`Add a purpose…`}</p>
         ) : null}
       </EditableText>
     </header>
@@ -424,15 +416,15 @@ function useLevelLabel(index: BoardIndex) {
   return (task: BoardTask) => {
     switch (levelKindOf(index, task)) {
       case "master":
-        return gt("Master task");
+        return gt`Master task`;
       case "backlog":
-        return gt("Service backlog");
+        return gt`Service backlog`;
       case "module":
-        return gt("Module");
+        return gt`Module`;
       case "backlogItem":
-        return gt("Backlog item");
+        return gt`Backlog item`;
       case "task":
-        return gt("Task");
+        return gt`Task`;
     }
   };
 }
@@ -478,9 +470,9 @@ function ContinueButton(props: {
             onClick={() => props.onContinue(target)}
           >
             {target.override === "once"
-              ? gt("Continue once in {workspace}", { workspace: target.label })
+              ? gt`Continue once in ${{ workspace: target.label }}`
               : target.override === "takeover"
-                ? gt("Take over in {workspace}", { workspace: target.label })
+                ? gt`Take over in ${{ workspace: target.label }}`
                 : target.label}
           </MenuItem>
         ))}
@@ -497,16 +489,14 @@ function ContinueCard(props: BoardTaskViewProps) {
     ({ chat }) => chat.live === "working",
   ).length;
   const resume = resumeOf(index, task);
-  const title = gt("Continue working");
+  const title = gt`Continue working`;
   const countLabel = (
-    <span className="normal-case tracking-normal">
-      {gt("{count} working threads", { count: working })}
-    </span>
+    <span className="normal-case tracking-normal">{gt`${{ count: working }} working threads`}</span>
   );
   if (resume === null)
     return (
       <Card title={title} actions={countLabel}>
-        <Muted>{task.lastAction ? task.lastAction.text : gt("Nothing started yet.")}</Muted>
+        <Muted>{task.lastAction ? task.lastAction.text : gt`Nothing started yet.`}</Muted>
         <div>
           <ContinueButton targets={props.continueTargets} onContinue={props.onContinue} />
         </div>
@@ -531,13 +521,11 @@ function ContinueCard(props: BoardTaskViewProps) {
         </button>
         <p className="text-muted-foreground text-xs">
           {path}
-          {phase !== null
-            ? ` · ${gt("Phase {n}: {name}", { n: phase.n, name: phase.phase.name })}`
-            : ""}
+          {phase !== null ? ` · ${gt`Phase ${{ n: phase.n }}: ${{ name: phase.phase.name }}`}` : ""}
         </p>
       </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">{gt("Last action")}</dt>
+        <dt className="text-muted-foreground">{gt`Last action`}</dt>
         <dd>
           {resume.lastAction ? (
             <>
@@ -548,28 +536,28 @@ function ContinueCard(props: BoardTaskViewProps) {
               </span>
             </>
           ) : (
-            <span className="text-muted-foreground">{gt("Nothing yet")}</span>
+            <span className="text-muted-foreground">{gt`Nothing yet`}</span>
           )}
         </dd>
-        <dt className="text-muted-foreground">{gt("Next step")}</dt>
+        <dt className="text-muted-foreground">{gt`Next step`}</dt>
         <dd>
           {resume.next !== null ? (
             <>
               <span className="font-mono text-xs">{resume.next.id}</span> {resume.next.text}
             </>
           ) : (
-            <span className="text-muted-foreground">{gt("No plan yet")}</span>
+            <span className="text-muted-foreground">{gt`No plan yet`}</span>
           )}
         </dd>
       </dl>
       <div className="flex flex-wrap gap-2">
         {chat !== undefined ? (
           <Button size="sm" onClick={() => props.onOpenThread(chat)}>
-            {gt("Resume thread")}
+            {gt`Resume thread`}
           </Button>
         ) : null}
         <Button size="sm" variant="outline" onClick={() => props.actions.onOpenTask(resume)}>
-          {gt("Open task")}
+          {gt`Open task`}
         </Button>
       </div>
     </Card>
@@ -641,7 +629,7 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
       <div className="grid gap-4 @4xl/task:grid-cols-[3fr_1fr_1fr]">
         <section className="grid content-start gap-3">
           <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            {gt("Modules and tasks ({count})", { count: modules.length })}
+            {gt`Modules and tasks (${{ count: modules.length }})`}
           </h3>
           {modules.length === 0 ? (
             <Card>
@@ -656,21 +644,19 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
           )}
           {isPhased(task) ? null : (
             <AddRow
-              placeholder={gt("New module…")}
-              button={gt("Add module")}
+              placeholder={gt`New module…`}
+              button={gt`Add module`}
               onAdd={(title) => edit({ op: "createChild", title })}
             />
           )}
-          <Card
-            title={gt("Linked tasks ({count})", { count: externalLinksOf(index, task).length })}
-          >
+          <Card title={gt`Linked tasks (${{ count: externalLinksOf(index, task).length }})`}>
             <LinkedTasks {...props} />
           </Card>
           <BugsCard {...props} />
         </section>
         <section className="grid content-start gap-2">
           <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            {gt("Threads ({count})", { count: chats.length })}
+            {gt`Threads (${{ count: chats.length }})`}
           </h3>
           <ContinueButton targets={props.continueTargets} onContinue={props.onContinue} />
           {chats.length === 0 ? (
@@ -717,7 +703,7 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
               onClick={() => props.onTab("decisions")}
             >
               <span className="font-medium text-sm">
-                {gt("{count} open decisions", { count: openDecisions })}
+                {gt`${{ count: openDecisions }} open decisions`}
               </span>
               <span className="block text-muted-foreground text-xs">
                 <T>Decisions tab</T>
@@ -732,12 +718,12 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
 
 function liveLabel(gt: ReturnType<typeof useGT>, live: BoardChat["live"]) {
   return live === "working"
-    ? gt("working")
+    ? gt`working`
     : live === "idle"
-      ? gt("idle")
+      ? gt`idle`
       : live === "ended"
-        ? gt("ended")
-        : gt("offline");
+        ? gt`ended`
+        : gt`offline`;
 }
 
 function MiniChat(props: {
@@ -760,10 +746,10 @@ function MiniChat(props: {
             className="truncate text-start font-medium text-sm hover:underline"
             onClick={() => props.onOpenThread(chat)}
           >
-            {chat.title || gt("Thread")}
+            {chat.title || gt`Thread`}
           </button>
         ) : (
-          <span className="truncate font-medium text-sm">{chat.title || gt("Chat")}</span>
+          <span className="truncate font-medium text-sm">{chat.title || gt`Chat`}</span>
         )}
         <span className="truncate text-muted-foreground text-xs">
           {props.owner.id === props.here.id ? null : (
@@ -815,7 +801,7 @@ function ThreadsTab(
             <Card key={chat.sessionId}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1 truncate font-medium text-sm">
-                  {chat.title || gt("Thread")}
+                  {chat.title || gt`Thread`}
                   {owner.id !== task.id ? (
                     <button
                       type="button"
@@ -828,7 +814,7 @@ function ThreadsTab(
                 </span>
                 {worked !== undefined ? (
                   <Badge variant="outline">
-                    {gt("Worked on it · ticked {step}", { step: worked.step })}
+                    {gt`Worked on it · ticked ${{ step: worked.step }}`}
                   </Badge>
                 ) : null}
                 <Badge
@@ -844,12 +830,12 @@ function ThreadsTab(
                 >
                   {wants?.kind === "needs"
                     ? wants.why === "approval"
-                      ? gt("Needs you · approval")
-                      : gt("Needs you · a question")
+                      ? gt`Needs you · approval`
+                      : gt`Needs you · a question`
                     : wants?.kind === "stopped"
-                      ? gt("Stopped on an error")
+                      ? gt`Stopped on an error`
                       : wants?.kind === "finished"
-                        ? gt("Finished · not seen")
+                        ? gt`Finished · not seen`
                         : liveLabel(gt, chat.live)}
                 </Badge>
                 {chat.threadId !== null ? (
@@ -870,17 +856,17 @@ function ThreadsTab(
                 {chat.provider !== null ? ` · ${chat.provider}` : ""} ·{" "}
                 {formatRelativeTimeLabel(iso(chat.updatedAt))}
                 {task.lastAction?.sessionId === chat.sessionId ? (
-                  <b className="ms-1">{gt("· did the last action")}</b>
+                  <b className="ms-1">{gt`· did the last action`}</b>
                 ) : null}
               </p>
               {more?.lastPrompt ? (
                 <p className="line-clamp-3 text-sm">
-                  <b>{gt("Asked:")}</b> {more.lastPrompt}
+                  <b>{gt`Asked:`}</b> {more.lastPrompt}
                 </p>
               ) : null}
               {more?.lastAnswer ? (
                 <p className="line-clamp-4 text-sm">
-                  <b>{gt("Answered:")}</b> {more.lastAnswer}
+                  <b>{gt`Answered:`}</b> {more.lastAnswer}
                 </p>
               ) : null}
             </Card>
@@ -908,11 +894,7 @@ function SubtasksTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
           <BoardDotMark dot={dotOf(index, kid)} />
           <span className="min-w-0 flex-1 truncate font-medium text-sm">{kid.title}</span>
           <Badge variant="outline">
-            {kid.status === "active"
-              ? gt("active")
-              : kid.status === "paused"
-                ? gt("paused")
-                : gt("done")}
+            {kid.status === "active" ? gt`active` : kid.status === "paused" ? gt`paused` : gt`done`}
           </Badge>
         </span>
         {kid.description ? (
@@ -920,10 +902,10 @@ function SubtasksTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
         ) : null}
         <span className="text-muted-foreground text-xs">
           {kid.next !== null
-            ? gt("Next: {id} – {text}", { id: kid.next.id, text: kid.next.text })
+            ? gt`Next: ${{ id: kid.next.id }} – ${{ text: kid.next.text }}`
             : kid.steps.total > 0
-              ? gt("All steps done")
-              : gt("No plan yet")}
+              ? gt`All steps done`
+              : gt`No plan yet`}
         </span>
       </button>
     ));
@@ -942,8 +924,8 @@ function SubtasksTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
   const adder =
     task.level < 3 ? (
       <AddRow
-        placeholder={gt("New task title…")}
-        button={gt("Add task")}
+        placeholder={gt`New task title…`}
+        button={gt`Add task`}
         onAdd={(title) => edit({ op: "createChild", title })}
       />
     ) : null;
@@ -993,28 +975,26 @@ function PlanTab(
       <Card
         title={
           task.level === 1
-            ? gt("Master plan")
-            : gt("Master plan · {task}", { task: master?.title ?? detail.masterTaskId })
+            ? gt`Master plan`
+            : gt`Master plan · ${{ task: master?.title ?? detail.masterTaskId }}`
         }
         actions={
           task.level === 1 ? undefined : (
             <Button variant="ghost-muted" size="xs" onClick={() => setShowMaster(!showMaster)}>
-              {showMaster ? gt("Hide") : gt("Show")}
+              {showMaster ? gt`Hide` : gt`Show`}
             </Button>
           )
         }
       >
         {!showMaster ? (
           <Muted>
-            {gt("This task is part of the master plan of {task}.", { task: master?.title ?? "" })}
+            {gt`This task is part of the master plan of ${{ task: master?.title ?? "" }}.`}
           </Muted>
         ) : (
           <MarkdownEditor
             value={detail.masterPlan}
-            label={gt("Master plan")}
-            placeholder={gt(
-              "Goal · scope · architecture · modules and their tasks · sequencing · risks",
-            )}
+            label={gt`Master plan`}
+            placeholder={gt`Goal · scope · architecture · modules and their tasks · sequencing · risks`}
             onSave={(markdown) => edit({ op: "saveMasterPlan", markdown })}
           >
             {detail.masterPlan ? (
@@ -1029,11 +1009,13 @@ function PlanTab(
           </MarkdownEditor>
         )}
       </Card>
-      <Card title={gt("Plan · steps")}>
+      <Card title={gt`Plan · steps`}>
         <MarkdownEditor
           value={detail.planMarkdown}
-          label={gt("Plan · steps")}
-          placeholder={gt("## Phase A: Name\n- [ ] A1 First step\n- [ ] A2 Second step")}
+          label={gt`Plan · steps`}
+          placeholder={gt`## Phase A: Name
+- [ ] A1 First step
+- [ ] A2 Second step`}
           onSave={(markdown) => edit({ op: "savePlan", markdown })}
         >
           {steps.length === 0 ? (
@@ -1044,8 +1026,8 @@ function PlanTab(
             <>
               <p className="text-sm">
                 {next !== null
-                  ? gt("Next: {id} – {text}", { id: next.id, text: next.text })
-                  : gt("Every step is done.")}
+                  ? gt`Next: ${{ id: next.id }} – ${{ text: next.text }}`
+                  : gt`Every step is done.`}
               </p>
               {detail.plan.map((phase) => (
                 <div key={phase.steps[0]?.id ?? phase.title} className="grid gap-1">
@@ -1064,7 +1046,7 @@ function PlanTab(
                         {canEdit ? (
                           <Checkbox
                             checked={step.done}
-                            aria-label={gt("Step {id} done", { id: step.id })}
+                            aria-label={gt`Step ${{ id: step.id }} done`}
                             onCheckedChange={() => void edit({ op: "toggleStep", step: step.id })}
                           />
                         ) : (
@@ -1081,12 +1063,12 @@ function PlanTab(
                             className="shrink-0 text-xs tabular-nums"
                             dateTime={new Date(step.doneAt).toISOString()}
                           >
-                            {gt("Done {when}", {
+                            {gt`Done ${{
                               when: new Date(step.doneAt).toLocaleString(undefined, {
                                 dateStyle: "medium",
                                 timeStyle: "short",
                               }),
-                            })}
+                            }}`}
                           </time>
                         ) : null}
                         {child !== undefined ? (
@@ -1105,7 +1087,7 @@ function PlanTab(
                               void edit({ op: "createChild", title: step.text, fromStep: step.id })
                             }
                           >
-                            {task.level === 1 ? gt("→ module") : gt("→ task")}
+                            {task.level === 1 ? gt`→ module` : gt`→ task`}
                           </Button>
                         ) : null}
                         {notes.has(step.id.toLowerCase()) ? (
@@ -1126,7 +1108,7 @@ function PlanTab(
           )}
         </MarkdownEditor>
       </Card>
-      <Card title={gt("Docs & references")}>
+      <Card title={gt`Docs & references`}>
         <Muted>
           <T>
             Specs and designs this task relies on. Threads see the list and read a document only
@@ -1172,7 +1154,7 @@ function DocRow(props: {
           {doc.title || doc.ref}
           {doc.from !== null ? (
             <span className="ms-1 text-muted-foreground text-xs">
-              {gt("· from {task}", { task: doc.from.title })}
+              {gt`· from ${{ task: doc.from.title }}`}
             </span>
           ) : null}
         </span>
@@ -1183,28 +1165,18 @@ function DocRow(props: {
         {doc.checkedAt ? (
           <span className="text-muted-foreground text-xs">
             {doc.workspace
-              ? gt("Checked {date} on {workspace}", {
-                  date: new Date(doc.checkedAt).toLocaleDateString(),
-                  workspace: doc.workspace,
-                })
-              : gt("Checked {date}", { date: new Date(doc.checkedAt).toLocaleDateString() })}
+              ? gt`Checked ${{ date: new Date(doc.checkedAt).toLocaleDateString() }} on ${{ workspace: doc.workspace }}`
+              : gt`Checked ${{ date: new Date(doc.checkedAt).toLocaleDateString() }}`}
           </span>
         ) : null}
         {doc.unusedDays !== undefined && doc.from === null ? (
           <span className="text-warning-foreground text-xs">
-            {gt(
-              "No thread has started with this in {days} days. Remove it if it no longer helps.",
-              {
-                days: doc.unusedDays,
-              },
-            )}
+            {gt`No thread has started with this in ${{ days: doc.unusedDays }} days. Remove it if it no longer helps.`}
           </span>
         ) : null}
         {doc.moveUp && doc.from === null ? (
           <span className="text-muted-foreground text-xs">
-            {gt("Threads under other items keep finding this. Move it up to {task}?", {
-              task: doc.moveUp.title,
-            })}
+            {gt`Threads under other items keep finding this. Move it up to ${{ task: doc.moveUp.title }}?`}
           </span>
         ) : null}
       </div>
@@ -1220,7 +1192,7 @@ function DocRow(props: {
                   key={fact.id}
                   onClick={() => void edit({ op: "moveDocUp", docId: doc.id, replace: fact.id })}
                 >
-                  {gt("Replace {fact}", { fact: fact.title })}
+                  {gt`Replace ${{ fact: fact.title }}`}
                 </MenuItem>
               ))}
             </MenuPopup>
@@ -1246,14 +1218,14 @@ function DocRow(props: {
       ) : null}
       {doc.ref ? (
         <Button variant="ghost-muted" size="xs" onClick={() => copyToClipboard(doc.ref, undefined)}>
-          {isCopied ? gt("Copied") : gt("Copy")}
+          {isCopied ? gt`Copied` : gt`Copy`}
         </Button>
       ) : null}
       {canEdit && doc.from === null ? (
         <Button
           variant="ghost-muted"
           size="icon-xs"
-          aria-label={gt("Remove")}
+          aria-label={gt`Remove`}
           onClick={() => void edit({ op: "removeDoc", docId: doc.id })}
         >
           <XIcon />
@@ -1278,13 +1250,13 @@ function RepoBadges(props: {
     <>
       <Badge variant={!repo.upstream || repo.ahead ? "warning" : "success"}>
         {!repo.upstream
-          ? gt("not pushed")
+          ? gt`not pushed`
           : repo.ahead
-            ? gt("{count} not pushed", { count: repo.ahead })
-            : gt("pushed")}
+            ? gt`${{ count: repo.ahead }} not pushed`
+            : gt`pushed`}
       </Badge>
       <Badge variant={repo.dirty ? "warning" : "success"}>
-        {repo.dirty ? gt("{count} uncommitted", { count: repo.dirty }) : gt("clean")}
+        {repo.dirty ? gt`${{ count: repo.dirty }} uncommitted` : gt`clean`}
       </Badge>
       {repo.target ? (
         <Badge
@@ -1297,10 +1269,10 @@ function RepoBadges(props: {
           }
         >
           {repo.aheadOfTarget === 0
-            ? gt("merged into {branch}", { branch: repo.target })
+            ? gt`merged into ${{ branch: repo.target }}`
             : typeof repo.aheadOfTarget === "number"
-              ? gt("{count} not in {branch}", { count: repo.aheadOfTarget, branch: repo.target })
-              : gt("no branch {branch} here", { branch: repo.target })}
+              ? gt`${{ count: repo.aheadOfTarget }} not in ${{ branch: repo.target }}`
+              : gt`no branch ${{ branch: repo.target }} here`}
         </Badge>
       ) : null}
     </>
@@ -1320,12 +1292,12 @@ function HandoffTab(
   return (
     <>
       {detail.checks && detail.checks.length > 0 ? (
-        <Card title={gt("Recorded results")}>
+        <Card title={gt`Recorded results`}>
           {detail.checks.map((check) => (
             <div key={check.id} className="flex flex-wrap items-center gap-2 text-sm">
               <code>{check.command}</code>
               <Badge variant={check.exitCode === 0 ? "success" : "warning"}>
-                {gt("Exit code {code}", { code: check.exitCode })}
+                {gt`Exit code ${{ code: check.exitCode }}`}
               </Badge>
               <span className="text-muted-foreground text-xs">
                 {check.taskTitle} · {formatRelativeTimeLabel(iso(check.at))}
@@ -1340,15 +1312,15 @@ function HandoffTab(
           step.
         </T>
       </Muted>
-      <Card title={gt("Living handoff")}>
+      <Card title={gt`Living handoff`}>
         {detail.handoffCheckpoint ? (
           <p className="wrap-anywhere font-mono text-muted-foreground text-xs">
-            {gt("T3 checkpoint {ref}", { ref: detail.handoffCheckpoint })}
+            {gt`T3 checkpoint ${{ ref: detail.handoffCheckpoint }}`}
           </p>
         ) : null}
         <MarkdownEditor
           value={detail.handoff}
-          label={gt("Living handoff")}
+          label={gt`Living handoff`}
           onSave={(markdown) => edit({ op: "saveHandoff", markdown })}
         >
           {detail.handoff ? (
@@ -1362,9 +1334,7 @@ function HandoffTab(
       </Card>
       {detail.repoState.length > 0 ? (
         <Card
-          title={gt("Repo state at the last checkpoint · {when}", {
-            when: formatRelativeTimeLabel(iso(Math.max(...detail.repoState.map((r) => r.at)))),
-          })}
+          title={gt`Repo state at the last checkpoint · ${{ when: formatRelativeTimeLabel(iso(Math.max(...detail.repoState.map((r) => r.at)))) }}`}
         >
           {detail.repoState.map((repo) => (
             <div key={repo.name} className="flex flex-wrap items-center gap-2 text-sm">
@@ -1380,17 +1350,17 @@ function HandoffTab(
       {props.task.level < 3 ? (
         <Card>
           <p className="text-sm">
-            {gt("The repo state of its tasks has its own tab, with live status and pull requests.")}
+            {gt`The repo state of its tasks has its own tab, with live status and pull requests.`}
           </p>
           <div>
             <Button size="xs" variant="outline" onClick={() => props.onTab("branches")}>
               <GitBranchIcon />
-              {gt("Open Branches")}
+              {gt`Open Branches`}
             </Button>
           </div>
         </Card>
       ) : detail.repoTree && detail.repoTree.length > 0 ? (
-        <Card title={gt("Repo state of its tasks")}>
+        <Card title={gt`Repo state of its tasks`}>
           {detail.repoTree.map((group) => (
             <div key={`${group.name}:${group.branch}`} className="grid gap-1">
               <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -1421,14 +1391,14 @@ function HandoffTab(
                       </button>
                       {entry.head !== group.head ? (
                         <span className="font-mono text-muted-foreground text-xs">
-                          {gt("recorded at {head}", { head: entry.head })}
+                          {gt`recorded at ${{ head: entry.head }}`}
                         </span>
                       ) : null}
                       {(props.board.slots ?? [])
                         .filter((slot) => entry.inSlots?.includes(slot.id))
                         .map((slot) => (
                           <Badge key={slot.id} variant="success">
-                            {gt("in {slot}", { slot: slot.name })}
+                            {gt`in ${{ slot: slot.name }}`}
                           </Badge>
                         ))}
                     </li>
@@ -1439,7 +1409,7 @@ function HandoffTab(
           ))}
         </Card>
       ) : null}
-      <Card title={gt("Step notes")}>
+      <Card title={gt`Step notes`}>
         {detail.stepNotes.length === 0 ? (
           <Muted>
             <T>None yet.</T>
@@ -1462,14 +1432,14 @@ function HandoffTab(
                     setOpen(next);
                   }}
                 >
-                  {open.has(note.step) ? gt("Hide") : gt("Open")}
+                  {open.has(note.step) ? gt`Hide` : gt`Open`}
                 </Button>
               </div>
               {open.has(note.step) ? (
                 <div className="rounded-md bg-muted/40 p-2">
                   {note.checkpointRef ? (
                     <p className="wrap-anywhere font-mono text-muted-foreground text-xs">
-                      {gt("T3 checkpoint {ref}", { ref: note.checkpointRef })}
+                      {gt`T3 checkpoint ${{ ref: note.checkpointRef }}`}
                     </p>
                   ) : null}
                   <Markdown text={note.text} environmentId={props.environmentId} />
@@ -1504,7 +1474,7 @@ function DecisionsTab(props: BoardTaskViewProps & { readonly detail: BoardTaskDe
           filed on its module or master task and stays mapped to the task where it came up.
         </T>
       </Muted>
-      <h3 className="font-medium text-sm">{gt("On this task ({count})", { count: own.length })}</h3>
+      <h3 className="font-medium text-sm">{gt`On this task (${{ count: own.length }})`}</h3>
       {own.length === 0 ? (
         <Muted>
           <T>None.</T>
@@ -1515,7 +1485,7 @@ function DecisionsTab(props: BoardTaskViewProps & { readonly detail: BoardTaskDe
       {up.length > 0 ? (
         <>
           <h3 className="font-medium text-sm">
-            {gt("Raised here, filed higher up ({count})", { count: up.length })}
+            {gt`Raised here, filed higher up (${{ count: up.length }})`}
           </h3>
           {up.map((d) => (
             <DecisionCard key={d.id} {...props} decision={d} />
@@ -1525,7 +1495,7 @@ function DecisionsTab(props: BoardTaskViewProps & { readonly detail: BoardTaskDe
       {inherited.length > 0 ? (
         <>
           <h3 className="font-medium text-sm">
-            {gt("From parent levels ({count})", { count: inherited.length })}
+            {gt`From parent levels (${{ count: inherited.length }})`}
           </h3>
           {inherited.map((d) => (
             <DecisionCard key={d.id} {...props} decision={d} />
@@ -1539,8 +1509,8 @@ function DecisionsTab(props: BoardTaskViewProps & { readonly detail: BoardTaskDe
             [
               owner.level,
               owner.id === task.id
-                ? gt("this task (L{level})", { level: owner.level })
-                : gt("{task} (L{level})", { task: owner.title, level: owner.level }),
+                ? gt`this task (L${{ level: owner.level }})`
+                : gt`${{ task: owner.title }} (L${{ level: owner.level }})`,
             ] as const,
         )}
       />
@@ -1582,23 +1552,19 @@ function DecisionCard(
         ) : null}
         <Badge variant="outline">
           {d.r !== null
-            ? gt("L{level} recommendation", { level: d.level })
-            : gt("L{level} decision", { level: d.level })}
+            ? gt`L${{ level: d.level }} recommendation`
+            : gt`L${{ level: d.level }} decision`}
         </Badge>
         <b className="min-w-48 flex-1 text-sm">{d.title}</b>
         <DecisionTypeSelect decisionId={d.id} type={d.type} />
         <Badge variant={d.status === "decided" ? "success" : "outline"}>
-          {d.status === "open"
-            ? gt("open")
-            : d.status === "decided"
-              ? gt("decided")
-              : gt("dropped")}
+          {d.status === "open" ? gt`open` : d.status === "decided" ? gt`decided` : gt`dropped`}
         </Badge>
       </div>
       <p className="text-muted-foreground text-xs">
         {d.filedOn.id !== task.id ? (
           <>
-            {gt("Filed on")}{" "}
+            {gt`Filed on`}{" "}
             <button
               type="button"
               className="hover:underline"
@@ -1611,7 +1577,7 @@ function DecisionCard(
         {d.raisedFrom !== null && d.raisedFrom.id !== d.filedOn.id ? (
           <>
             {d.filedOn.id !== task.id ? " · " : ""}
-            {gt("raised in")}{" "}
+            {gt`raised in`}{" "}
             <button
               type="button"
               className="hover:underline"
@@ -1624,11 +1590,11 @@ function DecisionCard(
         {" · "}
         {formatRelativeTimeLabel(iso(d.at))}
       </p>
-      {d.area ? <p className="text-xs">{gt("Area: {area}", { area: d.area })}</p> : null}
+      {d.area ? <p className="text-xs">{gt`Area: ${{ area: d.area }}`}</p> : null}
       {d.description ? <Markdown text={d.description} environmentId={props.environmentId} /> : null}
       {d.options ? (
         <>
-          <p className="font-medium text-xs">{gt("Options / recommendation:")}</p>
+          <p className="font-medium text-xs">{gt`Options / recommendation:`}</p>
           <Markdown text={d.options} environmentId={props.environmentId} />
         </>
       ) : null}
@@ -1643,29 +1609,23 @@ function DecisionCard(
       ) : null}
       {d.status !== "open" ? (
         <p className="rounded-md bg-muted/50 p-2 text-sm">
-          <b>{d.status === "decided" ? gt("Verdict") : gt("Dropped")}</b>
+          <b>{d.status === "decided" ? gt`Verdict` : gt`Dropped`}</b>
           {d.decidedAt !== null ? ` · ${formatRelativeTimeLabel(iso(d.decidedAt))}` : ""}:{" "}
-          {d.verdict || gt("no verdict recorded")}
+          {d.verdict || gt`no verdict recorded`}
         </p>
       ) : null}
       {d.implemented !== null ? (
         <div className="grid gap-0.5 rounded-md border p-2 text-xs">
-          <b>{gt("How implemented")}</b>
+          <b>{gt`How implemented`}</b>
           {d.implemented.problem ? (
-            <span>{gt("Problem: {text}", { text: d.implemented.problem })}</span>
+            <span>{gt`Problem: ${{ text: d.implemented.problem }}`}</span>
           ) : null}
           {d.implemented.approach ? (
-            <span>{gt("Approach: {text}", { text: d.implemented.approach })}</span>
+            <span>{gt`Approach: ${{ text: d.implemented.approach }}`}</span>
           ) : null}
-          {d.implemented.api ? (
-            <span>{gt("New API: {text}", { text: d.implemented.api })}</span>
-          ) : null}
-          {d.implemented.code ? (
-            <span>{gt("Code: {text}", { text: d.implemented.code })}</span>
-          ) : null}
-          {d.implemented.tests ? (
-            <span>{gt("Tests: {text}", { text: d.implemented.tests })}</span>
-          ) : null}
+          {d.implemented.api ? <span>{gt`New API: ${{ text: d.implemented.api }}`}</span> : null}
+          {d.implemented.code ? <span>{gt`Code: ${{ text: d.implemented.code }}`}</span> : null}
+          {d.implemented.tests ? <span>{gt`Tests: ${{ text: d.implemented.tests }}`}</span> : null}
         </div>
       ) : d.r !== null && d.status === "decided" ? (
         <ImplementedForm decisionId={d.id} />
@@ -1677,15 +1637,15 @@ function DecisionCard(
 }
 
 const LINK_LABELS = (gt: ReturnType<typeof useGT>): Record<BoardLinkGroup, string> => ({
-  blockingUs: gt("Blocking us"),
-  weBlock: gt("We block"),
-  fixedBy: gt("Fixed by"),
-  fixes: gt("Fixes"),
-  cameFrom: gt("Came from"),
-  spunOff: gt("Spun off from our work"),
-  replacedBy: gt("Replaced by"),
-  replaces: gt("Replaces"),
-  related: gt("Related"),
+  blockingUs: gt`Blocking us`,
+  weBlock: gt`We block`,
+  fixedBy: gt`Fixed by`,
+  fixes: gt`Fixes`,
+  cameFrom: gt`Came from`,
+  spunOff: gt`Spun off from our work`,
+  replacedBy: gt`Replaced by`,
+  replaces: gt`Replaces`,
+  related: gt`Related`,
 });
 
 function LinkedTasks(props: BoardTaskViewProps) {
@@ -1734,7 +1694,7 @@ function LinkedTasks(props: BoardTaskViewProps) {
                 <div key={`${link.ours?.id ?? ""}:${link.otherId}`} className="grid gap-0.5">
                   {link.other === null ? (
                     <span className="text-muted-foreground text-sm">
-                      {gt("{task} (archived or missing)", { task: link.otherId })}
+                      {gt`${{ task: link.otherId }} (archived or missing)`}
                     </span>
                   ) : (
                     <button
@@ -1794,7 +1754,7 @@ function SideColumn(
   const flags = flagsOf(index, task);
   return (
     <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
-      <Card title={gt("Last action")}>
+      <Card title={gt`Last action`}>
         {last === null ? (
           <Muted>
             <T>Nothing yet</T>
@@ -1819,7 +1779,7 @@ function SideColumn(
           </>
         )}
       </Card>
-      <Card title={gt("Workspace")}>
+      <Card title={gt`Workspace`}>
         {task.level < 3 ? (
           <WorkspaceControls workspaces={props.board.workspaces} owner={task.owner} />
         ) : null}
@@ -1830,18 +1790,18 @@ function SideColumn(
         ) : (
           <p className="text-sm">
             {holder.owner.state === "soft"
-              ? gt("🤝 ready to pick up · {workspace}", { workspace: holder.owner.label })
-              : gt("🏠 {workspace}", { workspace: holder.owner.label })}
+              ? gt`🤝 ready to pick up · ${{ workspace: holder.owner.label }}`
+              : gt`🏠 ${{ workspace: holder.owner.label }}`}
             {holder.id !== task.id ? (
               <span className="block text-muted-foreground text-xs">
-                {gt("via {task}", { task: holder.title })}
+                {gt`via ${{ task: holder.title }}`}
               </span>
             ) : null}
           </p>
         )}
       </Card>
       {flags.blockedBy.length > 0 ? (
-        <Card title={gt("Blocked by")} className="border-destructive/50">
+        <Card title={gt`Blocked by`} className="border-destructive/50">
           {flags.blockedBy.map((blocker) => (
             <button
               key={blocker.id}
@@ -1870,11 +1830,11 @@ function SideColumn(
           names={props.detail.aliases ?? []}
         />
       ) : null}
-      <Card title={gt("Linked tasks")}>
+      <Card title={gt`Linked tasks`}>
         <LinkedTasks {...props} />
       </Card>
       {props.detail !== null && props.detail.parents.length > 0 ? (
-        <Card title={gt("Parent context")}>
+        <Card title={gt`Parent context`}>
           {props.detail.parents.map((parent) => (
             <div key={parent.id} className="grid gap-0.5">
               <button
@@ -1888,7 +1848,7 @@ function SideColumn(
                 {parent.title}
               </button>
               <span className="text-muted-foreground text-xs">
-                {parent.objective || gt("No handoff yet")}
+                {parent.objective || gt`No handoff yet`}
               </span>
             </div>
           ))}
@@ -1900,15 +1860,15 @@ function SideColumn(
           className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-start text-sm"
           onClick={() => props.onTab("decisions")}
         >
-          <b>{gt("{count} open decisions", { count: openDecisions })}</b>
+          <b>{gt`${{ count: openDecisions }} open decisions`}</b>
           <span className="ms-1 text-muted-foreground text-xs">
             <T>(see the Decisions tab)</T>
           </span>
         </button>
       ) : null}
-      <Card title={gt("Important")}>
-        <ItemList task={task} kind="mandatory" label={gt("Mandatory")} />
-        <ItemList task={task} kind="todo" label={gt("To do")} />
+      <Card title={gt`Important`}>
+        <ItemList task={task} kind="mandatory" label={gt`Mandatory`} />
+        <ItemList task={task} kind="todo" label={gt`To do`} />
         <ItemAdder taskId={task.id} />
       </Card>
     </aside>
@@ -1921,7 +1881,7 @@ function BugsCard(props: BoardTaskViewProps) {
   const fixes = openFixesOf(props.index, props.task);
   if (props.task.status !== "done" && fixes.length === 0) return null;
   return (
-    <Card title={gt("Bugs")}>
+    <Card title={gt`Bugs`}>
       {fixes.length === 0 ? (
         <Muted>
           <T>No open fixes.</T>
@@ -1940,8 +1900,8 @@ function BugsCard(props: BoardTaskViewProps) {
       )}
       {canEdit && props.task.status === "done" ? (
         <AddRow
-          button={gt("Report a bug")}
-          placeholder={gt("Fix task title")}
+          button={gt`Report a bug`}
+          placeholder={gt`Fix task title`}
           onAdd={(title) => edit({ op: "reportBug", title })}
         />
       ) : null}
@@ -1987,18 +1947,18 @@ function BuildCard(props: BoardTaskViewProps) {
   if (slots.length === 0 && landedIn === null && foundIn === null && !(task.bug && canEdit))
     return null;
   return (
-    <Card title={gt("Builds")}>
+    <Card title={gt`Builds`}>
       {landedIn !== null ? (
-        <p className="text-sm">{gt("Landed in {version}", { version: landedIn })}</p>
+        <p className="text-sm">{gt`Landed in ${{ version: landedIn }}`}</p>
       ) : null}
       {foundIn !== null ? (
         <div className="flex items-center gap-2 text-sm">
-          <span className="min-w-0 flex-1">{gt("Found in {version}", { version: foundIn })}</span>
+          <span className="min-w-0 flex-1">{gt`Found in ${{ version: foundIn }}`}</span>
           {canEdit ? (
             <Button
               variant="ghost-muted"
               size="icon-xs"
-              aria-label={gt("Remove")}
+              aria-label={gt`Remove`}
               onClick={() => void edit({ op: "setBuild", foundIn: "" })}
             >
               <XIcon />
@@ -2007,8 +1967,8 @@ function BuildCard(props: BoardTaskViewProps) {
         </div>
       ) : task.bug ? (
         <AddRow
-          button={gt("Add")}
-          placeholder={gt("Build the bug was found in")}
+          button={gt`Add`}
+          placeholder={gt`Build the bug was found in`}
           onAdd={(version) => edit({ op: "setBuild", foundIn: version })}
         />
       ) : null}
@@ -2018,7 +1978,7 @@ function BuildCard(props: BoardTaskViewProps) {
             {slot.name}
           </Badge>
           <span className="wrap-anywhere min-w-0">
-            {slot.version || gt("empty")}
+            {slot.version || gt`empty`}
             {slot.ref ? (
               <span className="ms-1 font-mono text-muted-foreground text-xs">@ {slot.ref}</span>
             ) : null}
@@ -2055,10 +2015,10 @@ function MergeCard(props: BoardTaskViewProps) {
   const inherited = parent?.merge ?? board.merge ?? null;
   const said = (value: NonNullable<typeof inherited>) =>
     value.mode === "request"
-      ? gt("Review first, into {branch}", { branch: value.target })
-      : gt("Merge directly to {branch}", { branch: value.target });
+      ? gt`Review first, into ${{ branch: value.target }}`
+      : gt`Merge directly to ${{ branch: value.target }}`;
   return (
-    <Card title={gt("Merging")}>
+    <Card title={gt`Merging`}>
       {merge === null ? (
         <Muted>
           <T>No merge mode set on the board.</T>
@@ -2068,10 +2028,10 @@ function MergeCard(props: BoardTaskViewProps) {
           {said(merge)}
           <span className="ms-1 text-muted-foreground text-xs">
             {own
-              ? gt("· set here")
+              ? gt`· set here`
               : merge.from
-                ? gt("· from {task}", { task: merge.from.title })
-                : gt("· the board's mode")}
+                ? gt`· from ${{ task: merge.from.title }}`
+                : gt`· the board's mode`}
           </span>
         </p>
       )}
@@ -2079,9 +2039,7 @@ function MergeCard(props: BoardTaskViewProps) {
         <MergeModeForm
           key={`${merge?.mode}:${merge?.target}:${own}`}
           value={own && merge ? { mode: merge.mode, target: merge.target } : null}
-          unset={
-            inherited ? gt("Follow: {mode}", { mode: said(inherited) }) : gt("Follow the board")
-          }
+          unset={inherited ? gt`Follow: ${{ mode: said(inherited) }}` : gt`Follow the board`}
           suggested={inherited?.target ?? "main"}
           onSave={(next) => edit({ op: "setMerge", merge: next })}
         />
@@ -2094,13 +2052,13 @@ function MergeCard(props: BoardTaskViewProps) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            {gt("Merge request ↗")}
+            {gt`Merge request ↗`}
           </a>
           {canEdit && holder ? (
             <Button
               variant="ghost-muted"
               size="icon-xs"
-              aria-label={gt("Remove")}
+              aria-label={gt`Remove`}
               onClick={() => void edit({ op: "setMergeRequest", url: "" }, holder.id)}
             >
               <XIcon />
@@ -2109,8 +2067,8 @@ function MergeCard(props: BoardTaskViewProps) {
         </div>
       ) : merge?.mode === "request" && holder ? (
         <AddRow
-          button={gt("Add")}
-          placeholder={gt("Merge request link")}
+          button={gt`Add`}
+          placeholder={gt`Merge request link`}
           onAdd={(url) => edit({ op: "setMergeRequest", url }, holder.id)}
         />
       ) : null}
@@ -2124,7 +2082,7 @@ function ServicesCard(props: BoardTaskViewProps) {
   const { canEdit, edit } = useBoardEdit();
   const untagged = board.services.filter((service) => !task.services.includes(service.id));
   return (
-    <Card title={gt("Services")}>
+    <Card title={gt`Services`}>
       {tagsOf(task).length === 0 ? (
         <Muted>
           <T>No service tags yet: added when a thread edits files in a service's folder.</T>
@@ -2137,7 +2095,7 @@ function ServicesCard(props: BoardTaskViewProps) {
               {canEdit && task.services.includes(id) ? (
                 <button
                   type="button"
-                  aria-label={gt("Remove tag {service}", { service: props.serviceName(id) })}
+                  aria-label={gt`Remove tag ${{ service: props.serviceName(id) }}`}
                   onClick={() =>
                     void edit({ op: "update", services: task.services.filter((s) => s !== id) })
                   }
@@ -2183,14 +2141,14 @@ function InstructionsCard(props: { readonly instructions: string }) {
   if (!canEdit && props.instructions === "") return null;
   const length = text.trim().length;
   return (
-    <Card title={gt("Instructions")}>
+    <Card title={gt`Instructions`}>
       {canEdit ? (
         <>
           <p className="text-muted-foreground text-xs">
             <T>Every thread under this item follows these, each turn, with Board Mode on.</T>
           </p>
           <Textarea
-            aria-label={gt("Instructions")}
+            aria-label={gt`Instructions`}
             className="min-h-24"
             maxLength={INSTRUCTIONS_CHARS}
             value={text}
@@ -2205,11 +2163,7 @@ function InstructionsCard(props: { readonly instructions: string }) {
               <T>Save instructions</T>
             </Button>
             <span className="text-muted-foreground text-xs tabular-nums">
-              {gt("{count} / {max} characters · about {tokens} tokens a turn", {
-                count: length,
-                max: INSTRUCTIONS_CHARS,
-                tokens: Math.ceil(length / 4),
-              })}
+              {gt`${{ count: length }} / ${{ max: INSTRUCTIONS_CHARS }} characters · about ${{ tokens: Math.ceil(length / 4) }} tokens a turn`}
             </span>
           </div>
         </>
@@ -2250,28 +2204,28 @@ function SearchWordsCard(props: {
     </div>
   );
   return (
-    <Card title={gt("Search words")}>
+    <Card title={gt`Search words`}>
       {props.keywords.length > 0
         ? words(
             props.keywords,
             (keyword) => void edit({ op: "removeKeyword", keyword }),
-            (name) => gt("Remove keyword {name}", { name }),
+            (name) => gt`Remove keyword ${{ name }}`,
           )
         : null}
       {canEdit ? (
         <AddRow
-          button={gt("Add keyword")}
-          placeholder={gt("A word its title lacks, e.g. mtls")}
+          button={gt`Add keyword`}
+          placeholder={gt`A word its title lacks, e.g. mtls`}
           onAdd={(keyword) => edit({ op: "addKeyword", keyword })}
         />
       ) : null}
       {props.names.length > 0 ? (
         <div className="grid gap-0.5">
-          <h4 className="font-medium text-muted-foreground text-xs">{gt("Other names")}</h4>
+          <h4 className="font-medium text-muted-foreground text-xs">{gt`Other names`}</h4>
           {words(
             props.names,
             (alias) => void edit({ op: "removeAlias", alias }),
-            (name) => gt("Remove other name {name}", { name }),
+            (name) => gt`Remove other name ${{ name }}`,
           )}
         </div>
       ) : null}

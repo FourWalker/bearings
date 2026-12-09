@@ -64,24 +64,24 @@ export function BoardBriefingCard(props: {
   };
 
   const meta = busy
-    ? gt("Generating…")
+    ? gt`Generating…`
     : data?.at != null
       ? data.model
-        ? gt("{time} · {model}", { time: when(data.at), model: modelName(data.model) })
+        ? gt`${{ time: when(data.at) }} · ${{ model: modelName(data.model) }}`
         : when(data.at)
       : null;
 
   return (
     <Card
-      title={gt("Tack briefing")}
+      title={gt`Tack briefing`}
       actions={
         <span className="flex items-center gap-1.5 font-normal normal-case tracking-normal">
           {meta === null ? null : <span className="text-muted-foreground text-xs">{meta}</span>}
           {data !== null && data.changes > 0 && !busy ? (
             <Badge variant="warning">
               {data.changes === 1
-                ? gt("1 change since")
-                : gt("{count} changes since", { count: data.changes })}
+                ? gt`1 change since`
+                : gt`${{ count: data.changes }} changes since`}
             </Badge>
           ) : null}
           {canRefresh ? (
@@ -92,7 +92,7 @@ export function BoardBriefingCard(props: {
               onClick={() => void refresh()}
             >
               <RefreshCwIcon />
-              {gt("Refresh briefing")}
+              {gt`Refresh briefing`}
             </Button>
           ) : null}
         </span>
@@ -105,7 +105,7 @@ export function BoardBriefingCard(props: {
           <Skeleton className="h-10" />
         )
       ) : data.text === null ? (
-        <Muted>{busy ? gt("Tack is writing the first briefing.") : gt("No briefing yet.")}</Muted>
+        <Muted>{busy ? gt`Tack is writing the first briefing.` : gt`No briefing yet.`}</Muted>
       ) : (
         <p className={cn("max-w-[75ch] text-sm", busy && "opacity-50")}>
           {briefingSegments(data.text).map((segment) =>
@@ -119,20 +119,13 @@ export function BoardBriefingCard(props: {
       )}
       {data?.failed != null && !busy ? (
         <p className="text-destructive text-xs">
-          {gt("The last run failed {time}: {detail}", {
-            time: when(data.failed.at),
-            detail: data.failed.detail,
-          })}
+          {gt`The last run failed ${{ time: when(data.failed.at) }}: ${{ detail: data.failed.detail }}`}
         </p>
       ) : null}
       <p className="text-muted-foreground text-xs">
         {data?.daily === false
-          ? gt(
-              "Written only when you refresh it; the daily run is off in Board Settings. The rest of this page is live and does not wait for it.",
-            )
-          : gt(
-              "Written once a day when the board first opens. The rest of this page is live and does not wait for it.",
-            )}
+          ? gt`Written only when you refresh it; the daily run is off in Board Settings. The rest of this page is live and does not wait for it.`
+          : gt`Written once a day when the board first opens. The rest of this page is live and does not wait for it.`}
       </p>
     </Card>
   );

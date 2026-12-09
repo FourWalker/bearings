@@ -37,7 +37,7 @@ export function BoardSettingsButton(props: {
         data-board-settings
         variant="ghost-muted"
         size="icon-sm"
-        aria-label={gt("Board settings")}
+        aria-label={gt`Board settings`}
         onClick={() => setOpen(true)}
       >
         <SettingsIcon />
@@ -75,7 +75,7 @@ function SettingsBody(props: {
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: gt("Could not save the board settings"),
+        title: gt`Could not save the board settings`,
         description: formatEnvironmentQueryError(result.cause),
       });
       return false;
@@ -104,14 +104,14 @@ function SettingsBody(props: {
         save={save}
       />
       <ServicesSection settings={settings} save={save} />
-      <Section title={gt("Project rules")}>
+      <Section title={gt`Project rules`}>
         <RulesEditor settings={settings} save={save} />
       </Section>
-      <Section title={gt("Board Mode")}>
+      <Section title={gt`Board Mode`}>
         <label className="flex items-center gap-3 text-sm">
           <Switch
             checked={settings.boardMode}
-            aria-label={gt("Board Mode")}
+            aria-label={gt`Board Mode`}
             onCheckedChange={(checked) => void save({ op: "setBoardMode", on: Boolean(checked) })}
           />
           <span className="text-muted-foreground">
@@ -122,11 +122,11 @@ function SettingsBody(props: {
           </span>
         </label>
       </Section>
-      <Section title={gt("Tack briefing")}>
+      <Section title={gt`Tack briefing`}>
         <label className="flex items-center gap-3 text-sm">
           <Switch
             checked={settings.dailyBriefing !== false}
-            aria-label={gt("Generate the Tack briefing once a day")}
+            aria-label={gt`Generate the Tack briefing once a day`}
             onCheckedChange={(checked) =>
               void save({ op: "setDailyBriefing", on: Boolean(checked) })
             }
@@ -139,10 +139,10 @@ function SettingsBody(props: {
           </span>
         </label>
       </Section>
-      <Section title={gt("Merging finished work")}>
+      <Section title={gt`Merging finished work`}>
         <MergeModeForm
           value={settings.merge ?? null}
-          unset={gt("Not set")}
+          unset={gt`Not set`}
           suggested="main"
           onSave={(merge) => save({ op: "setMerge", merge })}
         />
@@ -181,7 +181,7 @@ function NameSection(props: { readonly settings: BoardSettings; readonly save: S
   const gt = useGT();
   const [name, setName] = useState(props.settings.name);
   return (
-    <Section title={gt("Name")}>
+    <Section title={gt`Name`}>
       <form
         className="flex gap-2"
         onSubmit={(event) => {
@@ -191,7 +191,7 @@ function NameSection(props: { readonly settings: BoardSettings; readonly save: S
       >
         <Input
           size="sm"
-          aria-label={gt("Board name")}
+          aria-label={gt`Board name`}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -218,7 +218,7 @@ function HiddenBranchesSection(props: { readonly settings: BoardSettings; readon
   const [text, setText] = useState(saved);
   const same = branchList(text).join(", ") === saved;
   return (
-    <Section title={gt("Hidden branches")}>
+    <Section title={gt`Hidden branches`}>
       <form
         className="flex gap-2"
         onSubmit={(event) => {
@@ -228,7 +228,7 @@ function HiddenBranchesSection(props: { readonly settings: BoardSettings; readon
       >
         <Input
           size="sm"
-          aria-label={gt("Hidden branches")}
+          aria-label={gt`Hidden branches`}
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
@@ -261,7 +261,7 @@ function WorkspacesSection(props: {
   );
   const free = (candidates.data ?? []).filter((candidate) => candidate.board === null);
   return (
-    <Section title={gt("Workspaces")}>
+    <Section title={gt`Workspaces`}>
       <p className="text-muted-foreground text-xs">
         <T>
           Each copy of the project this board spans. A thread in any of these folders reports to
@@ -275,7 +275,7 @@ function WorkspacesSection(props: {
         >
           <Input
             size="sm"
-            aria-label={gt("Workspace label")}
+            aria-label={gt`Workspace label`}
             defaultValue={root.label}
             onBlur={(event) => {
               const next = event.target.value.trim();
@@ -306,7 +306,7 @@ function WorkspacesSection(props: {
             <Button
               variant="ghost-muted"
               size="icon-xs"
-              aria-label={gt("Remove workspace {label}", { label: root.label })}
+              aria-label={gt`Remove workspace ${{ label: root.label }}`}
               onClick={() => void props.save({ op: "removeRoot", path: root.path })}
             >
               <XIcon />
@@ -332,7 +332,7 @@ function WorkspacesSection(props: {
               <Button
                 variant="outline"
                 size="xs"
-                aria-label={gt("Add workspace {label}", { label: candidate.title })}
+                aria-label={gt`Add workspace ${{ label: candidate.title }}`}
                 onClick={() =>
                   void props
                     .save({ op: "addRoot", path: candidate.path, label: candidate.title })
@@ -360,16 +360,16 @@ function WorkspacesSection(props: {
       >
         <Input
           size="sm"
-          placeholder={gt("Folder on this machine")}
-          aria-label={gt("Folder on this machine")}
+          placeholder={gt`Folder on this machine`}
+          aria-label={gt`Folder on this machine`}
           spellCheck={false}
           value={path}
           onChange={(event) => setPath(event.target.value)}
         />
         <Input
           size="sm"
-          placeholder={gt("Label (optional)")}
-          aria-label={gt("Label (optional)")}
+          placeholder={gt`Label (optional)`}
+          aria-label={gt`Label (optional)`}
           value={label}
           onChange={(event) => setLabel(event.target.value)}
         />
@@ -393,7 +393,7 @@ function ServicesSection(props: { readonly settings: BoardSettings; readonly sav
       props.settings.services.map((s) => ({ id: s.id, name: s.name, match: s.match.join(", ") })),
     );
   return (
-    <Section title={gt("Services")}>
+    <Section title={gt`Services`}>
       <p className="text-muted-foreground text-xs">
         <T>
           A thread that edits files under a service's folders tags its task with that service.
@@ -404,8 +404,8 @@ function ServicesSection(props: { readonly settings: BoardSettings; readonly sav
         <div key={row.id || `new-${i}`} className="flex items-center gap-2">
           <Input
             size="sm"
-            placeholder={gt("Service name")}
-            aria-label={gt("Service name")}
+            placeholder={gt`Service name`}
+            aria-label={gt`Service name`}
             value={row.name}
             onChange={(event) =>
               setRows(rows.map((r, j) => (j === i ? { ...r, name: event.target.value } : r)))
@@ -413,8 +413,8 @@ function ServicesSection(props: { readonly settings: BoardSettings; readonly sav
           />
           <Input
             size="sm"
-            placeholder={gt("Folders, e.g. BE/invoice-service")}
-            aria-label={gt("Service folders")}
+            placeholder={gt`Folders, e.g. BE/invoice-service`}
+            aria-label={gt`Service folders`}
             spellCheck={false}
             value={row.match}
             onChange={(event) =>
@@ -424,7 +424,7 @@ function ServicesSection(props: { readonly settings: BoardSettings; readonly sav
           <Button
             variant="ghost-muted"
             size="icon-xs"
-            aria-label={gt("Remove service")}
+            aria-label={gt`Remove service`}
             onClick={() => setRows(rows.filter((_, j) => j !== i))}
           >
             <XIcon />
@@ -470,7 +470,7 @@ function RulesEditor(props: { readonly settings: BoardSettings; readonly save: S
         <T>Rules every thread on this board follows, added to its context with Board Mode on.</T>
       </p>
       <Textarea
-        aria-label={gt("Project rules")}
+        aria-label={gt`Project rules`}
         className="min-h-32"
         value={rules}
         onChange={(event) => setRules(event.target.value)}
@@ -497,7 +497,7 @@ function SlotsSection(props: { readonly settings: BoardSettings; readonly save: 
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
   return (
-    <Section title={gt("Builds and slots")}>
+    <Section title={gt`Builds and slots`}>
       <p className="text-muted-foreground text-xs">
         <T>
           A slot is a named place a build lives, such as your install or a demo server. Give the
@@ -518,7 +518,7 @@ function SlotsSection(props: { readonly settings: BoardSettings; readonly save: 
               setNote(entry.note);
             }}
           >
-            {entry.version || gt("empty")}
+            {entry.version || gt`empty`}
             {entry.ref ? (
               <span className="ms-1 font-mono text-muted-foreground text-xs">@ {entry.ref}</span>
             ) : null}
@@ -529,7 +529,7 @@ function SlotsSection(props: { readonly settings: BoardSettings; readonly save: 
           <Button
             variant="ghost-muted"
             size="icon-xs"
-            aria-label={gt("Remove slot")}
+            aria-label={gt`Remove slot`}
             onClick={() => void props.save({ op: "removeSlot", id: entry.id })}
           >
             <XIcon />
@@ -559,30 +559,30 @@ function SlotsSection(props: { readonly settings: BoardSettings; readonly save: 
       >
         <Input
           size="sm"
-          placeholder={gt("Slot name")}
-          aria-label={gt("Slot name")}
+          placeholder={gt`Slot name`}
+          aria-label={gt`Slot name`}
           value={slot}
           onChange={(event) => setSlot(event.target.value)}
         />
         <Input
           size="sm"
-          placeholder={gt("Build version")}
-          aria-label={gt("Build version")}
+          placeholder={gt`Build version`}
+          aria-label={gt`Build version`}
           value={version}
           onChange={(event) => setVersion(event.target.value)}
         />
         <Input
           size="sm"
-          placeholder={gt("Commit (optional)")}
-          aria-label={gt("Commit (optional)")}
+          placeholder={gt`Commit (optional)`}
+          aria-label={gt`Commit (optional)`}
           spellCheck={false}
           value={ref}
           onChange={(event) => setRef(event.target.value)}
         />
         <Input
           size="sm"
-          placeholder={gt("Note")}
-          aria-label={gt("Note")}
+          placeholder={gt`Note`}
+          aria-label={gt`Note`}
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
@@ -601,7 +601,7 @@ function RegistersSection(props: { readonly settings: BoardSettings; readonly sa
   const [rows, setRows] = useState(props.settings.registers.map((r) => ({ ...r })));
   const changed = JSON.stringify(rows) !== JSON.stringify(props.settings.registers);
   return (
-    <Section title={gt("Existing registers")}>
+    <Section title={gt`Existing registers`}>
       <p className="text-muted-foreground text-xs">
         <T>
           Topics with their own recommendations register elsewhere; recommendations on them keep the
@@ -612,8 +612,8 @@ function RegistersSection(props: { readonly settings: BoardSettings; readonly sa
         <div key={row.id || `new-${i}`} className="flex items-center gap-2">
           <Input
             size="sm"
-            placeholder={gt("Topic")}
-            aria-label={gt("Register topic")}
+            placeholder={gt`Topic`}
+            aria-label={gt`Register topic`}
             value={row.topic}
             onChange={(event) =>
               setRows(rows.map((r, j) => (j === i ? { ...r, topic: event.target.value } : r)))
@@ -621,8 +621,8 @@ function RegistersSection(props: { readonly settings: BoardSettings; readonly sa
           />
           <Input
             size="sm"
-            placeholder={gt("Register URL")}
-            aria-label={gt("Register URL")}
+            placeholder={gt`Register URL`}
+            aria-label={gt`Register URL`}
             spellCheck={false}
             value={row.url}
             onChange={(event) =>
@@ -632,7 +632,7 @@ function RegistersSection(props: { readonly settings: BoardSettings; readonly sa
           <Button
             variant="ghost-muted"
             size="icon-xs"
-            aria-label={gt("Remove register")}
+            aria-label={gt`Remove register`}
             onClick={() => setRows(rows.filter((_, j) => j !== i))}
           >
             <XIcon />

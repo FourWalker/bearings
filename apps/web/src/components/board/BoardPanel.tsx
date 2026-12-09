@@ -45,7 +45,7 @@ export function BoardPanel(props: {
       >
         <BoardDotMark dot={attention.kind} />
         <span className="grid min-w-0 flex-1">
-          <span className="truncate">{task?.title ?? (chat.title || gt("New chat"))}</span>
+          <span className="truncate">{task?.title ?? (chat.title || gt`New chat`)}</span>
           {task !== null && chat.title ? (
             <span className="truncate text-muted-foreground text-xs">{chat.title}</span>
           ) : null}
@@ -53,10 +53,10 @@ export function BoardPanel(props: {
         <span className="shrink-0 text-muted-foreground text-xs">
           {attention.kind === "needs"
             ? attention.why === "approval"
-              ? gt("approval")
-              : gt("question")
+              ? gt`approval`
+              : gt`question`
             : attention.kind === "stopped"
-              ? gt("stopped")
+              ? gt`stopped`
               : chat.workspaceLabel}
         </span>
       </button>
@@ -74,7 +74,7 @@ export function BoardPanel(props: {
           <T context="subheading of the board's summary panel">Where things stand</T>
         </span>
       </div>
-      <PanelSection title={gt("Needs you")} count={panel.needsYou.length}>
+      <PanelSection title={gt`Needs you`} count={panel.needsYou.length}>
         {panel.needsYou.length === 0 ? (
           <PanelNone>
             <T>None</T>
@@ -85,7 +85,7 @@ export function BoardPanel(props: {
       </PanelSection>
       {panel.finished.length > 0 ? (
         <PanelSection
-          title={gt("Finished, not seen")}
+          title={gt`Finished, not seen`}
           count={panel.finished.length}
           action={
             <button
@@ -94,7 +94,7 @@ export function BoardPanel(props: {
               className="ms-auto me-2 font-normal normal-case tracking-normal hover:text-foreground hover:underline"
               onClick={props.onSeenAll}
             >
-              {gt("Mark all seen")}
+              {gt`Mark all seen`}
             </button>
           }
         >
@@ -102,15 +102,15 @@ export function BoardPanel(props: {
         </PanelSection>
       ) : null}
       {props.goals.length > 0 ? (
-        <PanelSection title={gt("Goals")} count={props.goals.length}>
+        <PanelSection title={gt`Goals`} count={props.goals.length}>
           {props.goals.map(({ goal, done, total, open, standing }) => (
             <div key={goal.id} data-board-panel-goal={goal.status} className="grid gap-0.5">
               <div className="px-2 pt-1 text-sm">
                 <span className="font-medium">🎯 {goal.title}</span>
                 <span className="block text-muted-foreground text-xs">
-                  {gt("{done}/{total} done", { done, total })}
+                  {gt`${{ done }}/${{ total }} done`}
                   {" · "}
-                  {goal.mode === "auto" ? gt("Auto mode") : gt("Ask mode")}
+                  {goal.mode === "auto" ? gt`Auto mode` : gt`Ask mode`}
                   {" · "}
                   <span
                     data-board-goal-standing={standing.kind}
@@ -130,7 +130,7 @@ export function BoardPanel(props: {
                   tone="todo"
                   onClick={() => props.onOpenTask(task)}
                   text={task.title}
-                  detail={task.lastAction?.text ?? gt("Not started")}
+                  detail={task.lastAction?.text ?? gt`Not started`}
                 />
               ))}
               {goal.decisions.map((decision) => (
@@ -139,9 +139,9 @@ export function BoardPanel(props: {
                   {decision.title}
                   <span className="block text-muted-foreground">
                     {decision.settled === ""
-                      ? gt("Waiting for your answer")
+                      ? gt`Waiting for your answer`
                       : decision.by === "model"
-                        ? gt("{settled} · settled by the model", { settled: decision.settled })
+                        ? gt`${{ settled: decision.settled }} · settled by the model`
                         : decision.settled}
                   </span>
                 </p>
@@ -151,37 +151,37 @@ export function BoardPanel(props: {
         </PanelSection>
       ) : null}
       {panel.blocked.length > 0 ? (
-        <PanelSection title={gt("Blocked")} count={panel.blocked.length} tone="blocked">
+        <PanelSection title={gt`Blocked`} count={panel.blocked.length} tone="blocked">
           {panel.blocked.map(({ task, by }) => (
             <PanelRow
               key={task.id}
               tone="mandatory"
               onClick={() => props.onOpenTask(task)}
               text={`⛔ ${task.title}`}
-              detail={gt("by {tasks}", { tasks: by })}
+              detail={gt`by ${{ tasks: by }}`}
             />
           ))}
         </PanelSection>
       ) : null}
       <EntrySection
-        title={gt("Mandatory")}
+        title={gt`Mandatory`}
         tone="mandatory"
         entries={panel.mandatory}
         onOpenTask={props.onOpenTask}
       />
       <EntrySection
-        title={gt("Open decisions")}
+        title={gt`Open decisions`}
         tone="decision"
         entries={panel.decisions}
         onOpenTask={props.onOpenTask}
       />
       <EntrySection
-        title={gt("To do")}
+        title={gt`To do`}
         tone="todo"
         entries={panel.todo}
         onOpenTask={props.onOpenTask}
       />
-      <PanelSection title={gt("Unlinked chats")} count={panel.unlinked.length}>
+      <PanelSection title={gt`Unlinked chats`} count={panel.unlinked.length}>
         {panel.unlinked.length === 0 ? (
           <PanelNone tidy>
             <T>Every open chat is on a task.</T>
@@ -201,7 +201,7 @@ export function BoardPanel(props: {
                   chat.live === "working" ? "working" : "idle",
                 )}
               />
-              <span className="min-w-0 flex-1 truncate">{chat.title || gt("New chat")}</span>
+              <span className="min-w-0 flex-1 truncate">{chat.title || gt`New chat`}</span>
               <span className="text-muted-foreground text-xs">
                 {chat.provider ?? chat.workspaceLabel}
               </span>
@@ -238,10 +238,7 @@ function EntrySection(props: {
             text={entry.text}
             detail={
               entry.raisedIn !== undefined && entry.raisedIn !== entry.task.title
-                ? gt("{task} · raised in {where}", {
-                    task: entry.task.title,
-                    where: entry.raisedIn,
-                  })
+                ? gt`${{ task: entry.task.title }} · raised in ${{ where: entry.raisedIn }}`
                 : entry.task.title
             }
           />

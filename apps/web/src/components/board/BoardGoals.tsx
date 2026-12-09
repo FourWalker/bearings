@@ -88,7 +88,7 @@ export function BoardGoals(props: {
   const failed = (description: string) =>
     toastManager.add({
       type: "error",
-      title: gt("The Goal's thread was not reached"),
+      title: gt`The Goal's thread was not reached`,
       description,
     });
 
@@ -121,7 +121,7 @@ export function BoardGoals(props: {
     }
     toastManager.add({
       type: "error",
-      title: gt("The Goal could not be changed"),
+      title: gt`The Goal could not be changed`,
       description: formatEnvironmentQueryError(result.cause),
     });
     return false;
@@ -172,7 +172,7 @@ export function BoardGoals(props: {
     const shell =
       threadId === null ? null : readThreadShell(scopeThreadRef(environmentId, threadId));
     if (threadId === null || shell === null) {
-      failed(gt("No thread on this server has run this Goal. Resume it from a thread."));
+      failed(gt`No thread on this server has run this Goal. Resume it from a thread.`);
       return false;
     }
     const createdAt = nowIso();
@@ -187,7 +187,7 @@ export function BoardGoals(props: {
       },
     });
     if (result._tag === "Failure") {
-      failed(gt("The message could not be sent."));
+      failed(gt`The message could not be sent.`);
       return false;
     }
     props.onChanged();
@@ -197,7 +197,7 @@ export function BoardGoals(props: {
   const launch = async (input: GoalLaunchInput) => {
     const modelSelection = boardThreadModelSelection(environmentId, input.projectId);
     if (modelSelection === null) {
-      failed(gt("No model is set up for this project."));
+      failed(gt`No model is set up for this project.`);
       return false;
     }
     const createdAt = nowIso();
@@ -223,7 +223,7 @@ export function BoardGoals(props: {
         bootstrap: {
           createThread: {
             projectId: input.projectId,
-            title: gt("Goal · {title}", { title: input.title }),
+            title: gt`Goal · ${{ title: input.title }}`,
             modelSelection,
             ...modes,
             branch: null,
@@ -235,10 +235,10 @@ export function BoardGoals(props: {
       },
     });
     if (result._tag === "Failure") {
-      failed(gt("The message could not be sent."));
+      failed(gt`The message could not be sent.`);
       return false;
     }
-    toastManager.add({ type: "success", title: gt("Goal thread started") });
+    toastManager.add({ type: "success", title: gt`Goal thread started` });
     setDraft(input.discuss ? { threadId, title: input.title } : null);
     props.onChanged();
     return true;
@@ -255,20 +255,20 @@ export function BoardGoals(props: {
           <header className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 flex-1">
               <span className="font-medium">
-                {gt("Before the Goal starts · {title}", { title: draft.title })}
+                {gt`Before the Goal starts · ${{ title: draft.title }}`}
               </span>
               <span className="block text-muted-foreground text-xs">
-                {gt("The thread has read the tasks. Clarify what you need, then start.")}
+                {gt`The thread has read the tasks. Clarify what you need, then start.`}
               </span>
             </span>
             <Button
               size="sm"
               onClick={() => void tellThread(ThreadId.make(draft.threadId), GOAL_GO_PROMPT)}
             >
-              {gt("Start now")}
+              {gt`Start now`}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
-              {gt("Dismiss")}
+              {gt`Dismiss`}
             </Button>
           </header>
           <GoalChat
@@ -279,9 +279,9 @@ export function BoardGoals(props: {
         </section>
       ) : null}
       <section className="grid gap-3">
-        <SectionHeading title={gt("Running and paused")} count={board.goals.length} />
+        <SectionHeading title={gt`Running and paused`} count={board.goals.length} />
         {board.goals.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{gt("No Goal is open on this board.")}</p>
+          <p className="text-muted-foreground text-sm">{gt`No Goal is open on this board.`}</p>
         ) : (
           board.goals.map((goal) => (
             <GoalCard
@@ -300,9 +300,9 @@ export function BoardGoals(props: {
         )}
       </section>
       <section className="grid gap-3">
-        <SectionHeading title={gt("Finished")} count={board.finishedGoals.length} />
+        <SectionHeading title={gt`Finished`} count={board.finishedGoals.length} />
         {board.finishedGoals.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{gt("No Goal has finished yet.")}</p>
+          <p className="text-muted-foreground text-sm">{gt`No Goal has finished yet.`}</p>
         ) : (
           board.finishedGoals.map((goal) => (
             <GoalCard
@@ -380,10 +380,10 @@ function GoalLaunch(props: {
 
   return (
     <section data-board-goal-launch className="grid gap-3 rounded-xl border bg-card/40 p-4">
-      <SectionHeading title={gt("Start a Goal")} />
+      <SectionHeading title={gt`Start a Goal`} />
       {rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          {gt("Every open task is done or already in a Goal.")}
+          {gt`Every open task is done or already in a Goal.`}
         </p>
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @3xl/board:grid-cols-2">
@@ -406,16 +406,14 @@ function GoalLaunch(props: {
                   }
                 />
                 <span className="min-w-0 flex-1 truncate">{task.title}</span>
-                <span className="text-muted-foreground text-xs">
-                  {gt("{count} open", { count: open })}
-                </span>
+                <span className="text-muted-foreground text-xs">{gt`${{ count: open }} open`}</span>
               </label>
             ))}
           </div>
           <div className="grid content-start gap-3">
             {preview.length === 0 ? (
               <p className="text-muted-foreground text-sm">
-                {gt("Pick a feature or modules to see the order of work.")}
+                {gt`Pick a feature or modules to see the order of work.`}
               </p>
             ) : (
               <ol className="grid max-h-56 gap-2 overflow-y-auto text-sm">
@@ -435,18 +433,18 @@ function GoalLaunch(props: {
             )}
             <div className="flex flex-wrap items-center gap-2">
               <ToggleGroup
-                aria-label={gt("Goal mode")}
+                aria-label={gt`Goal mode`}
                 value={[mode]}
                 onValueChange={(next) => {
                   if (next[0] === "auto" || next[0] === "ask") setMode(next[0]);
                 }}
               >
-                <Toggle value="auto">{gt("Auto")}</Toggle>
-                <Toggle value="ask">{gt("Ask")}</Toggle>
+                <Toggle value="auto">{gt`Auto`}</Toggle>
+                <Toggle value="ask">{gt`Ask`}</Toggle>
               </ToggleGroup>
               {workspaces.length > 1 ? (
                 <ToggleGroup
-                  aria-label={gt("Workspace")}
+                  aria-label={gt`Workspace`}
                   value={target === null ? [] : [target.label]}
                   onValueChange={(next) => {
                     if (next[0] !== undefined) setWorkspace(String(next[0]));
@@ -462,20 +460,16 @@ function GoalLaunch(props: {
             </div>
             <p className="text-muted-foreground text-xs">
               {mode === "auto"
-                ? gt(
-                    "Auto: the thread settles decisions itself and records how, for you to review.",
-                  )
-                : gt(
-                    "Ask: the thread queues decisions for you and carries on with what they don't block.",
-                  )}{" "}
-              {gt("The thread runs with full access on the project's default model.")}
+                ? gt`Auto: the thread settles decisions itself and records how, for you to review.`
+                : gt`Ask: the thread queues decisions for you and carries on with what they don't block.`}{" "}
+              {gt`The thread runs with full access on the project's default model.`}
             </p>
             <Textarea
               size="sm"
               rows={2}
               value={instructions}
-              aria-label={gt("Instructions for the Goal")}
-              placeholder={gt("Instructions or limits for this Goal (optional)")}
+              aria-label={gt`Instructions for the Goal`}
+              placeholder={gt`Instructions or limits for this Goal (optional)`}
               onChange={(event) => setInstructions(event.target.value)}
             />
             <div className="flex flex-wrap items-center gap-2">
@@ -483,18 +477,18 @@ function GoalLaunch(props: {
                 disabled={starting || taskCount === 0 || target === null}
                 onClick={() => void start(false)}
               >
-                {gt("Start Goal · {count} tasks", { count: taskCount })}
+                {gt`Start Goal · ${{ count: taskCount }} tasks`}
               </Button>
               <Button
                 variant="outline"
                 disabled={starting || taskCount === 0 || target === null}
                 onClick={() => void start(true)}
               >
-                {gt("Discuss first")}
+                {gt`Discuss first`}
               </Button>
               {target === null ? (
                 <span className="ms-2 text-muted-foreground text-xs">
-                  {gt("No workspace of this board is a project on this server.")}
+                  {gt`No workspace of this board is a project on this server.`}
                 </span>
               ) : null}
             </div>
@@ -554,9 +548,7 @@ function GoalChat(props: {
           )}
         </div>
       ))}
-      {busy ? (
-        <p className="text-muted-foreground text-xs">{gt("The thread is working…")}</p>
-      ) : null}
+      {busy ? <p className="text-muted-foreground text-xs">{gt`The thread is working…`}</p> : null}
       <form
         className="flex items-end gap-2"
         onSubmit={(event) => {
@@ -569,8 +561,8 @@ function GoalChat(props: {
             size="sm"
             rows={1}
             value={message}
-            aria-label={gt("Message to the Goal's thread")}
-            placeholder={gt("Say something to the Goal's thread…")}
+            aria-label={gt`Message to the Goal's thread`}
+            placeholder={gt`Say something to the Goal's thread…`}
             onChange={(event) => setMessage(event.target.value)}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -582,7 +574,7 @@ function GoalChat(props: {
         <Button
           type="submit"
           size="icon-sm"
-          aria-label={gt("Send")}
+          aria-label={gt`Send`}
           disabled={sending || message.trim() === ""}
         >
           <ArrowUpIcon />
@@ -620,8 +612,8 @@ function GoalCard(props: {
   const status =
     standingLabel(props.standing) ??
     (goal.status === "ended"
-      ? gt("ended {when}", { when: formatRelativeTimeLabel(iso(goal.updatedAt)) })
-      : gt("finished {when}", { when: formatRelativeTimeLabel(iso(goal.updatedAt)) }));
+      ? gt`ended ${{ when: formatRelativeTimeLabel(iso(goal.updatedAt)) }}`
+      : gt`finished ${{ when: formatRelativeTimeLabel(iso(goal.updatedAt)) }}`);
   const wantsYou =
     props.standing.kind === "needs" ||
     props.standing.kind === "stopped" ||
@@ -637,9 +629,9 @@ function GoalCard(props: {
         <span className="min-w-0 flex-1">
           <span className="font-medium">🎯 {goal.title}</span>
           <span className="block text-muted-foreground text-xs">
-            {gt("{done}/{total} done", { done, total })}
+            {gt`${{ done }}/${{ total }} done`}
             {" · "}
-            {goal.mode === "auto" ? gt("Auto mode") : gt("Ask mode")}
+            {goal.mode === "auto" ? gt`Auto mode` : gt`Ask mode`}
             {" · "}
             <span
               data-board-goal-standing={props.standing.kind}
@@ -651,17 +643,17 @@ function GoalCard(props: {
         </span>
         {threadId !== null ? (
           <Button size="sm" variant="outline" onClick={() => setChatOpen((open) => !open)}>
-            {chatOpen ? gt("Hide chat") : gt("Chat")}
+            {chatOpen ? gt`Hide chat` : gt`Chat`}
           </Button>
         ) : null}
         {thread !== null ? (
           <Button size="sm" variant="outline" onClick={() => props.onOpenThread(thread)}>
-            {gt("Open thread")}
+            {gt`Open thread`}
           </Button>
         ) : null}
         {goal.status === "running" && onStop !== null ? (
           <Button size="sm" variant="outline" onClick={() => void onStop("paused")}>
-            {gt("Pause")}
+            {gt`Pause`}
           </Button>
         ) : goal.status === "paused" ? (
           <Button
@@ -669,12 +661,12 @@ function GoalCard(props: {
             disabled={asked === "resume" || thread === null}
             onClick={() => void resume()}
           >
-            {asked === "resume" ? gt("Resume asked") : gt("Resume")}
+            {asked === "resume" ? gt`Resume asked` : gt`Resume`}
           </Button>
         ) : null}
         {onStop !== null ? (
           <Button size="sm" variant="destructive-outline" onClick={() => setEnding(true)}>
-            {gt("End")}
+            {gt`End`}
           </Button>
         ) : null}
       </header>
@@ -684,15 +676,13 @@ function GoalCard(props: {
           className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 p-2 text-sm"
         >
           <span className="min-w-0 flex-1">
-            {gt(
-              "End this Goal for good? It can't be reopened. Unfinished tasks stay on the board with their steps and handoffs.",
-            )}
+            {gt`End this Goal for good? It can't be reopened. Unfinished tasks stay on the board with their steps and handoffs.`}
           </span>
           <Button size="sm" variant="destructive" onClick={() => void onStop("ended")}>
-            {gt("End Goal")}
+            {gt`End Goal`}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setEnding(false)}>
-            {gt("Keep it")}
+            {gt`Keep it`}
           </Button>
         </p>
       ) : null}
@@ -719,14 +709,14 @@ function GoalCard(props: {
       </div>
       {settled.length > 0 ? (
         <div className="grid gap-1">
-          <SectionHeading title={gt("Decisions")} count={settled.length} />
+          <SectionHeading title={gt`Decisions`} count={settled.length} />
           {settled.map((decision) => (
             <p key={decision.id} className="text-sm">
               <span className="me-1 rounded bg-muted px-1 text-3xs">{decision.id}</span>
               {decision.title}
               <span className="block text-muted-foreground text-xs">
                 {decision.by === "model"
-                  ? gt("{settled} · settled by the model", { settled: decision.settled })
+                  ? gt`${{ settled: decision.settled }} · settled by the model`
                   : decision.settled}
               </span>
             </p>
@@ -747,10 +737,10 @@ function GoalLane(props: {
   const { lane } = props;
   const { worker } = lane;
   const state = {
-    done: gt("done"),
-    working: lane.group.delegated ? gt("with a child thread") : gt("in hand"),
-    ready: gt("next"),
-    waiting: gt("waits for {groups}", { groups: lane.group.dependsOn.join(", ") }),
+    done: gt`done`,
+    working: lane.group.delegated ? gt`with a child thread` : gt`in hand`,
+    ready: gt`next`,
+    waiting: gt`waits for ${{ groups: lane.group.dependsOn.join(", ") }}`,
   }[lane.state];
   return (
     <section
@@ -785,8 +775,8 @@ function GoalLane(props: {
           </span>
           <span className="line-clamp-2 text-muted-foreground text-xs">
             {task.status === "done"
-              ? (task.evidence ?? gt("No done evidence recorded"))
-              : (task.lastAction?.text ?? gt("Not started"))}
+              ? (task.evidence ?? gt`No done evidence recorded`)
+              : (task.lastAction?.text ?? gt`Not started`)}
           </span>
         </button>
       ))}
@@ -794,7 +784,7 @@ function GoalLane(props: {
         task.doneNote === null ? null : (
           <details key={task.id} className="px-2 text-xs">
             <summary className="cursor-pointer text-muted-foreground">
-              {gt("Result of {task}", { task: task.title })}
+              {gt`Result of ${{ task: task.title }}`}
             </summary>
             <p className="whitespace-pre-wrap pt-1">{task.doneNote}</p>
           </details>
@@ -806,7 +796,7 @@ function GoalLane(props: {
           className="truncate rounded-md px-2 py-1 text-start text-info text-xs hover:bg-accent"
           onClick={() => props.onOpenThread(worker)}
         >
-          {gt("Child thread: {title}", { title: worker.title })}
+          {gt`Child thread: ${{ title: worker.title }}`}
         </button>
       ) : null}
       {lane.group.report !== null ? (
@@ -839,25 +829,25 @@ function GoalQuestion(props: {
       <span>
         <span className="me-1 rounded bg-muted px-1 text-3xs">{props.decision.id}</span>
         {props.decision.blocker ? (
-          <span className="me-1 font-medium text-(--board-attention) text-xs">{gt("Blocker")}</span>
+          <span className="me-1 font-medium text-(--board-attention) text-xs">{gt`Blocker`}</span>
         ) : null}
         {props.decision.title}
       </span>
       {sent ? (
-        <span className="text-muted-foreground text-xs">{gt("Your answer is recorded.")}</span>
+        <span className="text-muted-foreground text-xs">{gt`Your answer is recorded.`}</span>
       ) : (
         <span className="flex items-center gap-2">
           <span className="min-w-0 flex-1">
             <Input
               size="sm"
               value={answer}
-              aria-label={gt("Your answer")}
-              placeholder={gt("Waiting for your answer")}
+              aria-label={gt`Your answer`}
+              placeholder={gt`Waiting for your answer`}
               onChange={(event) => setAnswer(event.target.value)}
             />
           </span>
           <Button type="submit" size="sm" disabled={answer.trim() === ""}>
-            {gt("Answer")}
+            {gt`Answer`}
           </Button>
         </span>
       )}

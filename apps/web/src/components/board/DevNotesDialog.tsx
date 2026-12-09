@@ -68,7 +68,7 @@ export function DevNotesDialog(props: {
         showCloseButton={false}
         className="h-[85dvh] w-[min(96vw,60rem)] max-w-[98vw] overflow-hidden max-md:h-dvh max-md:max-h-dvh max-md:w-screen max-md:max-w-none! sm:max-w-[98vw]"
       >
-        <DialogTitle className="sr-only">{gt("Dev Notes")}</DialogTitle>
+        <DialogTitle className="sr-only">{gt`Dev Notes`}</DialogTitle>
         {open ? <Notebook {...props} value={props.value ?? NOTEBOOK} /> : null}
       </DialogPopup>
     </Dialog>
@@ -103,7 +103,7 @@ function Notebook(props: {
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: gt("Could not start a note"),
+        title: gt`Could not start a note`,
         description: formatEnvironmentQueryError(result.cause),
       });
       props.onValue(NOTEBOOK, true);
@@ -136,36 +136,34 @@ function Notebook(props: {
             <Button
               size="icon-xs"
               variant="ghost-muted"
-              aria-label={gt("All notes")}
+              aria-label={gt`All notes`}
               onClick={() => props.onValue(NOTEBOOK)}
             >
               <ChevronLeftIcon />
             </Button>
           ) : null}
-          <h2 className="min-w-0 flex-1 font-semibold text-base">{gt("Dev Notes")}</h2>
+          <h2 className="min-w-0 flex-1 font-semibold text-base">{gt`Dev Notes`}</h2>
           <Badge variant="outline">
             <LockIcon />
-            {gt("Private to you")}
+            {gt`Private to you`}
           </Badge>
           {canWrite ? (
             <Button size="xs" variant="outline" onClick={() => void startNote()}>
               <PlusIcon />
-              {gt("New note")}
+              {gt`New note`}
             </Button>
           ) : null}
           <Button
             size="icon-xs"
             variant="ghost-muted"
-            aria-label={gt("Close")}
+            aria-label={gt`Close`}
             onClick={() => props.onValue(undefined)}
           >
             <XIcon />
           </Button>
         </div>
         <DialogDescription>
-          {gt(
-            "Yours alone, across every board. Notes stay out of thread context, agent search, handoffs, the Tack briefing and any future team sync.",
-          )}
+          {gt`Yours alone, across every board. Notes stay out of thread context, agent search, handoffs, the Tack briefing and any future team sync.`}
         </DialogDescription>
       </header>
       {query.data === null ? (
@@ -180,14 +178,14 @@ function Notebook(props: {
         <div className="flex min-h-0 flex-1">
           {showList ? (
             <nav
-              aria-label={gt("Notes")}
+              aria-label={gt`Notes`}
               className={cn(
                 "grid min-h-0 content-start gap-0.5 overflow-y-auto p-2",
                 phone ? "flex-1" : "w-64 shrink-0 border-r",
               )}
             >
               {notes.length === 0 ? (
-                <p className="p-2 text-muted-foreground text-sm">{gt("No notes yet.")}</p>
+                <p className="p-2 text-muted-foreground text-sm">{gt`No notes yet.`}</p>
               ) : (
                 notes.map((note) => (
                   <NoteRow
@@ -231,13 +229,13 @@ function linkLabel(
   board: BoardView | null,
   link: DevNoteLink | null,
 ): string {
-  if (link === null) return gt("No task");
-  if (board === null) return gt("Linked to a task");
-  if (link.boardId !== board.id) return gt("Linked to a task on another board");
+  if (link === null) return gt`No task`;
+  if (board === null) return gt`Linked to a task`;
+  if (link.boardId !== board.id) return gt`Linked to a task on another board`;
   const task = board.tasks.find((candidate) => candidate.id === link.taskId);
   return task === undefined
-    ? gt("Linked to a task no longer on the board")
-    : gt("Linked to {title}", { title: task.title });
+    ? gt`Linked to a task no longer on the board`
+    : gt`Linked to ${{ title: task.title }}`;
 }
 
 function NoteRow(props: {
@@ -260,10 +258,10 @@ function NoteRow(props: {
     >
       <span className="flex min-w-0 items-center gap-1">
         <span className="min-w-0 flex-1 truncate font-medium text-sm">
-          {props.note.title || gt("Untitled note")}
+          {props.note.title || gt`Untitled note`}
         </span>
         {props.pinned ? (
-          <PinIcon className="size-3 shrink-0 text-muted-foreground" aria-label={gt("Pinned")} />
+          <PinIcon className="size-3 shrink-0 text-muted-foreground" aria-label={gt`Pinned`} />
         ) : null}
       </span>
       <span className="truncate text-muted-foreground text-xs">
@@ -377,7 +375,7 @@ function NotePane(props: {
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: gt("Could not pin the note"),
+        title: gt`Could not pin the note`,
         description: formatEnvironmentQueryError(result.cause),
       });
       return;
@@ -386,11 +384,11 @@ function NotePane(props: {
       type: "success",
       title: on
         ? featureId === null
-          ? gt("Pinned. The Dashboard now shows this note in Dev Notes.")
-          : gt("Pinned. {feature} now shows this note in Your notes.", { feature: title })
+          ? gt`Pinned. The Dashboard now shows this note in Dev Notes.`
+          : gt`Pinned. ${{ feature: title }} now shows this note in Your notes.`
         : featureId === null
-          ? gt("Unpinned from the Dashboard")
-          : gt("Unpinned from {feature}", { feature: title }),
+          ? gt`Unpinned from the Dashboard`
+          : gt`Unpinned from ${{ feature: title }}`,
     });
     props.onSaved();
   };
@@ -405,7 +403,7 @@ function NotePane(props: {
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: gt("Could not delete the note"),
+        title: gt`Could not delete the note`,
         description: formatEnvironmentQueryError(result.cause),
       });
       return;
@@ -418,12 +416,12 @@ function NotePane(props: {
       ? (place.index.byId.get(link.taskId) ?? null)
       : null;
   return (
-    <section aria-label={gt("Note")} className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <section aria-label={gt`Note`} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground text-xs">
           {linkedTask !== null ? (
             <>
-              <span>{gt("Linked to")}</span>
+              <span>{gt`Linked to`}</span>
               <button
                 type="button"
                 className="truncate text-foreground underline-offset-2 hover:underline"
@@ -438,10 +436,10 @@ function NotePane(props: {
         </div>
         {props.canWrite && place !== null ? (
           <ChoiceSelect
-            label={gt("Link to a task")}
+            label={gt`Link to a task`}
             width="md"
             value={link !== null && link.boardId === place.board.id ? link.taskId : NO_TASK}
-            choices={[[NO_TASK, gt("Link to a task")], ...taskChoices(place.index)]}
+            choices={[[NO_TASK, gt`Link to a task`], ...taskChoices(place.index)]}
             onChange={chooseLink}
           />
         ) : null}
@@ -453,7 +451,7 @@ function NotePane(props: {
             onClick={() => void togglePin(null, "")}
           >
             <PinIcon />
-            {pinnedHere(null) ? gt("Pinned to Dashboard") : gt("Pin to Dashboard")}
+            {pinnedHere(null) ? gt`Pinned to Dashboard` : gt`Pin to Dashboard`}
           </Button>
         ) : null}
         {props.canWrite && feature !== null ? (
@@ -465,8 +463,8 @@ function NotePane(props: {
           >
             <PinIcon />
             {pinnedHere(feature.id)
-              ? gt("Pinned to {feature}", { feature: feature.title })
-              : gt("Pin to {feature}", { feature: feature.title })}
+              ? gt`Pinned to ${{ feature: feature.title }}`
+              : gt`Pin to ${{ feature: feature.title }}`}
           </Button>
         ) : null}
       </div>
@@ -501,26 +499,26 @@ function NotePane(props: {
           />
         ) : (
           <span className="text-muted-foreground text-xs">
-            {gt("Open a board to link, pin or share this note.")}
+            {gt`Open a board to link, pin or share this note.`}
           </span>
         )}
         <span className="min-w-0 flex-1" />
         {props.canWrite ? (
           confirmDelete ? (
             <span className="flex items-center gap-1.5 text-xs">
-              {gt("Delete this note?")}
+              {gt`Delete this note?`}
               <Button size="xs" variant="destructive" onClick={() => void deleteNote()}>
-                {gt("Delete")}
+                {gt`Delete`}
               </Button>
               <Button size="xs" variant="ghost" onClick={() => setConfirmDelete(false)}>
-                {gt("Cancel")}
+                {gt`Cancel`}
               </Button>
             </span>
           ) : (
             <Button
               size="icon-xs"
               variant="ghost-muted"
-              aria-label={gt("Delete note")}
+              aria-label={gt`Delete note`}
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2Icon />
@@ -528,11 +526,7 @@ function NotePane(props: {
           )
         ) : null}
         <span role="status" className="text-muted-foreground text-xs">
-          {status === "saving"
-            ? gt("Saving…")
-            : status === "failed"
-              ? gt("Not saved")
-              : gt("Saved")}
+          {status === "saving" ? gt`Saving…` : status === "failed" ? gt`Not saved` : gt`Saved`}
         </span>
       </footer>
     </section>

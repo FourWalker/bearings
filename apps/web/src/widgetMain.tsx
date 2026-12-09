@@ -16,7 +16,7 @@ if (root && host) {
   // English until the main window sends its language with the first state.
   startWidgetI18n("en");
   createRoot(root).render(
-    <I18nProvider saves={false}>
+    <I18nProvider>
       {host.kind === "status" ? <StatusWidget host={host} /> : <TackWidget host={host} />}
     </I18nProvider>,
   );

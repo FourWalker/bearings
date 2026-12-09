@@ -103,7 +103,7 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
 
   const none = state.current === NO_BOARD;
   const contextOf = (key: string) => state.contexts.find((context) => context.key === key);
-  const currentName = contextOf(state.current)?.name ?? gt("No board");
+  const currentName = contextOf(state.current)?.name ?? gt`No board`;
   // The desktop never idles Tack on a loop: it reacts, then rests.
   const motion = look.motion === "full" ? "calm" : look.motion;
   const avatar = (scale: number) => (
@@ -130,17 +130,17 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
         data-right={placement.right ? "" : undefined}
       >
         <div data-widget-pill data-tack-pill>
-          <span data-widget-grip aria-label={gt("Drag to move")}>
+          <span data-widget-grip aria-label={gt`Drag to move`}>
             <GripVerticalIcon aria-hidden />
           </span>
           <button
             type="button"
             data-widget-sum
-            aria-label={gt("Ask Tack, {context}", { context: currentName })}
+            aria-label={gt`Ask Tack, ${{ context: currentName }}`}
             onClick={() => setOpen(true)}
           >
             <span data-tack-pill-avatar>{avatar(2)}</span>
-            <span data-tack-ask>{gt("Ask Tack")}</span>
+            <span data-tack-ask>{gt`Ask Tack`}</span>
             <span data-tack-context>{currentName}</span>
             {state.busy || state.waiting ? (
               <span data-tack-busy={state.waiting ? "wait" : "work"} aria-hidden />
@@ -152,8 +152,8 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
   }
 
   const starters = none
-    ? [gt("Look something up for me"), gt("Explain an error message"), gt("Write a quick script")]
-    : [gt("What is in progress?"), gt("What is blocked?"), gt("What should I pick up next?")];
+    ? [gt`Look something up for me`, gt`Explain an error message`, gt`Write a quick script`]
+    : [gt`What is in progress?`, gt`What is blocked?`, gt`What should I pick up next?`];
   const query = filter.trim().toLowerCase();
   const boards = state.contexts.filter(
     (context) =>
@@ -173,16 +173,16 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
         else setOpen(false);
       }}
     >
-      <section data-tack-card aria-label={gt("Tack")}>
+      <section data-tack-card aria-label={gt`Tack`}>
         {look.skin === "emoji" ? null : <span data-tack-perch>{avatar(3)}</span>}
         <header data-tack-head>
           {look.skin === "emoji" ? avatar(1) : null}
-          <span data-tack-name>{gt("Tack")}</span>
+          <span data-tack-name>{gt`Tack`}</span>
           <button
             type="button"
             data-tack-ctx
             aria-expanded={picker}
-            aria-label={gt("Choose Tack's board")}
+            aria-label={gt`Choose Tack's board`}
             onClick={() => setPicker(!picker)}
           >
             <span>{currentName}</span>
@@ -192,7 +192,7 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
           <button
             type="button"
             data-widget-icon
-            aria-label={gt("New conversation")}
+            aria-label={gt`New conversation`}
             disabled={!state.hasThread}
             onClick={() => send({ type: "reset" })}
           >
@@ -201,7 +201,7 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
           <button
             type="button"
             data-widget-icon
-            aria-label={gt("Open as a thread")}
+            aria-label={gt`Open as a thread`}
             disabled={!state.hasThread}
             onClick={() => send({ type: "open-thread" }, true)}
           >
@@ -210,13 +210,13 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
           <button
             type="button"
             data-widget-icon
-            aria-label={gt("Minimize")}
+            aria-label={gt`Minimize`}
             onClick={() => setOpen(false)}
           >
             <MinusIcon aria-hidden />
           </button>
         </header>
-        <div data-tack-chips role="toolbar" aria-label={gt("Tack's board")}>
+        <div data-tack-chips role="toolbar" aria-label={gt`Tack's board`}>
           {state.chips.map((key) => {
             const context = contextOf(key);
             if (context === undefined) return null;
@@ -246,17 +246,17 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
             aria-expanded={picker}
             onClick={() => setPicker(!picker)}
           >
-            {gt("All boards")}
+            {gt`All boards`}
             <ChevronDownIcon aria-hidden />
           </button>
         </div>
         {picker ? (
-          <div data-tack-picker role="dialog" aria-label={gt("All boards")}>
+          <div data-tack-picker role="dialog" aria-label={gt`All boards`}>
             <input
               data-widget-reply
               value={filter}
-              placeholder={gt("Find a board")}
-              aria-label={gt("Find a board")}
+              placeholder={gt`Find a board`}
+              aria-label={gt`Find a board`}
               onChange={(event) => setFilter(event.target.value)}
               onKeyDown={(event) => {
                 const first = boards[0];
@@ -265,8 +265,8 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
             />
             <button type="button" aria-current={none} onClick={() => choose(NO_BOARD)}>
               <MessageCircleIcon aria-hidden />
-              {gt("No board")}
-              <span data-tack-hint>{gt("A quick chat, no board or project")}</span>
+              {gt`No board`}
+              <span data-tack-hint>{gt`A quick chat, no board or project`}</span>
             </button>
             {groups.map((group) => (
               <Fragment key={group}>
@@ -287,7 +287,7 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
               </Fragment>
             ))}
             {boards.length === 0 && query !== "" ? (
-              <p data-widget-empty>{gt("No board matches")}</p>
+              <p data-widget-empty>{gt`No board matches`}</p>
             ) : null}
           </div>
         ) : null}
@@ -295,19 +295,17 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
           {!state.canAsk ? (
             <p data-widget-muted>
               {state.unavailable === "no-folder"
-                ? gt("No board needs a No project folder, and no connected server offers one.")
+                ? gt`No board needs a No project folder, and no connected server offers one.`
                 : state.unavailable === "no-project"
-                  ? gt("Tack cannot chat here: none of this board's workspaces is a T3 project.")
-                  : gt("Tack cannot chat here: this server does not let you start chats.")}
+                  ? gt`Tack cannot chat here: none of this board's workspaces is a T3 project.`
+                  : gt`Tack cannot chat here: this server does not let you start chats.`}
             </p>
           ) : state.bubbles.length === 0 ? (
             <div data-tack-welcome>
               <p>
                 {none
-                  ? gt("I'm Tack. No board here: ask me to look something up or do a quick job.")
-                  : gt(
-                      "I'm Tack. I keep this board pinned together. Ask me what's on it, or tell me what to find and I'll put it on your screen.",
-                    )}
+                  ? gt`I'm Tack. No board here: ask me to look something up or do a quick job.`
+                  : gt`I'm Tack. I keep this board pinned together. Ask me what's on it, or tell me what to find and I'll put it on your screen.`}
               </p>
               <div data-tack-starters>
                 {starters.map((starter) => (
@@ -330,7 +328,7 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
           )}
           {state.approval !== null && state.approval.canAnswer ? (
             <div data-tack-approval>
-              <span>{gt("Tack wants to run")}</span>
+              <span>{gt`Tack wants to run`}</span>
               <pre data-widget-cmd>{state.approval.detail}</pre>
               <div>
                 <button
@@ -344,7 +342,7 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
                     })
                   }
                 >
-                  {gt("Decline", { $context: "verb, response to an approval request" })}
+                  {gt({ context: "verb, response to an approval request" })`Decline`}
                 </button>
                 <button
                   type="button"
@@ -357,14 +355,12 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
                     })
                   }
                 >
-                  {gt("Approve", { $context: "verb, response to an approval request" })}
+                  {gt({ context: "verb, response to an approval request" })`Approve`}
                 </button>
               </div>
             </div>
           ) : state.busy ? (
-            <p data-widget-muted>
-              {none ? gt("Tack is on it…") : gt("Tack is checking the board…")}
-            </p>
+            <p data-widget-muted>{none ? gt`Tack is on it…` : gt`Tack is checking the board…`}</p>
           ) : null}
         </div>
         <form
@@ -379,8 +375,8 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
             rows={1}
             value={draft}
             disabled={!state.canAsk}
-            aria-label={none ? gt("Message to Tack") : gt("Message to the Board Assistant")}
-            placeholder={none ? gt("Ask Tack anything…") : gt("Ask Tack about this board…")}
+            aria-label={none ? gt`Message to Tack` : gt`Message to the Board Assistant`}
+            placeholder={none ? gt`Ask Tack anything…` : gt`Ask Tack about this board…`}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -391,7 +387,7 @@ export function TackWidget(props: { readonly host: DesktopWidgetHostBridge }) {
           <button
             type="submit"
             data-tack-send
-            aria-label={gt("Send")}
+            aria-label={gt`Send`}
             disabled={!state.canAsk || state.busy || draft.trim() === ""}
           >
             <ArrowUpIcon aria-hidden />

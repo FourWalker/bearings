@@ -33,12 +33,12 @@ function useStandingLabel() {
   const gt = useGT();
   return (row: PhaseRow) =>
     row.standing === "closed"
-      ? gt("Closed {day}", { day: closedDay(row.phase.closedAt ?? 0) })
+      ? gt`Closed ${{ day: closedDay(row.phase.closedAt ?? 0) }}`
       : row.standing === "current"
-        ? gt("Current")
+        ? gt`Current`
         : row.standing === "next"
-          ? gt("Next")
-          : gt("Later");
+          ? gt`Next`
+          : gt`Later`;
 }
 
 const standingVariant = (standing: PhaseStanding) =>
@@ -62,17 +62,17 @@ function PhaseNumber(props: { readonly row: PhaseRow }) {
 }
 
 const kidWord = (gt: ReturnType<typeof useGT>, item: BoardTask) =>
-  item.level === 1 ? gt("module") : gt("task");
+  item.level === 1 ? gt`module` : gt`task`;
 
 export function FlowCard(props: { readonly task: BoardTask }) {
   const gt = useGT();
   const { canEdit, edit } = useBoardEdit();
   const phases = props.task.flow === "phases";
-  const kids = props.task.level === 1 ? gt("Modules") : gt("Tasks");
+  const kids = props.task.level === 1 ? gt`Modules` : gt`Tasks`;
   return (
-    <Card title={gt("Flow")}>
+    <Card title={gt`Flow`}>
       <div className="flex flex-wrap items-center gap-3">
-        <div role="group" aria-label={gt("Flow")} className="flex rounded-md border p-0.5">
+        <div role="group" aria-label={gt`Flow`} className="flex rounded-md border p-0.5">
           {(["standard", "phases"] as const).map((flow) => (
             <Button
               key={flow}
@@ -82,19 +82,14 @@ export function FlowCard(props: { readonly task: BoardTask }) {
               disabled={!canEdit}
               onClick={() => void edit({ op: "setFlow", flow })}
             >
-              {flow === "standard" ? gt("Standard") : gt("Phases")}
+              {flow === "standard" ? gt`Standard` : gt`Phases`}
             </Button>
           ))}
         </div>
         <p className="min-w-0 flex-1 basis-64 text-muted-foreground text-sm">
           {phases
-            ? gt(
-                "{kids} are grouped into phases, listed in phase order and worked in that order. The current phase moves on only when you close it.",
-                { kids },
-              )
-            : gt("{kids} are one group. Order does not matter and nothing is current, as today.", {
-                kids,
-              })}
+            ? gt`${{ kids }} are grouped into phases, listed in phase order and worked in that order. The current phase moves on only when you close it.`
+            : gt`${{ kids }} are one group. Order does not matter and nothing is current, as today.`}
         </p>
       </div>
     </Card>
@@ -117,21 +112,16 @@ function CloseConfirm(props: {
     <div className="grid gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3">
       <div>
         <p className="font-semibold text-sm">
-          {gt("Close Phase {n}: {name}?", { n: row.n, name: row.phase.name })}
+          {gt`Close Phase ${{ n: row.n }}: ${{ name: row.phase.name }}?`}
         </p>
         <p className="text-sm">
           {open === 0
-            ? gt("Every task in it is done.")
+            ? gt`Every task in it is done.`
             : open === 1
-              ? gt("1 task is still open. It stays in Phase {n} and stays listed as open.", {
-                  n: row.n,
-                })
-              : gt(
-                  "{count} tasks are still open. They stay in Phase {n} and stay listed as open.",
-                  { count: open, n: row.n },
-                )}
+              ? gt`1 task is still open. It stays in Phase ${{ n: row.n }} and stays listed as open.`
+              : gt`${{ count: open }} tasks are still open. They stay in Phase ${{ n: row.n }} and stay listed as open.`}
           {after !== undefined && row.standing === "current"
-            ? ` ${gt("Phase {n}, {name}, becomes current.", { n: after.n, name: after.phase.name })}`
+            ? ` ${gt`Phase ${{ n: after.n }}, ${{ name: after.phase.name }}, becomes current.`}`
             : ""}
         </p>
       </div>
@@ -142,10 +132,10 @@ function CloseConfirm(props: {
             void edit({ op: "closePhase", phaseId: row.phase.id }, props.item.id).then(props.onDone)
           }
         >
-          {gt("Close phase")}
+          {gt`Close phase`}
         </Button>
         <Button size="sm" variant="outline" onClick={props.onDone}>
-          {gt("Cancel")}
+          {gt`Cancel`}
         </Button>
       </div>
     </div>
@@ -160,12 +150,12 @@ function PhaseTrack(props: { readonly rows: ReadonlyArray<PhaseRow> }) {
       {props.rows.map((row) => {
         const sub =
           row.standing === "current"
-            ? gt("Current · {done}/{total}", { done: row.done, total: row.total })
+            ? gt`Current · ${{ done: row.done }}/${{ total: row.total }}`
             : row.standing === "closed"
               ? label(row)
-              : `${row.standing === "next" ? gt("Next") : gt("Not started")}${
+              : `${row.standing === "next" ? gt`Next` : gt`Not started`}${
                   row.early.length > 0
-                    ? ` · ${gt("{count} started early", { count: row.early.length })}`
+                    ? ` · ${gt`${{ count: row.early.length }} started early`}`
                     : ""
                 }`;
         return (
@@ -238,7 +228,7 @@ export function WhereCard(props: {
         className="normal-case tracking-normal hover:underline"
         onClick={() => props.onTab("handoff")}
       >
-        {gt("{done} of {total} plan steps complete", task.steps)}
+        {gt`${{ done: task.steps.done }} of ${{ total: task.steps.total }} plan steps complete`}
       </button>
     ) : undefined;
   if (!isPhased(task)) {
@@ -248,15 +238,13 @@ export function WhereCard(props: {
     });
     const done = leaves.filter((t) => t.status === "done").length;
     return (
-      <Card title={gt("Where we are")} actions={stepsLink}>
+      <Card title={gt`Where we are`} actions={stepsLink}>
         <p className="text-sm">
           <span className="font-semibold">
-            {gt("{done} of {total} tasks done", { done, total: leaves.length })}
+            {gt`${{ done }} of ${{ total: leaves.length }} tasks done`}
           </span>{" "}
           <span className="text-muted-foreground">
-            {gt("· standard flow, no order between {kids}", {
-              kids: task.level === 1 ? gt("modules") : gt("tasks"),
-            })}
+            {gt`· standard flow, no order between ${{ kids: task.level === 1 ? gt`modules` : gt`tasks` }}`}
           </span>
         </p>
         <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -267,8 +255,8 @@ export function WhereCard(props: {
         </div>
         <p className="text-muted-foreground text-xs">
           {task.next !== null
-            ? gt("Planned work: {id} {text}", { id: task.next.id, text: task.next.text })
-            : gt("Planned work: open the plan")}
+            ? gt`Planned work: ${{ id: task.next.id }} ${{ text: task.next.text }}`
+            : gt`Planned work: open the plan`}
         </p>
       </Card>
     );
@@ -279,7 +267,7 @@ export function WhereCard(props: {
   if (row === null)
     hold = (
       <div className="rounded-lg border border-success/45 bg-success/10 p-3 font-semibold text-sm">
-        {gt("Every phase is closed.")}
+        {gt`Every phase is closed.`}
       </div>
     );
   else if (confirm)
@@ -288,7 +276,7 @@ export function WhereCard(props: {
     hold = (
       <div className="grid gap-1.5 rounded-lg border border-warning/50 bg-warning/10 p-3">
         <p className="font-semibold text-sm">
-          {gt("Holds Phase {n} open ({count})", { n: row.n, count: row.open.length })}
+          {gt`Holds Phase ${{ n: row.n }} open (${{ count: row.open.length }})`}
         </p>
         {row.open.map((open) => (
           <div key={open.id} className="flex min-w-0 items-center gap-1.5 text-sm">
@@ -303,20 +291,20 @@ export function WhereCard(props: {
             <span className="min-w-0 flex-1 truncate text-muted-foreground">
               ·{" "}
               {open.next !== null
-                ? gt("next {id} – {text}", { id: open.next.id, text: open.next.text })
+                ? gt`next ${{ id: open.next.id }} – ${{ text: open.next.text }}`
                 : open.status === "paused"
-                  ? gt("paused")
-                  : gt("not finished")}
+                  ? gt`paused`
+                  : gt`not finished`}
             </span>
           </div>
         ))}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-muted-foreground text-xs">
-            {gt("Work started in a later phase does not move the phase on. You close it.")}
+            {gt`Work started in a later phase does not move the phase on. You close it.`}
           </span>
           {canEdit ? (
             <Button size="xs" variant="outline" onClick={() => setConfirm(true)}>
-              {gt("Close Phase {n}…", { n: row.n })}
+              {gt`Close Phase ${{ n: row.n }}…`}
             </Button>
           ) : null}
         </div>
@@ -326,25 +314,23 @@ export function WhereCard(props: {
     hold = (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/45 bg-success/10 p-3">
         <p className="text-sm">
-          <span className="font-semibold">
-            {gt("Every task in Phase {n} is done.", { n: row.n })}
-          </span>
-          {row.phase.doneWhen ? ` ${gt("Done when: {text}", { text: row.phase.doneWhen })}` : ""}
+          <span className="font-semibold">{gt`Every task in Phase ${{ n: row.n }} is done.`}</span>
+          {row.phase.doneWhen ? ` ${gt`Done when: ${{ text: row.phase.doneWhen }}`}` : ""}
         </p>
         {canEdit ? (
           <Button size="sm" onClick={() => setConfirm(true)}>
-            {gt("Close Phase {n}…", { n: row.n })}
+            {gt`Close Phase ${{ n: row.n }}…`}
           </Button>
         ) : null}
       </div>
     );
   return (
     <Card
-      title={gt("Where we are")}
+      title={gt`Where we are`}
       actions={
         stepsLink ?? (
           <span className="normal-case tracking-normal">
-            {gt("Phase {n} of {total}", { n: row?.n ?? rows.length, total: rows.length })}
+            {gt`Phase ${{ n: row?.n ?? rows.length }} of ${{ total: rows.length }}`}
           </span>
         )
       }
@@ -375,7 +361,7 @@ export function PhaseSections(props: {
       return next;
     });
   const empty = (
-    <p className="px-2 text-muted-foreground text-sm">{gt("Nothing in this phase yet.")}</p>
+    <p className="px-2 text-muted-foreground text-sm">{gt`Nothing in this phase yet.`}</p>
   );
   return (
     <>
@@ -403,18 +389,16 @@ export function PhaseSections(props: {
               <Badge variant={standingVariant(row.standing)}>{label(row)}</Badge>
               <span className="flex-1" />
               <span className="text-muted-foreground text-xs tabular-nums">
-                {gt("{kids} · {done}/{total} done", {
+                {gt`${{
                   kids:
                     props.task.level === 1
                       ? row.kids.length === 1
-                        ? gt("1 module")
-                        : gt("{count} modules", { count: row.kids.length })
+                        ? gt`1 module`
+                        : gt`${{ count: row.kids.length }} modules`
                       : row.kids.length === 1
-                        ? gt("1 task")
-                        : gt("{count} tasks", { count: row.kids.length }),
-                  done: row.done,
-                  total: row.total,
-                })}
+                        ? gt`1 task`
+                        : gt`${{ count: row.kids.length }} tasks`,
+                }} · ${{ done: row.done }}/${{ total: row.total }} done`}
               </span>
             </button>
             {shut ? null : (
@@ -423,20 +407,20 @@ export function PhaseSections(props: {
                   <p className="px-2 text-muted-foreground text-xs">
                     {row.phase.goal ? (
                       <>
-                        <b>{gt("Goal:")}</b> {row.phase.goal}{" "}
+                        <b>{gt`Goal:`}</b> {row.phase.goal}{" "}
                       </>
                     ) : null}
                     {row.phase.doneWhen ? (
                       <>
-                        <b>{gt("Done when:")}</b> {row.phase.doneWhen}
+                        <b>{gt`Done when:`}</b> {row.phase.doneWhen}
                       </>
                     ) : null}
                   </p>
                 ) : null}
                 {row.kids.length > 0 ? props.render(row.kids) : empty}
                 <AddRow
-                  placeholder={gt("New {kid} in Phase {n}…", { kid, n: row.n })}
-                  button={gt("Add {kid}", { kid })}
+                  placeholder={gt`New ${{ kid }} in Phase ${{ n: row.n }}…`}
+                  button={gt`Add ${{ kid }}`}
                   onAdd={(title) => edit({ op: "createChild", title, phaseId: row.phase.id })}
                 />
               </>
@@ -447,7 +431,7 @@ export function PhaseSections(props: {
       {loose.length > 0 ? (
         <div className="grid gap-2">
           <p className="px-2 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            {gt("Not in a phase ({count})", { count: loose.length })}
+            {gt`Not in a phase (${{ count: loose.length }})`}
           </p>
           {props.render(loose)}
         </div>
@@ -471,10 +455,10 @@ export function PhasesCard(props: {
   const kid = kidWord(gt, task);
   return (
     <Card
-      title={gt("Phases")}
+      title={gt`Phases`}
       actions={
         <span className="normal-case tracking-normal">
-          {gt("One record per phase. The board, this page and the plan all read it.")}
+          {gt`One record per phase. The board, this page and the plan all read it.`}
         </span>
       }
     >
@@ -486,7 +470,7 @@ export function PhasesCard(props: {
                 <Button
                   size="icon-xs"
                   variant="ghost-muted"
-                  aria-label={gt("Move phase up")}
+                  aria-label={gt`Move phase up`}
                   disabled={i === 0}
                   onClick={() => void edit({ op: "movePhase", phaseId: row.phase.id, to: i - 1 })}
                 >
@@ -495,7 +479,7 @@ export function PhasesCard(props: {
                 <Button
                   size="icon-xs"
                   variant="ghost-muted"
-                  aria-label={gt("Move phase down")}
+                  aria-label={gt`Move phase down`}
                   disabled={i === rows.length - 1}
                   onClick={() => void edit({ op: "movePhase", phaseId: row.phase.id, to: i + 1 })}
                 >
@@ -509,7 +493,7 @@ export function PhasesCard(props: {
                 <div className="min-w-0">
                   <EditableText
                     value={row.phase.name}
-                    label={gt("Phase name")}
+                    label={gt`Phase name`}
                     onSave={(name) => void edit({ op: "updatePhase", phaseId: row.phase.id, name })}
                   >
                     <span className="font-semibold text-sm">{row.phase.name}</span>
@@ -519,7 +503,7 @@ export function PhasesCard(props: {
                 <span className="flex-1" />
                 {canEdit && row.standing === "current" ? (
                   <Button size="xs" variant="outline" onClick={() => setClosing(row.phase.id)}>
-                    {gt("Close phase…")}
+                    {gt`Close phase…`}
                   </Button>
                 ) : null}
                 {canEdit && row.standing === "closed" ? (
@@ -528,15 +512,15 @@ export function PhasesCard(props: {
                     variant="ghost-muted"
                     onClick={() => void edit({ op: "reopenPhase", phaseId: row.phase.id })}
                   >
-                    {gt("Reopen")}
+                    {gt`Reopen`}
                   </Button>
                 ) : null}
                 {canEdit ? (
                   <Button
                     size="icon-xs"
                     variant="ghost-muted"
-                    aria-label={gt("Remove phase {name}", { name: row.phase.name })}
-                    title={gt("Remove phase: its {kid}s move to the phase before it", { kid })}
+                    aria-label={gt`Remove phase ${{ name: row.phase.name }}`}
+                    title={gt`Remove phase: its ${{ kid }}s move to the phase before it`}
                     onClick={() => void edit({ op: "removePhase", phaseId: row.phase.id })}
                   >
                     <XIcon />
@@ -545,35 +529,35 @@ export function PhasesCard(props: {
               </div>
               <EditableText
                 value={row.phase.goal}
-                label={gt("Goal")}
+                label={gt`Goal`}
                 multiline
                 onSave={(goal) => void edit({ op: "updatePhase", phaseId: row.phase.id, goal })}
               >
                 <p className="text-sm">
-                  <span className="text-muted-foreground">{gt("Goal")}</span>{" "}
+                  <span className="text-muted-foreground">{gt`Goal`}</span>{" "}
                   {row.phase.goal || (
-                    <i className="text-muted-foreground">{gt("Not written yet.")}</i>
+                    <i className="text-muted-foreground">{gt`Not written yet.`}</i>
                   )}
                 </p>
               </EditableText>
               <EditableText
                 value={row.phase.doneWhen}
-                label={gt("Done when")}
+                label={gt`Done when`}
                 multiline
                 onSave={(doneWhen) =>
                   void edit({ op: "updatePhase", phaseId: row.phase.id, doneWhen })
                 }
               >
                 <p className="text-sm">
-                  <span className="text-muted-foreground">{gt("Done when")}</span>{" "}
+                  <span className="text-muted-foreground">{gt`Done when`}</span>{" "}
                   {row.phase.doneWhen || (
-                    <i className="text-muted-foreground">{gt("Not written yet.")}</i>
+                    <i className="text-muted-foreground">{gt`Not written yet.`}</i>
                   )}
                 </p>
               </EditableText>
               <p className="flex flex-wrap gap-x-1.5 text-muted-foreground text-xs">
                 {row.kids.length === 0
-                  ? gt("No {kid} yet", { kid })
+                  ? gt`No ${{ kid }} yet`
                   : row.kids.map((k, j) => (
                       <span key={k.id}>
                         {j > 0 ? "· " : ""}
@@ -603,15 +587,13 @@ export function PhasesCard(props: {
           className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-info/45 bg-info/8 p-3"
         >
           <p className="min-w-0 flex-1 basis-64 text-sm">
-            <Badge variant="info">{gt("Proposed")}</Badge> <b>{proposal.name}</b>
+            <Badge variant="info">{gt`Proposed`}</Badge> <b>{proposal.name}</b>
             {proposal.why ? <span className="text-muted-foreground"> · {proposal.why}</span> : null}
             {proposal.from ? (
               <span className="text-muted-foreground">
                 {" "}
                 ·{" "}
-                {gt("by a thread on {task}", {
-                  task: props.index.byId.get(proposal.from)?.title ?? proposal.from,
-                })}
+                {gt`by a thread on ${{ task: props.index.byId.get(proposal.from)?.title ?? proposal.from }}`}
               </span>
             ) : null}
           </p>
@@ -621,22 +603,22 @@ export function PhasesCard(props: {
                 size="xs"
                 onClick={() => void edit({ op: "acceptProposedPhase", proposalId: proposal.id })}
               >
-                {gt("Add to the plan")}
+                {gt`Add to the plan`}
               </Button>
               <Button
                 size="xs"
                 variant="outline"
                 onClick={() => void edit({ op: "dismissProposedPhase", proposalId: proposal.id })}
               >
-                {gt("Dismiss")}
+                {gt`Dismiss`}
               </Button>
             </div>
           ) : null}
         </div>
       ))}
       <AddRow
-        placeholder={gt("New phase…")}
-        button={gt("Add phase")}
+        placeholder={gt`New phase…`}
+        button={gt`Add phase`}
         onAdd={(name) => edit({ op: "addPhase", name })}
       />
     </Card>
@@ -655,9 +637,9 @@ export function PhaseChip(props: { readonly index: BoardIndex; readonly task: Bo
       <Menu>
         <MenuTrigger
           render={<Badge variant="info" render={<button type="button" />} />}
-          title={gt("Move to another phase")}
+          title={gt`Move to another phase`}
         >
-          {gt("Phase {n} · {name}", { n: found.n, name: found.phase.name })} ▾
+          {gt`Phase ${{ n: found.n }} · ${{ name: found.phase.name }}`} ▾
         </MenuTrigger>
         <MenuPopup align="start">
           {(found.parent.phases ?? []).map((phase, i) => (
@@ -666,18 +648,16 @@ export function PhaseChip(props: { readonly index: BoardIndex; readonly task: Bo
               disabled={phase.id === found.phase.id}
               onClick={() => void edit({ op: "setPhase", phaseId: phase.id })}
             >
-              {gt("Phase {n} · {name}", { n: i + 1, name: phase.name })}
+              {gt`Phase ${{ n: i + 1 }} · ${{ name: phase.name }}`}
             </MenuItem>
           ))}
           <MenuItem onClick={() => void edit({ op: "setPhase", phaseId: "" })}>
-            {gt("Not in a phase")}
+            {gt`Not in a phase`}
           </MenuItem>
         </MenuPopup>
       </Menu>
     ) : (
-      <Badge variant="info">
-        {gt("Phase {n} · {name}", { n: found.n, name: found.phase.name })}
-      </Badge>
+      <Badge variant="info">{gt`Phase ${{ n: found.n }} · ${{ name: found.phase.name }}`}</Badge>
     );
   return (
     <>
@@ -685,8 +665,8 @@ export function PhaseChip(props: { readonly index: BoardIndex; readonly task: Bo
       {isPhased(props.task) ? (
         <Badge variant="secondary">
           {own === null
-            ? gt("Phase flow · all {total} closed", { total })
-            : gt("Phase flow · Phase {n} of {total}", { n: own.n, total })}
+            ? gt`Phase flow · all ${{ total }} closed`
+            : gt`Phase flow · Phase ${{ n: own.n }} of ${{ total }}`}
         </Badge>
       ) : null}
     </>

@@ -87,11 +87,11 @@ export function BoardDashboard(props: {
   const data = query.data;
   if (data === null)
     return query.error !== null ? (
-      <Card title={gt("Dashboard")}>
+      <Card title={gt`Dashboard`}>
         <p className="text-destructive text-sm">{query.error}</p>
         <div>
           <Button size="xs" variant="outline" onClick={() => query.refresh()}>
-            {gt("Try again")}
+            {gt`Try again`}
           </Button>
         </div>
       </Card>
@@ -120,9 +120,9 @@ export function BoardDashboard(props: {
   const chatDot = (chat: BoardChat | null) =>
     chat === null ? "offline" : attentionDot(index.attention.get(chat.sessionId), chat.live);
   const stepLine = (next: { readonly id: string; readonly text: string } | null) =>
-    next === null ? null : gt("Next: {id} – {text}", { id: next.id, text: next.text });
+    next === null ? null : gt`Next: ${{ id: next.id }} – ${{ text: next.text }}`;
   const phaseName = (phase: { readonly n: number; readonly name: string } | null) =>
-    phase === null ? null : gt("Phase {n} · {name}", { n: phase.n, name: phase.name });
+    phase === null ? null : gt`Phase ${{ n: phase.n }} · ${{ name: phase.name }}`;
 
   const recheck = async () => {
     setChecking(true);
@@ -146,45 +146,45 @@ export function BoardDashboard(props: {
     const n = chip.count;
     switch (chip.kind) {
       case "blockersCleared":
-        return n === 1 ? gt("1 blocker cleared") : gt("{count} blockers cleared", { count: n });
+        return n === 1 ? gt`1 blocker cleared` : gt`${{ count: n }} blockers cleared`;
       case "added": {
         const where = chip.phase === null ? chip.feature : `${chip.feature} · ${chip.phase}`;
         return n === 1
-          ? gt("1 task added to {where}", { where })
-          : gt("{count} tasks added to {where}", { count: n, where });
+          ? gt`1 task added to ${{ where }}`
+          : gt`${{ count: n }} tasks added to ${{ where }}`;
       }
       case "finished":
-        return n === 1 ? gt("1 task finished") : gt("{count} tasks finished", { count: n });
+        return n === 1 ? gt`1 task finished` : gt`${{ count: n }} tasks finished`;
       case "phasesClosed":
-        return n === 1 ? gt("1 phase closed") : gt("{count} phases closed", { count: n });
+        return n === 1 ? gt`1 phase closed` : gt`${{ count: n }} phases closed`;
       case "notPushed":
-        return n === 1 ? gt("1 commit not pushed") : gt("{count} commits not pushed", { count: n });
+        return n === 1 ? gt`1 commit not pushed` : gt`${{ count: n }} commits not pushed`;
       case "decisionsAsked":
-        return n === 1 ? gt("1 decision asked") : gt("{count} decisions asked", { count: n });
+        return n === 1 ? gt`1 decision asked` : gt`${{ count: n }} decisions asked`;
       case "decisionsSettled":
-        return n === 1 ? gt("1 decision settled") : gt("{count} decisions settled", { count: n });
+        return n === 1 ? gt`1 decision settled` : gt`${{ count: n }} decisions settled`;
       case "softReleases":
-        return n === 1 ? gt("1 soft release") : gt("{count} soft releases", { count: n });
+        return n === 1 ? gt`1 soft release` : gt`${{ count: n }} soft releases`;
       case "unseen":
         return n === 1
-          ? gt("1 turn finished, not seen")
-          : gt("{count} turns finished, not seen", { count: n });
+          ? gt`1 turn finished, not seen`
+          : gt`${{ count: n }} turns finished, not seen`;
     }
   };
 
   const since = (
     <Card
-      title={gt("Since you were last here")}
+      title={gt`Since you were last here`}
       actions={
         <span className={cn(NOTE, PLAIN)}>
-          {data.since.first ? gt("the last 24 hours") : when(data.since.at)}
+          {data.since.first ? gt`the last 24 hours` : when(data.since.at)}
           {" · "}
-          {gt("live board and git data, no model")}
+          {gt`live board and git data, no model`}
         </span>
       }
     >
       {chips.length === 0 ? (
-        <Muted>{gt("Nothing has changed.")}</Muted>
+        <Muted>{gt`Nothing has changed.`}</Muted>
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {chips.map((chip) => (
@@ -208,13 +208,13 @@ export function BoardDashboard(props: {
         variant={primary ? "default" : "outline"}
         onClick={() => props.onOpenThread(chat)}
       >
-        {primary ? gt("Resume thread") : gt("Resume")}
+        {primary ? gt`Resume thread` : gt`Resume`}
       </Button>
     );
   const continueCard = (
-    <Card title={gt("Continue working")}>
+    <Card title={gt`Continue working`}>
       {work === null ? (
-        <Muted>{gt("No thread has reported on an open task yet.")}</Muted>
+        <Muted>{gt`No thread has reported on an open task yet.`}</Muted>
       ) : (
         <>
           <div>
@@ -224,10 +224,10 @@ export function BoardDashboard(props: {
             </div>
           </div>
           <dl className="grid grid-cols-[84px_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 text-sm">
-            <dt className={cn(NOTE, "pt-px")}>{gt("Last action")}</dt>
+            <dt className={cn(NOTE, "pt-px")}>{gt`Last action`}</dt>
             <dd>
               {work.lastAction === null ? (
-                <span className="text-muted-foreground">{gt("Nothing yet")}</span>
+                <span className="text-muted-foreground">{gt`Nothing yet`}</span>
               ) : (
                 <>
                   {work.lastAction.text}{" "}
@@ -237,10 +237,10 @@ export function BoardDashboard(props: {
                 </>
               )}
             </dd>
-            <dt className={cn(NOTE, "pt-px")}>{gt("Next step")}</dt>
+            <dt className={cn(NOTE, "pt-px")}>{gt`Next step`}</dt>
             <dd>
               {work.next === null ? (
-                <span className="text-muted-foreground">{gt("No plan yet")}</span>
+                <span className="text-muted-foreground">{gt`No plan yet`}</span>
               ) : (
                 <>
                   <span className="font-mono text-xs">{work.next.id}</span> {work.next.text}
@@ -251,7 +251,7 @@ export function BoardDashboard(props: {
           <div className="flex flex-wrap gap-2">
             {resumeButton(work.chat, true)}
             <Button size="sm" variant="outline" onClick={() => open(work.id)}>
-              {gt("Open task")}
+              {gt`Open task`}
             </Button>
           </div>
         </>
@@ -259,7 +259,7 @@ export function BoardDashboard(props: {
       {data.also.length > 0 ? (
         <div className="grid border-t pt-2">
           <div className="mb-1.5 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            {gt("Also in progress")}
+            {gt`Also in progress`}
           </div>
           {data.also.map((item) => (
             <div key={item.id} className={cn(ROW, "items-center")}>
@@ -271,8 +271,8 @@ export function BoardDashboard(props: {
                     item.path[0]?.title,
                     phaseName(item.phase),
                     item.next === null
-                      ? gt("no plan yet")
-                      : gt("next {id} – {text}", { id: item.next.id, text: item.next.text }),
+                      ? gt`no plan yet`
+                      : gt`next ${{ id: item.next.id }} – ${{ text: item.next.text }}`,
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -292,17 +292,15 @@ export function BoardDashboard(props: {
   const featured = data.features.slice(0, 5);
   const featuresCard = (
     <Card
-      title={gt("Where each feature stands")}
+      title={gt`Where each feature stands`}
       actions={
         <span className={cn(NOTE, PLAIN)}>
-          {featured.length === 1
-            ? gt("1 feature")
-            : gt("{count} features", { count: featured.length })}
+          {featured.length === 1 ? gt`1 feature` : gt`${{ count: featured.length }} features`}
         </span>
       }
     >
       {featured.length === 0 ? (
-        <Muted>{gt("No feature yet.")}</Muted>
+        <Muted>{gt`No feature yet.`}</Muted>
       ) : (
         <div>
           <div
@@ -312,10 +310,10 @@ export function BoardDashboard(props: {
             )}
           >
             <span />
-            <span>{gt("Feature")}</span>
-            <span>{gt("Where it is")}</span>
-            <span>{gt("Held open by")}</span>
-            <span>{gt("Branches")}</span>
+            <span>{gt`Feature`}</span>
+            <span>{gt`Where it is`}</span>
+            <span>{gt`Held open by`}</span>
+            <span>{gt`Branches`}</span>
           </div>
           {featured.map((feature) => {
             const task = index.byId.get(feature.id);
@@ -356,25 +354,21 @@ export function BoardDashboard(props: {
                   <span className="truncate font-medium text-sm">{feature.title}</span>
                   <span className={NOTE}>
                     {when(feature.lastActionAt)}
-                    {working ? ` · ${gt("working")}` : ""}
+                    {working ? ` · ${gt`working`}` : ""}
                   </span>
                 </div>
                 <div className={cn("grid min-w-0 gap-1", BELOW)}>
                   <span className="text-sm">
                     {feature.phases.length > 0
                       ? feature.phase === null
-                        ? gt("All phases closed")
-                        : gt("Phase {n} of {total} – {name}", {
-                            n: feature.phase.n,
-                            total: feature.phases.length,
-                            name: feature.phase.name,
-                          })
+                        ? gt`All phases closed`
+                        : gt`Phase ${{ n: feature.phase.n }} of ${{ total: feature.phases.length }} – ${{ name: feature.phase.name }}`
                       : feature.kind === "backlog"
-                        ? gt("Service backlog")
-                        : gt("Standard flow")}{" "}
+                        ? gt`Service backlog`
+                        : gt`Standard flow`}{" "}
                     {feature.phases.length === 0 || feature.phase !== null ? (
                       <span className={cn(NOTE, "tabular-nums")}>
-                        · {gt("{done}/{total} tasks", { done: feature.done, total: feature.total })}
+                        · {gt`${{ done: feature.done }}/${{ total: feature.total }} tasks`}
                       </span>
                     ) : null}
                   </span>
@@ -409,28 +403,24 @@ export function BoardDashboard(props: {
                 </div>
                 <div className={cn("min-w-0 text-xs", BELOW, held.length === 0 && NOTE)}>
                   {held.length === 0
-                    ? gt("Nothing open")
+                    ? gt`Nothing open`
                     : `${held.join(", ")}${more > 0 ? ` +${more}` : ""}`}
                 </div>
                 <div className={cn("flex flex-wrap gap-1.5", BELOW)}>
                   {branches.notPushed > 0 ? (
-                    <Tone tone="warning">
-                      {gt("{count} not pushed", { count: branches.notPushed })}
-                    </Tone>
+                    <Tone tone="warning">{gt`${{ count: branches.notPushed }} not pushed`}</Tone>
                   ) : null}
                   {branches.uncommitted > 0 ? (
-                    <Tone tone="warning">
-                      {gt("{count} uncommitted", { count: branches.uncommitted })}
-                    </Tone>
+                    <Tone tone="warning">{gt`${{ count: branches.uncommitted }} uncommitted`}</Tone>
                   ) : null}
                   {branches.prOpen > 0 ? (
-                    <Tone tone="info">{gt("{count} PR open", { count: branches.prOpen })}</Tone>
+                    <Tone tone="info">{gt`${{ count: branches.prOpen }} PR open`}</Tone>
                   ) : null}
                   {branches.notPushed + branches.uncommitted + branches.prOpen >
                   0 ? null : branches.count > 0 ? (
-                    <Tone tone="success">{gt("all pushed")}</Tone>
+                    <Tone tone="success">{gt`all pushed`}</Tone>
                   ) : (
-                    <span className={NOTE}>{gt("No branches")}</span>
+                    <span className={NOTE}>{gt`No branches`}</span>
                   )}
                 </div>
               </div>
@@ -444,15 +434,15 @@ export function BoardDashboard(props: {
   const repos = [...new Set(data.notRemote.map((row) => row.name))];
   const notRemote = (
     <Card
-      title={gt("Not on the remote yet")}
+      title={gt`Not on the remote yet`}
       actions={
         <span className="flex flex-wrap items-center gap-1.5">
           <span className={cn(NOTE, PLAIN)}>
             {checking
-              ? gt("Checking…")
+              ? gt`Checking…`
               : data.branchesCheckedAt === null
-                ? gt("From the last checkpoints")
-                : gt("Checked {when}", { when: when(data.branchesCheckedAt) })}
+                ? gt`From the last checkpoints`
+                : gt`Checked ${{ when: when(data.branchesCheckedAt) }}`}
           </span>
           <Button
             size="xs"
@@ -461,13 +451,13 @@ export function BoardDashboard(props: {
             onClick={() => void recheck()}
           >
             <RefreshCwIcon />
-            {gt("Check now")}
+            {gt`Check now`}
           </Button>
         </span>
       }
     >
       {data.notRemote.length === 0 ? (
-        <Muted>{gt("Every recorded branch is on the remote.")}</Muted>
+        <Muted>{gt`Every recorded branch is on the remote.`}</Muted>
       ) : (
         <div className="grid gap-3">
           {repos.map((repo) => (
@@ -486,28 +476,24 @@ export function BoardDashboard(props: {
                     <span className={NOTE}>{row.feature}</span>
                     {row.pr?.state === "open" ? (
                       <Tone tone="info">
-                        {gt("PR #{n} open → {branch}", { n: row.pr.number, branch: row.pr.target })}
+                        {gt`PR #${{ n: row.pr.number }} open → ${{ branch: row.pr.target }}`}
                       </Tone>
                     ) : null}
                     {!row.pushed ? (
-                      <Tone tone="warning">{gt("not pushed")}</Tone>
+                      <Tone tone="warning">{gt`not pushed`}</Tone>
                     ) : (row.ahead ?? 0) > 0 ? (
-                      <Tone tone="warning">
-                        {gt("{count} not pushed", { count: row.ahead ?? 0 })}
-                      </Tone>
+                      <Tone tone="warning">{gt`${{ count: row.ahead ?? 0 }} not pushed`}</Tone>
                     ) : null}
                     {(row.dirty ?? 0) > 0 ? (
-                      <Tone tone="warning">
-                        {gt("{count} uncommitted", { count: row.dirty ?? 0 })}
-                      </Tone>
+                      <Tone tone="warning">{gt`${{ count: row.dirty ?? 0 }} uncommitted`}</Tone>
                     ) : null}
                     {row.pushed && row.pushed !== row.head ? (
                       <span className={NOTE}>
-                        {gt("pullable @ {commit}", { commit: row.pushed.slice(0, 7) })}
+                        {gt`pullable @ ${{ commit: row.pushed.slice(0, 7) }}`}
                       </span>
                     ) : null}
                     {row.source === "checkpoint" ? (
-                      <span className={NOTE}>{gt("at its last checkpoint")}</span>
+                      <span className={NOTE}>{gt`at its last checkpoint`}</span>
                     ) : null}
                   </button>
                 ))}
@@ -515,7 +501,7 @@ export function BoardDashboard(props: {
           ))}
           {data.notRemoteCount > data.notRemote.length ? (
             <span className={NOTE}>
-              {gt("and {count} more", { count: data.notRemoteCount - data.notRemote.length })}
+              {gt`and ${{ count: data.notRemoteCount - data.notRemote.length }} more`}
             </span>
           ) : null}
         </div>
@@ -554,13 +540,13 @@ export function BoardDashboard(props: {
   const attentionTotal = data.attentionCount + unseen.length;
   const attention = (
     <Card
-      title={gt("Needs attention")}
+      title={gt`Needs attention`}
       actions={
         <span className={cn("rounded-full bg-muted px-2 text-2xs", PLAIN)}>{attentionTotal}</span>
       }
     >
       {attentionTotal === 0 ? (
-        <Muted>{gt("Nothing needs you right now.")}</Muted>
+        <Muted>{gt`Nothing needs you right now.`}</Muted>
       ) : (
         <div>
           {data.attention.map((row) => {
@@ -570,60 +556,54 @@ export function BoardDashboard(props: {
               return attentionRow({
                 key: `decision:${row.decision?.id}`,
                 dot: "needs",
-                label: gt("Decision asked"),
+                label: gt`Decision asked`,
                 badge:
                   row.decision?.type === "blocker" ? (
-                    <Tone tone="error">{gt("blocker")}</Tone>
+                    <Tone tone="error">{gt`blocker`}</Tone>
                   ) : (
-                    <Tone tone={null}>{gt("mandatory")}</Tone>
+                    <Tone tone={null}>{gt`mandatory`}</Tone>
                   ),
                 text: row.decision?.title ?? "",
                 detail: [
                   row.title,
                   row.decision?.raisedFrom && row.decision.raisedFrom.id !== row.taskId
-                    ? gt("raised in {task}", { task: row.decision.raisedFrom.title })
+                    ? gt`raised in ${{ task: row.decision.raisedFrom.title }}`
                     : null,
                   when(row.at),
                 ]
                   .filter(Boolean)
                   .join(" · "),
-                action: gt("Answer"),
+                action: gt`Answer`,
                 onAction: () => open(row.taskId, "decisions"),
               });
             if (row.kind === "blockerCleared")
               return attentionRow({
                 key: `cleared:${row.taskId}`,
                 dot: "finished",
-                label: gt("Blocker cleared"),
+                label: gt`Blocker cleared`,
                 text: [
-                  gt("{blocker} is done. {task} can go on.", {
-                    blocker: row.blocker?.title ?? "",
-                    task: row.title,
-                  }),
+                  gt`${{ blocker: row.blocker?.title ?? "" }} is done. ${{ task: row.title }} can go on.`,
                   next,
                 ]
                   .filter(Boolean)
                   .join(" "),
                 detail: where,
-                action: gt("Open"),
+                action: gt`Open`,
                 onAction: () => open(row.taskId),
               });
             return attentionRow({
               key: `handoff:${row.taskId}`,
               dot: "idle",
-              label: gt("Handoff waiting"),
+              label: gt`Handoff waiting`,
               text: [
-                gt("{task} was soft-released from {workspace}.", {
-                  task: row.title,
-                  workspace: row.handoff?.from ?? "",
-                }),
+                gt`${{ task: row.title }} was soft-released from ${{ workspace: row.handoff?.from ?? "" }}.`,
                 row.handoff?.released,
                 next,
               ]
                 .filter(Boolean)
                 .join(" "),
               detail: where,
-              action: gt("Pick up"),
+              action: gt`Pick up`,
               onAction: () => open(row.taskId, "handoff"),
             });
           })}
@@ -631,24 +611,22 @@ export function BoardDashboard(props: {
             attentionRow({
               key: `unseen:${chat.sessionId}`,
               dot: "finished",
-              label: gt("Turn finished, not seen"),
-              text: task?.title ?? (chat.title || gt("New chat")),
+              label: gt`Turn finished, not seen`,
+              text: task?.title ?? (chat.title || gt`New chat`),
               detail: [
                 task !== null && chat.title ? chat.title : null,
                 seenAt.kind === "finished" ? when(seenAt.at) : null,
               ]
                 .filter(Boolean)
                 .join(" · "),
-              action: gt("Open"),
+              action: gt`Open`,
               onAction: () =>
                 task === null ? props.onOpenThread(chat) : props.onOpenTask(task, "threads"),
             }),
           )}
           {data.attentionCount > data.attention.length ? (
             <div className={cn(ROW, NOTE)}>
-              {gt("and {count} more open decisions, in the side panel", {
-                count: data.attentionCount - data.attention.length,
-              })}
+              {gt`and ${{ count: data.attentionCount - data.attention.length }} more open decisions, in the side panel`}
             </div>
           ) : null}
         </div>
@@ -660,7 +638,7 @@ export function BoardDashboard(props: {
   const needsYouCard =
     props.panel.needsYou.length === 0 ? null : (
       <Card
-        title={gt("Needs you")}
+        title={gt`Needs you`}
         actions={
           <span className={cn("rounded-full bg-muted px-2 text-2xs", PLAIN)}>
             {props.panel.needsYou.length}
@@ -675,12 +653,12 @@ export function BoardDashboard(props: {
               label:
                 wants.kind === "needs"
                   ? wants.why === "approval"
-                    ? gt("Waiting for your approval")
-                    : gt("Waiting for your answer")
-                  : gt("Stopped on an error"),
-              text: task?.title ?? (chat.title || gt("New chat")),
+                    ? gt`Waiting for your approval`
+                    : gt`Waiting for your answer`
+                  : gt`Stopped on an error`,
+              text: task?.title ?? (chat.title || gt`New chat`),
               detail: task !== null && chat.title ? chat.title : "",
-              action: gt("Open thread"),
+              action: gt`Open thread`,
               onAction: () => props.onOpenThread(chat),
             }),
           )}
@@ -689,15 +667,15 @@ export function BoardDashboard(props: {
     );
 
   const levelLabel = (level: 1 | 2 | 3) =>
-    level === 1 ? gt("Feature") : level === 2 ? gt("Module") : gt("Task");
+    level === 1 ? gt`Feature` : level === 2 ? gt`Module` : gt`Task`;
   const pinned = pinnedChats(
     [...board.tasks.flatMap((task) => task.chats), ...board.unlinked],
     props.pinnedThreads,
   );
   const starredCard = (
-    <Card title={gt("Starred and pinned")}>
+    <Card title={gt`Starred and pinned`}>
       {data.starred.length + pinned.length === 0 ? (
-        <Muted>{gt("Star an item or pin a chat and it is listed here.")}</Muted>
+        <Muted>{gt`Star an item or pin a chat and it is listed here.`}</Muted>
       ) : (
         <div>
           {data.starred.map((item) => {
@@ -727,9 +705,9 @@ export function BoardDashboard(props: {
                   className={cn(LINK, "truncate text-sm")}
                   onClick={() => props.onOpenThread(chat)}
                 >
-                  {chat.title || gt("New chat")}
+                  {chat.title || gt`New chat`}
                 </button>
-                <span className={NOTE}>{gt("Pinned chat")}</span>
+                <span className={NOTE}>{gt`Pinned chat`}</span>
               </div>
             </div>
           ))}
@@ -739,9 +717,9 @@ export function BoardDashboard(props: {
   );
 
   const threadsCard = (
-    <Card title={gt("Recent threads")}>
+    <Card title={gt`Recent threads`}>
       {data.threads.length === 0 ? (
-        <Muted>{gt("No open thread on this board.")}</Muted>
+        <Muted>{gt`No open thread on this board.`}</Muted>
       ) : (
         <div>
           {data.threads.map((chat) => {
@@ -756,10 +734,10 @@ export function BoardDashboard(props: {
                     disabled={chat.threadId === null}
                     onClick={() => props.onOpenThread(chat)}
                   >
-                    {chat.title || gt("New chat")}
+                    {chat.title || gt`New chat`}
                   </button>
                   <span className={cn(NOTE, "truncate")}>
-                    {task === undefined ? gt("Standalone") : <>→ {taskLink(task.id, task.title)}</>}
+                    {task === undefined ? gt`Standalone` : <>→ {taskLink(task.id, task.title)}</>}
                     {" · "}
                     {when(chat.updatedAt)}
                   </span>
@@ -774,35 +752,35 @@ export function BoardDashboard(props: {
 
   const proofText = (proof: Dashboard["finished"][number]["proof"]) =>
     proof === "reviewed"
-      ? gt("reviewed")
+      ? gt`reviewed`
       : proof === "check-passed"
-        ? gt("check passed")
+        ? gt`check passed`
         : proof === "check-failed"
-          ? gt("check failed")
+          ? gt`check failed`
           : proof === "review-failed"
-            ? gt("a review found a problem")
-            : gt("unverified");
+            ? gt`a review found a problem`
+            : gt`unverified`;
   const finishedCard = (
-    <Card title={gt("Recently finished")}>
+    <Card title={gt`Recently finished`}>
       {data.finished.length === 0 ? (
-        <Muted>{gt("Nothing is finished yet.")}</Muted>
+        <Muted>{gt`Nothing is finished yet.`}</Muted>
       ) : (
         <div>
           {data.finished.map((row) => {
             const status = finishedStatus(row);
             const lead =
               status.lead.kind === "softRelease"
-                ? gt("Soft release at {sha}", { sha: status.lead.sha })
+                ? gt`Soft release at ${{ sha: status.lead.sha }}`
                 : status.lead.kind === "merged"
-                  ? gt("Merged into {target}", { target: status.lead.target })
-                  : gt("Done");
+                  ? gt`Merged into ${{ target: status.lead.target }}`
+                  : gt`Done`;
             const tail =
               status.tail.kind === "notPushed"
                 ? status.tail.count === 1
-                  ? gt("in 1 commit not pushed")
-                  : gt("in {count} commits not pushed", { count: status.tail.count })
+                  ? gt`in 1 commit not pushed`
+                  : gt`in ${{ count: status.tail.count }} commits not pushed`
                 : status.tail.kind === "prOpen"
-                  ? gt("PR open")
+                  ? gt`PR open`
                   : proofText(status.tail.kind);
             return (
               <div key={row.id} className={ROW}>

@@ -11,7 +11,7 @@ import {
 } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { memo, useEffect, useState, useSyncExternalStore } from "react";
 
 import { useLocalStorage, writeLocalStorageValue } from "~/hooks/useLocalStorage";
@@ -507,20 +507,16 @@ function detailOf(
   const provider = thread.runtime?.providerName ?? "";
   switch (status) {
     case "request":
-      return gt("{count, plural, one {{count} guest message} other {{count} guest messages}}", {
-        count: thread.pendingGuestMessageCount ?? 1,
-      });
+      return gt`${plural({ count: thread.pendingGuestMessageCount ?? 1 }, { one: part`${{ count: thread.pendingGuestMessageCount ?? 1 }} guest message`, other: part`${{ count: thread.pendingGuestMessageCount ?? 1 }} guest messages` })}`;
     case "waiting":
-      return thread.blockedOnThreadWait === true ? gt("on another chat") : gt("on background work");
+      return thread.blockedOnThreadWait === true ? gt`on another chat` : gt`on background work`;
     case "failed":
       return thread.runtime?.lastError ?? provider;
     case "limited": {
       const reset = thread.runtime?.usageLimitResetAt ?? thread.limitRecovery?.resetAt ?? null;
       return reset === null
         ? provider
-        : gt("Retry after {time}", {
-            time: new Date(reset).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
-          });
+        : gt`Retry after ${{ time: new Date(reset).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }}`;
     }
     default:
       return provider;

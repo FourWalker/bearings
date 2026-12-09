@@ -1,6 +1,6 @@
 {
   "name": "@t3tools/contracts",
-  "version": "0.1.13-board.12",
+  "version": "0.1.15-board.13",
   "private": true,
   "files": [
     "dist"

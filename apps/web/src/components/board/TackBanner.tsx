@@ -252,22 +252,22 @@ export function TackBanner(props: {
 
   const stamp =
     notice.goal !== null && notice.kind === "needs"
-      ? gt("Goal needs you")
+      ? gt`Goal needs you`
       : notice.kind === "needs"
-        ? gt("Needs you")
+        ? gt`Needs you`
         : notice.kind === "stopped"
-          ? gt("Stopped")
-          : gt("Finished");
+          ? gt`Stopped`
+          : gt`Finished`;
   const line =
     notice.kind === "stopped"
-      ? gt("The turn stopped on an error.")
+      ? gt`The turn stopped on an error.`
       : notice.kind === "finished"
-        ? gt("The turn finished. Its result is waiting for you.")
+        ? gt`The turn finished. Its result is waiting for you.`
         : notice.goal !== null
-          ? gt("Its thread stopped and waits for you.")
+          ? gt`Its thread stopped and waits for you.`
           : notice.why === "approval"
             ? null
-            : gt("It asked a question.");
+            : gt`It asked a question.`;
   const threadId = notice.chat?.threadId ?? null;
   const approval = notice.kind === "needs" && notice.why === "approval" && threadId !== null;
 
@@ -291,7 +291,7 @@ export function TackBanner(props: {
         <Button
           size="icon-micro"
           variant="ghost-muted"
-          aria-label={gt("Later: Tack keeps it")}
+          aria-label={gt`Later: Tack keeps it`}
           onClick={(event) => leave(event.currentTarget.closest<HTMLElement>(".tack-banner"))}
         >
           <XIcon />
@@ -321,17 +321,17 @@ export function TackBanner(props: {
         <div className="mt-1 flex flex-wrap gap-1.5">
           <Button size="compact" variant={approval ? "outline" : "default"} onClick={props.onOpen}>
             {notice.goal !== null
-              ? gt("Open the Goal")
+              ? gt`Open the Goal`
               : notice.task !== null
-                ? gt("Go to task")
-                : gt("Open the thread")}
+                ? gt`Go to task`
+                : gt`Open the thread`}
           </Button>
           <Button
             size="compact"
             variant="ghost"
             onClick={(event) => leave(event.currentTarget.closest<HTMLElement>(".tack-banner"))}
           >
-            {gt("Later")}
+            {gt`Later`}
           </Button>
         </div>
       </div>

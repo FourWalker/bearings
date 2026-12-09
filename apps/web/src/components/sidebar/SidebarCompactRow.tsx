@@ -76,13 +76,13 @@ export function SidebarCompactRowBody(props: {
   // Clay Post shows the chip as a postmark with its own words.
   const stamp =
     props.tone === "working" || props.tone === "waiting"
-      ? gt("In transit", { $context: "postmark on a working chat" })
+      ? gt({ context: "postmark on a working chat" })`In transit`
       : props.tone === "needs"
-        ? gt("Reply", { $context: "postmark on a chat waiting for you" })
+        ? gt({ context: "postmark on a chat waiting for you" })`Reply`
         : props.tone === "done"
-          ? gt("Delivered", { $context: "postmark on a finished chat" })
+          ? gt({ context: "postmark on a finished chat" })`Delivered`
           : props.tone === "stopped"
-            ? gt("Returned", { $context: "postmark on a stopped chat" })
+            ? gt({ context: "postmark on a stopped chat" })`Returned`
             : null;
   return (
     <div

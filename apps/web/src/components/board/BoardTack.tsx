@@ -160,7 +160,7 @@ export function TackBoardProvider(
   const chat = useTackChat(props, { follow: tab === "tack", asleep: !awake });
   // The note Tack stands on: it stays there until a reply names another note or it is sent home.
   const [stand, setStand] = useState<string | null>(null);
-  const about = (title: string) => gt("About “{title}”: ", { title });
+  const about = (title: string) => gt`About “${{ title }}”: `;
   if (!awake && stand !== null) {
     setStand(null);
     // The opening words put in the box for that note leave with Tack, unless the person wrote on.
@@ -492,7 +492,7 @@ function TackFigure(props: { readonly kind: AnchorKind; readonly scale: number }
       type="button"
       data-tack-figure={props.kind}
       data-tack-self
-      aria-label={gt("Tack")}
+      aria-label={gt`Tack`}
       draggable
       className="block cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       style={landings === null ? { visibility: "hidden" } : undefined}
@@ -579,7 +579,7 @@ function TackGhost(props: { readonly scale: number }) {
     <button
       type="button"
       data-tack-ghost
-      aria-label={gt("Send Tack home")}
+      aria-label={gt`Send Tack home`}
       className="block cursor-pointer rounded-md opacity-20 outline-none hover:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       onClick={() => board.chat.setView("closed")}
     >
@@ -668,9 +668,7 @@ function TackPointer(props: { readonly direction: Offscreen; readonly title: str
         }
       >
         <Icon className="size-3.5" />
-        {props.title === null
-          ? gt("Tack is over here")
-          : gt("Tack is at {title}", { title: props.title })}
+        {props.title === null ? gt`Tack is over here` : gt`Tack is at ${{ title: props.title }}`}
       </button>
     </div>
   );
@@ -775,20 +773,10 @@ export function TackCorner(props: {
             }}
           >
             {board.notices.length > 0
-              ? gt("Hi, I'm Tack. I'm holding {count} for you. Click me to see.", {
-                  count: board.notices.length,
-                })
+              ? gt`Hi, I'm Tack. I'm holding ${{ count: board.notices.length }} for you. Click me to see.`
               : props.blocked > 0
-                ? gt(
-                    "Hi, I'm Tack. {active} open, {blocked} blocked. Click me or press T to talk.",
-                    {
-                      active: props.active,
-                      blocked: props.blocked,
-                    },
-                  )
-                : gt("Hi, I'm Tack. {active} open, nothing blocked. Click me or press T to talk.", {
-                    active: props.active,
-                  })}
+                ? gt`Hi, I'm Tack. ${{ active: props.active }} open, ${{ blocked: props.blocked }} blocked. Click me or press T to talk.`
+                : gt`Hi, I'm Tack. ${{ active: props.active }} open, nothing blocked. Click me or press T to talk.`}
           </button>
         ) : null}
         <div className="pointer-events-auto relative grid size-28 place-items-center rounded-full border bg-card/55 shadow-sm backdrop-blur-md">
@@ -812,12 +800,12 @@ export function TackHost(props: {
   const home = atHome(board);
   const { chat } = board;
   const line = !home
-    ? gt("Over at {title}.", { title: board.focusTitle ?? "" })
+    ? gt`Over at ${{ title: board.focusTitle ?? "" }}.`
     : chat.busy
-      ? gt("Checking the board…")
+      ? gt`Checking the board…`
       : chat.waiting
-        ? gt("I need your answer.")
-        : gt("{active} open · {blocked} blocked · {todo} to do", props);
+        ? gt`I need your answer.`
+        : gt`${{ active: props.active }} open · ${{ blocked: props.blocked }} blocked · ${{ todo: props.todo }} to do`;
   return (
     <div data-tack-home="host" className="mb-4 grid gap-2 border-b pb-3">
       <div className="flex items-end gap-2">
@@ -839,8 +827,8 @@ export function TackPanelTabs(props: { readonly stand: ReactNode }) {
   const board = useTackBoard();
   if (board === null) return props.stand;
   const tabs = [
-    ["stand", gt("Where things stand")],
-    ["tack", gt("Tack")],
+    ["stand", gt`Where things stand`],
+    ["tack", gt`Tack`],
   ] as const;
   return (
     <>
@@ -944,7 +932,7 @@ function TackBubble() {
         <div data-tack-bubble className="grid min-w-0 grid-cols-1 gap-2">
           <div className="flex items-center gap-1">
             <span className="min-w-0 flex-1 truncate font-medium text-sm">
-              {board.focusTitle ?? gt("Tack")}
+              {board.focusTitle ?? gt`Tack`}
             </span>
             <TackLookMenu
               skin={look.skin}
@@ -956,17 +944,17 @@ function TackBubble() {
               show={showMode}
               onShow={setShowMode}
             />
-            <HeaderButton label={gt("Full history")} onClick={() => board.setTab("tack")}>
-              <span className="px-1 text-xs">{gt("History")}</span>
+            <HeaderButton label={gt`Full history`} onClick={() => board.setTab("tack")}>
+              <span className="px-1 text-xs">{gt`History`}</span>
             </HeaderButton>
-            <HeaderButton label={gt("Send Tack home")} onClick={() => chat.setView("closed")}>
+            <HeaderButton label={gt`Send Tack home`} onClick={() => chat.setView("closed")}>
               <XIcon />
             </HeaderButton>
           </div>
           {board.notices.length > 0 ? (
             <div data-tack-held className="grid gap-0.5 border-b pb-2">
               <span className="px-1 text-muted-foreground text-xs">
-                {gt("Tack is holding {count}", { count: board.notices.length })}
+                {gt`Tack is holding ${{ count: board.notices.length }}`}
               </span>
               {board.notices.map((notice) => (
                 <button
@@ -989,10 +977,10 @@ function TackBubble() {
                   <span className="min-w-0 flex-1 truncate">{notice.title}</span>
                   <span className="shrink-0 text-muted-foreground text-xs">
                     {notice.kind === "needs"
-                      ? gt("needs you")
+                      ? gt`needs you`
                       : notice.kind === "stopped"
-                        ? gt("stopped")
-                        : gt("finished")}
+                        ? gt`stopped`
+                        : gt`finished`}
                   </span>
                 </button>
               ))}

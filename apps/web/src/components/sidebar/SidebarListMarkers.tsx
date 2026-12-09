@@ -125,7 +125,7 @@ export function SidebarDragBoundary(props: {
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className="pointer-events-none relative mx-0.5 -mb-px h-0"
+      className={cn("pointer-events-none relative mx-0.5 -mb-px", props.visible ? "h-6" : "h-0")}
     >
       {props.visible ? (
         <div className="sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center gap-2">
@@ -220,23 +220,21 @@ export function SidebarWorkingScopeSwitch(props: {
         }
       >
         {props.scoped && !props.everywhere && props.elsewhere > 0 ? (
-          <span className="tabular-nums">
-            {gt("+{count} elsewhere", { count: props.elsewhere })}
-          </span>
+          <span className="tabular-nums">{gt`+${{ count: props.elsewhere }} elsewhere`}</span>
         ) : (
-          <span>{gt("All boards")}</span>
+          <span>{gt`All boards`}</span>
         )}
         <Switch
           size="sm"
           checked={props.everywhere}
           onCheckedChange={props.onToggle}
-          aria-label={gt("All boards")}
+          aria-label={gt`All boards`}
         />
       </TooltipTrigger>
       <TooltipPopup>
         {props.scoped
-          ? gt("Show chats at work on every board, not only the projects this list is filtered to")
-          : gt("Every board is in this list. On, each chat shows its project's icon.")}
+          ? gt`Show chats at work on every board, not only the projects this list is filtered to`
+          : gt`Every board is in this list. On, each chat shows its project's icon.`}
       </TooltipPopup>
     </Tooltip>
   );
