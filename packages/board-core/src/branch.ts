@@ -5,9 +5,16 @@
  *
  * @module board-core/branch
  */
-import type { RepoState, Task } from "./types.ts";
+import type { Board, RepoState, Task } from "./types.ts";
 
 const keyOf = (name: string, branch: string) => `${name.toLowerCase()}\n${branch}`;
+
+/** Hidden when a board has not chosen its own list in Board settings. */
+export const DEFAULT_HIDDEN_BRANCHES: ReadonlyArray<string> = ["main", "master"];
+
+/** Branches the board's Branches views leave out, such as its mainlines. */
+export const hiddenBranchesOf = (board: Pick<Board, "hiddenBranches"> | undefined) =>
+  new Set(board?.hiddenBranches ?? DEFAULT_HIDDEN_BRANCHES);
 
 /** Records the branches of a checkpoint's repo state on `task`; true when anything changed. */
 export function noteBranches(
@@ -50,6 +57,7 @@ export function setBranchLink(
   branch: string,
   on: boolean,
   now: number,
+  hidden: ReadonlySet<string> = new Set(),
 ): { readonly message: string } | string {
   const repo = name.trim();
   const br = branch.trim();
@@ -58,6 +66,8 @@ export function setBranchLink(
   const links = task.branches ?? [];
   const found = links.find((l) => keyOf(l.name, l.branch) === key);
   if (on) {
+    if (hidden.has(br))
+      return `${br} is hidden in Board settings, so the Branches tab would not show it.`;
     task.branchesDropped = (task.branchesDropped ?? []).filter((k) => k !== key);
     if (!task.branchesDropped.length) delete task.branchesDropped;
     if (found) return { message: `${repo} ${br} is already linked.` };

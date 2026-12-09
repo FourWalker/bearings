@@ -15,7 +15,7 @@ import {
   setStepDone,
   stepDone,
 } from "./plan.ts";
-import { setBranchLink, softReleaseLine } from "./branch.ts";
+import { hiddenBranchesOf, setBranchLink, softReleaseLine } from "./branch.ts";
 import {
   activePhases,
   currentPhase,
@@ -1295,6 +1295,7 @@ export async function editTask(
         edit.branch,
         edit.op === "linkBranch",
         store.clock.now(),
+        hiddenBranchesOf((await store.loadRegistry()).boards.find((b) => b.id === boardId)),
       );
       if (typeof done === "string") throw new BoardEditError(done);
       await store.saveTask(boardId, task);
@@ -1603,6 +1604,8 @@ export type BoardSettingsEdit =
   | { readonly op: "saveRules"; readonly rules: string }
   | { readonly op: "setBoardMode"; readonly on: boolean }
   | { readonly op: "setDailyBriefing"; readonly on: boolean }
+  /** Replaces the branch names the Branches views leave out; an empty list hides none. */
+  | { readonly op: "setHiddenBranches"; readonly branches: ReadonlyArray<string> }
   /** The board's merge mode, which features and modules follow unless they set their own. */
   | { readonly op: "setMerge"; readonly merge: MergeMode | null }
   | ({ readonly op: "setSlot" } & Omit<SlotBuild, "dir">)
@@ -1866,6 +1869,11 @@ export async function editBoard(
       if (rest.length === (board.slots ?? []).length) throw new BoardEditError("No such slot.");
       if (rest.length) board.slots = rest;
       else delete board.slots;
+      break;
+    }
+    case "setHiddenBranches": {
+      const names = [...new Set(edit.branches.map((b) => b.trim()).filter(Boolean))];
+      board.hiddenBranches = names;
       break;
     }
     case "saveRegisters":

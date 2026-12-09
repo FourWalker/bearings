@@ -38,7 +38,9 @@ import {
   BoardChat,
   BoardEditError,
   type LiveCheckout,
+  type LookupBranchPr,
   readBranchStatus,
+  hiddenBranchesOf,
   readDashboard,
   base,
   createBoard as createNewBoard,
@@ -72,6 +74,7 @@ import * as BoardFile from "./BoardFile.ts";
 
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import type { GitWorkflowService } from "../git/GitWorkflowService.ts";
 
 export class BoardService extends Context.Service<
   BoardService,
@@ -88,6 +91,7 @@ export class BoardService extends Context.Service<
     readonly branchStatus: (
       input: BoardTaskDetailInput,
       checkout: (cwd: string) => Effect.Effect<VcsStatusResult, GitManagerServiceError>,
+      branchPullRequest: GitWorkflowService["Service"]["branchPullRequest"],
     ) => Effect.Effect<BoardBranchStatus, BoardReadError>;
     /** Everything the Dashboard shows, from board files alone: no git and no model call. */
     readonly dashboard: (
@@ -279,6 +283,7 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
   const branchStatus = Effect.fn("BoardService.branchStatus")(function* (
     input: BoardTaskDetailInput,
     checkout: (cwd: string) => Effect.Effect<VcsStatusResult, GitManagerServiceError>,
+    branchPullRequest: GitWorkflowService["Service"]["branchPullRequest"],
   ) {
     const context = yield* Effect.context<never>();
     const live: LiveCheckout = (dir) =>
@@ -300,11 +305,18 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
           Effect.orElseSucceed(() => null),
         ),
       );
+    const lookupPr: LookupBranchPr = (cwd, branch) =>
+      Effect.runPromiseWith(context)(
+        branchPullRequest({ cwd, branch }).pipe(
+          Effect.map((pr) => pr && { ...pr, target: pr.baseRef }),
+          Effect.orElseSucceed(() => null),
+        ),
+      );
     // It keeps the last good read on the item, so it saves under the same lock as edits.
     const status = yield* editLock.withLock(
       input.boardId,
       Effect.tryPromise({
-        try: () => readBranchStatus(store, input.boardId, input.taskId, git, live),
+        try: () => readBranchStatus(store, input.boardId, input.taskId, git, live, lookupPr),
         catch: failed,
       }),
     );
@@ -399,6 +411,7 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
       dailyBriefing: !board.dailyBriefingOff,
       merge: board.merge ?? null,
       slots: board.slots ?? [],
+      hiddenBranches: [...hiddenBranchesOf(board)],
       registers: (board.registers ?? []).map((r) => ({ id: r.id, topic: r.topic, url: r.url })),
     } satisfies BoardSettings;
   });

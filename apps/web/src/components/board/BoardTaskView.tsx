@@ -161,14 +161,7 @@ export function BoardTaskView(props: BoardTaskViewProps) {
           ] as const,
         ]),
     ["plan", gt("Plan & Docs")],
-    ...(task.level < 3
-      ? [
-          [
-            "branches",
-            gt("Branches ({count})", { count: detail.data?.repoTree?.length ?? 0 }),
-          ] as const,
-        ]
-      : []),
+    ...(task.level < 3 ? [["branches", gt("Branches")] as const] : []),
     ["handoff", gt("Handoff")],
     ...(!master && (task.level < 3 || kids.length > 0)
       ? [["subtasks", gt("Tasks ({count})", { count: kids.length })] as const]

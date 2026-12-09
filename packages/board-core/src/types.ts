@@ -349,6 +349,8 @@ export interface Board {
   rules?: string | undefined;
   merge?: MergeMode | undefined;
   slots?: Slot[] | undefined;
+  /** Branch names the Branches views leave out; missing means DEFAULT_HIDDEN_BRANCHES. */
+  hiddenBranches?: string[] | undefined;
 }
 
 export interface Registry {

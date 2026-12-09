@@ -393,6 +393,16 @@ describe("readDashboard", () => {
       "exports",
       "retry-policy",
     ]);
+    await edit("retry-policy", { op: "star", on: true });
+    expect((await read())?.features.map((feature) => feature.id)).toEqual([
+      "retry-policy",
+      "exports",
+    ]);
+    await edit("exports", { op: "star", on: true });
+    expect((await read())?.features.map((feature) => feature.id)).toEqual([
+      "exports",
+      "retry-policy",
+    ]);
   });
 
   it("lists recently finished work with what is on record for it", async () => {

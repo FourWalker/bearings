@@ -14,7 +14,7 @@ import {
 } from "./plan.ts";
 import { KNOWLEDGE_KIND, moveUpRefusal, moveUpTarget } from "./edit.ts";
 import { goalOpen, listGoals } from "./goal.ts";
-import { branchDropped } from "./branch.ts";
+import { branchDropped, hiddenBranchesOf } from "./branch.ts";
 import { activePhases, flowOf } from "./phase.ts";
 import { evidenceLine } from "./verify.ts";
 import { type BoardStore, decisionType, mergeOf } from "./store.ts";
@@ -588,7 +588,11 @@ export interface RepoGroup {
  * Groups tasks by the repo and branch each was recorded or linked on, the newest record first:
  * each branch once, with every task and (under a Phases `item`) every phase that used it.
  */
-export function repoTreeOf(tasks: ReadonlyArray<Task>, item?: Task): RepoGroup[] {
+export function repoTreeOf(
+  tasks: ReadonlyArray<Task>,
+  item?: Task,
+  hidden: ReadonlySet<string> = new Set(),
+): RepoGroup[] {
   const groups = new Map<string, { -readonly [K in keyof RepoGroup]: RepoGroup[K] }>();
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const phases = item ? activePhases(item) : [];
@@ -610,6 +614,7 @@ export function repoTreeOf(tasks: ReadonlyArray<Task>, item?: Task): RepoGroup[]
       .map((l) => ({ name: l.name, branch: l.branch, head: "", at: l.lastAt, state: null }));
     const phase = phaseOfTask(task);
     for (const r of [...fromState, ...linksOnly]) {
+      if (hidden.has(r.branch)) continue;
       const link = task.branches?.find((l) => l.name === r.name && l.branch === r.branch);
       const key = `${r.name}
 ${r.branch}`;
@@ -697,15 +702,17 @@ export async function readTaskDetail(
   const ancestors = await store.ancestorsOf(boardId, task);
   const rootFirst = ancestors.toReversed();
   const master = rootFirst[0] ?? task;
-  const [masterPlan, plan, handoff, stepNotes, parentHandoffs, sessions, all] = await Promise.all([
-    store.readText(store.masterPath(boardId, master.id)),
-    store.readText(store.planPath(boardId, task.id)),
-    store.readText(store.livingPath(boardId, task.id)),
-    store.stepNotes(boardId, task.id),
-    Promise.all(rootFirst.map((a) => store.readText(store.livingPath(boardId, a.id)))),
-    store.listSessions(boardId),
-    levelOf(task) === 3 ? Promise.resolve([] as Task[]) : store.listTasks(boardId),
-  ]);
+  const [masterPlan, plan, handoff, stepNotes, parentHandoffs, sessions, all, registry] =
+    await Promise.all([
+      store.readText(store.masterPath(boardId, master.id)),
+      store.readText(store.planPath(boardId, task.id)),
+      store.readText(store.livingPath(boardId, task.id)),
+      store.stepNotes(boardId, task.id),
+      Promise.all(rootFirst.map((a) => store.readText(store.livingPath(boardId, a.id)))),
+      store.listSessions(boardId),
+      levelOf(task) === 3 ? Promise.resolve([] as Task[]) : store.listTasks(boardId),
+      store.loadRegistry(),
+    ]);
   const tree = new Set([task.id]);
   for (let grew = true; grew;) {
     grew = false;
@@ -816,6 +823,7 @@ export async function readTaskDetail(
           x.id === task.id ? { ...x, repoState: undefined, doneEvidence: undefined } : x,
         ),
       task,
+      hiddenBranchesOf(registry.boards.find((b) => b.id === boardId)),
     ),
     parents: rootFirst.map((a, i) => ({
       id: a.id,

@@ -289,18 +289,19 @@ export function BoardDashboard(props: {
   const FEATURE_GRID =
     "grid grid-cols-[20px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 @3xl/board:grid-cols-[20px_minmax(0,1.15fr)_minmax(0,1.5fr)_minmax(0,1.3fr)_minmax(0,.9fr)]";
   const BELOW = "col-start-2 @3xl/board:col-auto";
+  const featured = data.features.slice(0, 5);
   const featuresCard = (
     <Card
       title={gt("Where each feature stands")}
       actions={
         <span className={cn(NOTE, PLAIN)}>
-          {data.features.length === 1
+          {featured.length === 1
             ? gt("1 feature")
-            : gt("{count} features", { count: data.features.length })}
+            : gt("{count} features", { count: featured.length })}
         </span>
       }
     >
-      {data.features.length === 0 ? (
+      {featured.length === 0 ? (
         <Muted>{gt("No feature yet.")}</Muted>
       ) : (
         <div>
@@ -316,7 +317,7 @@ export function BoardDashboard(props: {
             <span>{gt("Held open by")}</span>
             <span>{gt("Branches")}</span>
           </div>
-          {data.features.map((feature) => {
+          {featured.map((feature) => {
             const task = index.byId.get(feature.id);
             const working =
               task !== undefined &&
@@ -519,11 +520,6 @@ export function BoardDashboard(props: {
           ) : null}
         </div>
       )}
-      <p className={NOTE}>
-        {gt(
-          "Only branches with local work are listed here. Each feature page lists every branch it touches.",
-        )}
-      </p>
     </Card>
   );
 

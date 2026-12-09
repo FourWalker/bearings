@@ -6,7 +6,7 @@ import * as NodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 
 import { type LiveCheckout, readBranchStatus } from "./branchStatus.ts";
-import { createTask } from "./edit.ts";
+import { createTask, editBoard } from "./edit.ts";
 import { type BoardGit, type BranchInfo, noGit } from "./io.ts";
 import { nodeIO, repoName } from "./nodeIO.ts";
 import { BoardStore } from "./store.ts";
@@ -127,10 +127,93 @@ describe("readBranchStatus", () => {
       (await store.loadTask("nefx", "retry"))?.branchRecords?.["api\nfeat/retry"]?.gone,
     ).toBeUndefined();
     await read({ ...noGit, branchInfo: async () => null }, async () => null);
-    // The repo isn't on this machine: the kept record, not gone.
+    // Another machine without the repo still sees the last known deletion.
     await NodeFSP.rm(repoDir, { recursive: true, force: true });
     const away = await read({ ...noGit, branchInfo: async () => info }, live);
-    expect(away?.rows[0]).toMatchObject({ status: "kept", gone: false, record: { head: "ccc" } });
+    expect(away?.rows[0]).toMatchObject({ status: "kept", gone: true, record: { head: "ccc" } });
+  });
+
+  it("recovers a merged PR after the branch was deleted before the first read", async () => {
+    const git: BoardGit = { ...noGit, branchInfo: async () => null };
+    const merged = {
+      number: 41,
+      title: "Retry",
+      url: "u",
+      state: "merged",
+      target: "main",
+    } as const;
+    const status = await readBranchStatus(
+      store,
+      "nefx",
+      "retry",
+      git,
+      async () => null,
+      async () => merged,
+    );
+    expect(status?.rows[0]).toMatchObject({
+      gone: true,
+      record: { head: "aaa", pr: merged, ahead: null, dirty: null },
+    });
+    expect(
+      (await store.loadTask("nefx", "retry"))?.branchRecords?.["api\nfeat/retry"],
+    ).toMatchObject({
+      gone: true,
+      pr: merged,
+    });
+  });
+
+  it("skips the board's hidden branches, main and master until it names its own", async () => {
+    const task = (await store.loadTask("nefx", "backoff")) as Task;
+    const checkpoint = task.repoState?.[0];
+    if (!checkpoint) throw new Error("Missing branch checkpoint");
+    task.repoState = [checkpoint, { ...checkpoint, branch: "main" }];
+    task.branches = ["demo", "nefx-demo", "fix/demo"].map((branch) => ({
+      name: "api",
+      branch,
+      by: "person",
+      firstAt: 1,
+      lastAt: 1,
+    }));
+    await store.saveTask("nefx", task);
+    const branches = async () =>
+      (await read({ ...noGit, branchInfo: async () => info }, async () => null))?.rows.map(
+        (row) => row.branch,
+      );
+    expect(await branches()).toEqual(["feat/retry", "demo", "nefx-demo", "fix/demo"]);
+
+    await editBoard(store, "nefx", {
+      op: "setHiddenBranches",
+      branches: ["main", " demo", "nefx-demo"],
+    });
+    expect(await branches()).toEqual(["feat/retry", "fix/demo"]);
+
+    await editBoard(store, "nefx", { op: "setHiddenBranches", branches: [] });
+    expect(await branches()).toEqual(["feat/retry", "main", "demo", "nefx-demo", "fix/demo"]);
+  });
+
+  it("uses a merged PR after upstream deletion only when it covers the local head", async () => {
+    const git: BoardGit = {
+      ...noGit,
+      branchInfo: async () => ({ ...info, upstream: null, pushed: null, ahead: null }),
+    };
+    const readWithHead = (headSha: string) =>
+      readBranchStatus(
+        store,
+        "nefx",
+        "retry",
+        git,
+        async () => null,
+        async () => ({
+          number: 41,
+          title: "Retry",
+          url: "u",
+          state: "merged",
+          target: "main",
+          headSha,
+        }),
+      );
+    expect((await readWithHead("aaabbbccc"))?.rows[0]?.record?.pr).toBeNull();
+    expect((await readWithHead("cccaaabbb"))?.rows[0]?.record?.pr?.state).toBe("merged");
   });
 });
 

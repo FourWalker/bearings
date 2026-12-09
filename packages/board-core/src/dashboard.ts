@@ -5,7 +5,7 @@
  * @module board-core/dashboard
  */
 import { type ActivitySince, activitySince } from "./activity.ts";
-import { softReleaseLine } from "./branch.ts";
+import { hiddenBranchesOf, softReleaseLine } from "./branch.ts";
 import { activePhases, phaseProgress, type PhaseStanding } from "./phase.ts";
 import { nextStep, type PlanStep } from "./plan.ts";
 import { type BoardStore, decisionType, levelOf } from "./store.ts";
@@ -178,6 +178,7 @@ export async function readDashboard(
 ): Promise<BoardDashboard | null> {
   const board = (await store.loadRegistry()).boards.find((b) => b.id === boardId);
   if (!board) return null;
+  const hidden = hiddenBranchesOf(board);
   // In the order they were made, as a parent lists its children.
   const all = (await store.listTasks(boardId)).toSorted((a, b) => a.createdAt - b.createdAt);
   const byId = new Map(all.map((t) => [t.id, t]));
@@ -244,7 +245,7 @@ export async function readDashboard(
   let branchesCheckedAt: number | null = null;
   for (const feature of features) {
     const tree = [feature, ...below(feature.id)];
-    const groups = repoTreeOf(tree, feature);
+    const groups = repoTreeOf(tree, feature, hidden);
     groupsOf.set(feature.id, groups);
     for (const group of groups) {
       const key = branchKey(group.name, group.branch);
@@ -541,7 +542,10 @@ export async function readDashboard(
     also,
     attention,
     attentionCount: attentionAll.length,
-    features: features.slice(0, DASHBOARD_LIMITS.features).map(standing),
+    features: features
+      .toSorted((a, b) => Number(b.starredAt !== undefined) - Number(a.starredAt !== undefined))
+      .slice(0, DASHBOARD_LIMITS.features)
+      .map(standing),
     notRemote: local.slice(0, DASHBOARD_LIMITS.branches),
     notRemoteCount: local.length,
     branchesCheckedAt,

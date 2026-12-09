@@ -108,10 +108,11 @@ export async function openBoardFile(store: BoardStore, contents: string) {
       }
     }
   }
-  const { merge, slots, ...kept } = settings;
+  const { merge, slots, hiddenBranches, ...kept } = settings;
   const board: Board = {
     ...kept,
     ...(merge ? { merge: { ...merge } } : {}),
+    ...(hiddenBranches ? { hiddenBranches: [...hiddenBranches] } : {}),
     ...(slots?.length ? { slots: slots.map((slot) => ({ ...slot })) } : {}),
     id,
     createdAt,

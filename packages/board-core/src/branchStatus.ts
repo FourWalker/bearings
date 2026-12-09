@@ -1,12 +1,13 @@
 /**
  * Live status of an item's branches, read on demand. Commit facts come from local git (no network);
- * changes and the PR from T3's status reader for the branch a checkout has out. The last good read
+ * changes from T3's checkout status and PRs from its source control provider. The last good read
  * is kept on the item, so a deleted branch, or one only another machine has, still shows it.
  */
 import type { BoardGit } from "./io.ts";
 import { levelOf, type BoardStore } from "./store.ts";
 import { base, isInside, norm } from "./text.ts";
 import type { BranchPr, BranchRecord, Task } from "./types.ts";
+import { hiddenBranchesOf } from "./branch.ts";
 import { repoTreeOf } from "./view.ts";
 
 /** What T3's status reader says about the checkout at `dir`; null when it can't say. */
@@ -15,6 +16,11 @@ export type LiveCheckout = (dir: string) => Promise<{
   readonly dirty: number;
   readonly pr: BranchPr | null;
 } | null>;
+
+export type LookupBranchPr = (
+  dir: string,
+  branch: string,
+) => Promise<(BranchPr & { readonly headSha?: string | null | undefined }) | null>;
 
 export interface BranchRow {
   readonly name: string;
@@ -61,6 +67,7 @@ export async function readBranchStatus(
   taskId: string,
   git: BoardGit,
   live: LiveCheckout,
+  lookupPr?: LookupBranchPr,
 ): Promise<{ readonly checkedAt: number; readonly rows: ReadonlyArray<BranchRow> } | null> {
   const board = (await store.loadRegistry()).boards.find((b) => b.id === boardId);
   const item = await store.loadTask(boardId, taskId);
@@ -77,7 +84,7 @@ export async function readBranchStatus(
   const records = { ...item.branchRecords };
   let changed = false;
   const rows: BranchRow[] = [];
-  for (const group of repoTreeOf(tree, item)) {
+  for (const group of repoTreeOf(tree, item, hiddenBranchesOf(board))) {
     const key = keyOf(group.name, group.branch);
     const recorded = [
       ...new Set(
@@ -87,12 +94,26 @@ export async function readBranchStatus(
       ),
     ];
     const dir = await repoDirOf(store, git, group.name, recorded, roots);
-    const info =
-      dir && git.branchInfo ? await git.branchInfo(dir, group.branch).catch(() => null) : null;
+    const info = dir ? await git.branchInfo?.(dir, group.branch).catch(() => undefined) : undefined;
+    const gone = info === null;
     let record = records[key] ?? null;
+    const merged = record?.pr?.state === "merged" && (!info || record.head === info.head);
+    const lookup =
+      dir && lookupPr && !merged && (gone || (info && !info.pushed))
+        ? await lookupPr(dir, group.branch).catch(() => null)
+        : null;
+    const pr = lookup && {
+      number: lookup.number,
+      title: lookup.title,
+      url: lookup.url,
+      state: lookup.state,
+      target: lookup.target,
+    };
     if (dir && info) {
       const checkout = await live(dir).catch(() => null);
       const out = checkout?.branch === group.branch ? checkout : null;
+      const fromLookup = pr && (pr.state !== "merged" || lookup?.headSha?.startsWith(info.head));
+      const kept = merged || (!out && record?.pr?.state !== "merged") ? record?.pr : null;
       record = {
         head: info.head,
         subject: info.subject,
@@ -101,8 +122,7 @@ export async function readBranchStatus(
         pushed: info.pushed,
         ahead: info.ahead,
         dirty: out ? out.dirty : null,
-        // A PR is only read for the branch a checkout has out; otherwise the last one is kept.
-        pr: out ? out.pr : (record?.pr ?? null),
+        pr: fromLookup ? pr : (out?.pr ?? kept ?? null),
         workspace: board.roots.find((root) => isInside(dir, root.path))?.label ?? null,
         checkedAt: now,
       };
@@ -117,10 +137,25 @@ export async function readBranchStatus(
       )
         changed = true;
       records[key] = record;
-    } else if (dir && git.branchInfo && record && !record.gone) {
-      // The repo is here and the branch is not: its record stays, marked so nothing counts its
-      // old local work as still waiting to be pushed.
-      record = { ...record, gone: true, checkedAt: now };
+    } else if (
+      gone &&
+      (record || group.state || pr) &&
+      (!record?.gone || (pr && (pr.state !== record.pr?.state || pr.number !== record.pr?.number)))
+    ) {
+      record = {
+        head: group.head,
+        subject: "",
+        author: "",
+        commitAt: 0,
+        pushed: group.state?.pushed ?? null,
+        workspace: group.workspace,
+        ...record,
+        pr: pr ?? record?.pr ?? null,
+        ahead: null,
+        dirty: null,
+        gone: true,
+        checkedAt: now,
+      };
       records[key] = record;
       changed = true;
     }
@@ -131,7 +166,7 @@ export async function readBranchStatus(
       phases: group.phases,
       tasks: group.tasks.map((t) => ({ id: t.id, title: t.title, done: t.done })),
       status: dir && info ? "live" : record ? "kept" : "unavailable",
-      gone: !!dir && !info && !!git.branchInfo,
+      gone: gone || (info === undefined && record?.gone === true),
       record,
     });
   }

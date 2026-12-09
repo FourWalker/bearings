@@ -35,8 +35,8 @@ function useSoftLine() {
   return (row: Row) => {
     const r = row.record;
     if (!r) return gt("Not read on this machine yet");
-    if (r.pr?.state === "merged")
-      return gt("Merged into {target} at {head}", { target: r.pr.target, head: r.head });
+    if (r.pr?.state === "merged") return gt("merged into {branch}", { branch: r.pr.target });
+    if (row.gone) return gt("branch deleted, record kept");
     const n = r.ahead ?? 0;
     if (!r.pushed && n === 0) return gt("Nothing pushed yet");
     if (!r.pushed)
@@ -58,12 +58,10 @@ function useSoftLine() {
 
 function BranchBadges(props: { readonly row: Row; readonly full: boolean }) {
   const gt = useGT();
-  const r = props.row.record;
+  const { record: r, gone, status } = props.row;
   if (!r)
     return (
-      <Badge variant="outline">
-        {props.row.gone ? gt("no local branch yet") : gt("not read here")}
-      </Badge>
+      <Badge variant="outline">{gone ? gt("no local branch yet") : gt("not read here")}</Badge>
     );
   const merged = r.pr?.state === "merged";
   return (
@@ -78,21 +76,21 @@ function BranchBadges(props: { readonly row: Row; readonly full: boolean }) {
           {gt("PR #{n} open → {branch}", { n: r.pr.number, branch: r.pr.target })}
         </Badge>
       ) : null}
-      {merged ? null : !r.pushed ? (
+      {merged || gone ? null : !r.pushed ? (
         <Badge variant="warning">{gt("not pushed")}</Badge>
       ) : r.ahead ? (
         <Badge variant="warning">{gt("{count} not pushed", { count: r.ahead })}</Badge>
       ) : props.full || !r.dirty ? (
         <Badge variant="success">{gt("pushed")}</Badge>
       ) : null}
-      {merged || r.dirty === null ? null : r.dirty > 0 ? (
+      {merged || gone || r.dirty === null ? null : r.dirty > 0 ? (
         <Badge variant="warning">{gt("{count} uncommitted", { count: r.dirty })}</Badge>
       ) : props.full ? (
         <Badge variant="success">{gt("clean")}</Badge>
       ) : null}
-      {props.row.status === "kept" ? (
+      {status === "kept" ? (
         <span className="text-muted-foreground text-xs">
-          {props.row.gone ? gt("branch deleted, record kept") : gt("last read kept")}
+          {gone ? gt("branch deleted, record kept") : gt("last read kept")}
         </span>
       ) : null}
     </>
@@ -119,12 +117,14 @@ function BranchDetail(props: {
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">{gt("Latest local")}</dt>
         <dd>
-          {r ? (
+          {r?.head ? (
             <>
               <span className="font-mono text-xs">{r.head}</span> {r.subject}{" "}
-              <span className="text-muted-foreground text-xs">
-                · {r.author} · {formatRelativeTimeLabel(iso(r.commitAt))}
-              </span>
+              {r.commitAt > 0 ? (
+                <span className="text-muted-foreground text-xs">
+                  · {r.author} · {formatRelativeTimeLabel(iso(r.commitAt))}
+                </span>
+              ) : null}
             </>
           ) : (
             <span className="text-muted-foreground">{gt("Not read on this machine yet")}</span>
@@ -147,21 +147,19 @@ function BranchDetail(props: {
               {r.pr.state} · {gt("target {branch}", { branch: r.pr.target })}
             </>
           ) : (
-            <span className="text-muted-foreground">
-              {gt("None seen. A pull request is read for the branch a checkout has out.")}
-            </span>
+            <span className="text-muted-foreground">{gt("None seen.")}</span>
           )}
         </dd>
         <dt className="text-muted-foreground">{gt("Workspace")}</dt>
         <dd>
-          {r?.workspace ?? (
+          {(!row.gone && r?.workspace) || (
             <span className="text-muted-foreground">
               {row.gone
                 ? gt("No local branch · deleted, the pull request and commit record are kept")
                 : gt("No local copy here")}
             </span>
           )}
-          {r?.workspace && ((r.dirty ?? 0) > 0 || (r.ahead ?? 0) > 0) ? (
+          {!row.gone && r?.workspace && ((r.dirty ?? 0) > 0 || (r.ahead ?? 0) > 0) ? (
             <span className="text-muted-foreground text-xs">
               {" "}
               · {gt("reports the local changes")}
@@ -289,8 +287,8 @@ function CanPull(props: { readonly rows: ReadonlyArray<Row> }) {
     if (!r) continue;
     const n = r.ahead ?? 0;
     const where = r.workspace ?? gt("this copy");
-    if (r.pr?.state === "merged")
-      yes.push({ key, text: `${row.name} ${r.pr.target} @ ${r.head}`, note: "" });
+    if (r.pr?.state === "merged") yes.push({ key, text: `${row.name} ${r.pr.target}`, note: "" });
+    else if (row.gone) continue;
     else if (r.pushed)
       yes.push({
         key,

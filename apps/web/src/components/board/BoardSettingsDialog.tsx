@@ -154,6 +154,7 @@ function SettingsBody(props: {
           </T>
         </p>
       </Section>
+      <HiddenBranchesSection settings={settings} save={save} />
       <SlotsSection settings={settings} save={save} />
       <RegistersSection settings={settings} save={save} />
     </div>
@@ -198,6 +199,50 @@ function NameSection(props: { readonly settings: BoardSettings; readonly save: S
           <T>Rename</T>
         </Button>
       </form>
+    </Section>
+  );
+}
+
+const branchList = (text: string) => [
+  ...new Set(
+    text
+      .split(",")
+      .map((name) => name.trim())
+      .filter(Boolean),
+  ),
+];
+
+function HiddenBranchesSection(props: { readonly settings: BoardSettings; readonly save: Save }) {
+  const gt = useGT();
+  const saved = (props.settings.hiddenBranches ?? []).join(", ");
+  const [text, setText] = useState(saved);
+  const same = branchList(text).join(", ") === saved;
+  return (
+    <Section title={gt("Hidden branches")}>
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void props.save({ op: "setHiddenBranches", branches: branchList(text) });
+        }}
+      >
+        <Input
+          size="sm"
+          aria-label={gt("Hidden branches")}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <Button type="submit" size="xs" disabled={same}>
+          <T>Save</T>
+        </Button>
+      </form>
+      <p className="text-muted-foreground text-xs">
+        <T>
+          Long-lived branches, such as main or a demo branch, that the Branches tab and the
+          Dashboard leave out. Separate names with commas. Their records are kept, so a branch shows
+          again once you remove it here.
+        </T>
+      </p>
     </Section>
   );
 }

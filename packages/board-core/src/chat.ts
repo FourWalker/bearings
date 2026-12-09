@@ -36,7 +36,7 @@ import {
   syncDelegatedSteps,
 } from "./edit.ts";
 import type { BoardGit } from "./io.ts";
-import { noteBranches, setBranchLink, softReleaseLine } from "./branch.ts";
+import { hiddenBranchesOf, noteBranches, setBranchLink, softReleaseLine } from "./branch.ts";
 import {
   PHASE_NAME_CHARS,
   PHASE_TEXT_CHARS,
@@ -2107,7 +2107,14 @@ ${this.related}`
     let linked = "";
     if (typeof a.branch === "object" && a.branch !== null) {
       const b = a.branch as Record<string, unknown>;
-      const done = setBranchLink(t, str(b.repo), str(b.branch), b.remove !== true, this.now());
+      const done = setBranchLink(
+        t,
+        str(b.repo),
+        str(b.branch),
+        b.remove !== true,
+        this.now(),
+        hiddenBranchesOf(this.board ?? undefined),
+      );
       if (typeof done === "string") return reply(done);
       linked = ` ${done.message}`;
     }

@@ -822,6 +822,10 @@ export const BoardSettingsEdit = Schema.Union([
   Schema.Struct({ op: Schema.Literal("setBoardMode"), on: Schema.Boolean }),
   /** Off: Tack's briefing is written only on Refresh, never on the day's first open. */
   Schema.Struct({ op: Schema.Literal("setDailyBriefing"), on: Schema.Boolean }),
+  Schema.Struct({
+    op: Schema.Literal("setHiddenBranches"),
+    branches: Schema.Array(Schema.String),
+  }),
   Schema.Struct({ op: Schema.Literal("setMerge"), merge: Schema.NullOr(BoardMergeMode) }),
   /** Puts a build in a slot (a new name makes the slot); `ref` is looked up in the workspaces. */
   Schema.Struct({
@@ -877,6 +881,8 @@ export const BoardSettings = Schema.Struct({
   dailyBriefing: Schema.optional(Schema.Boolean),
   merge: Schema.optional(Schema.NullOr(BoardMergeMode)),
   slots: Schema.optional(Schema.Array(BoardSlot)),
+  /** Branch names the Branches views leave out; absent from older servers. */
+  hiddenBranches: Schema.optional(Schema.Array(Schema.String)),
   registers: Schema.Array(
     Schema.Struct({ id: Schema.String, topic: Schema.String, url: Schema.String }),
   ),

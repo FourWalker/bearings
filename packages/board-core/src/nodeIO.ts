@@ -146,7 +146,10 @@ export const nodeGit: BoardGit = {
   branchInfo: async (dir, branch) => {
     const ref = `refs/heads/${branch}`;
     const log = await git(dir, ["log", "-1", "--format=%h%x00%s%x00%an%x00%ct", ref, "--"]);
-    if (!log) return null;
+    if (!log) {
+      const found = await git(dir, ["for-each-ref", "--format=%(refname)", ref]);
+      return found === null || found.split("\n").includes(ref) ? undefined : null;
+    }
     const [head = "", subject = "", author = "", at = "0"] = log.split("\0");
     const upstream = await git(dir, [
       "rev-parse",

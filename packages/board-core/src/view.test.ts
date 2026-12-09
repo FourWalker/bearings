@@ -35,12 +35,14 @@ describe("repoTreeOf", () => {
     const groups = repoTreeOf([
       task("old", { repoState: [repo({ at: 100, ahead: 0 })] }),
       task("new", { repoState: [repo({ at: 300, head: "ccc3333", ahead: 2, dirty: 1 })] }),
-      task("other", { repoState: [repo({ branch: "main", at: 200 })] }),
+      task("other", { repoState: [repo({ branch: "feature/b", at: 200 })] }),
       // A finished task with no checkpoint is placed by its done evidence; it knows no push state.
       task("finished", {
         status: "done",
         doneEvidence: {
-          repos: [{ repo: "C:/work/app", name: "app", branch: "main", head: "ddd4444", dirty: 0 }],
+          repos: [
+            { repo: "C:/work/app", name: "app", branch: "feature/b", head: "ddd4444", dirty: 0 },
+          ],
           files: [],
           at: 400,
         },
@@ -48,7 +50,7 @@ describe("repoTreeOf", () => {
       task("untouched", {}),
     ]);
     expect(groups.map((g) => [g.branch, g.head, g.tasks.map((t) => t.id)])).toEqual([
-      ["main", "ddd4444", ["finished", "other"]],
+      ["feature/b", "ddd4444", ["finished", "other"]],
       ["feature/a", "ccc3333", ["new", "old"]],
     ]);
     expect(groups[0]?.state).toMatchObject({ ahead: 0, dirty: 0, target: null });

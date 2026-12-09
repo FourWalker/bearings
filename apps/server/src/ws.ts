@@ -2069,7 +2069,11 @@ export const layerWsRpc = (
         [WS_METHODS.boardView]: (input) => boards.view(input),
         [WS_METHODS.boardTaskDetail]: (input) => boards.taskDetail(input),
         [WS_METHODS.boardBranchStatus]: (input) =>
-          boards.branchStatus(input, (cwd) => vcsStatusBroadcaster.getStatus({ cwd })),
+          boards.branchStatus(
+            input,
+            (cwd) => vcsStatusBroadcaster.getStatus({ cwd }),
+            gitWorkflow.branchPullRequest,
+          ),
         [WS_METHODS.boardDashboard]: (input) => boards.dashboard(input),
         [WS_METHODS.boardBriefing]: (input) => briefings.read(input),
         [WS_METHODS.boardRefreshBriefing]: (input) => briefings.refresh(input),
