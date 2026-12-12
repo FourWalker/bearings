@@ -1,0 +1,5239 @@
+<meta charset="utf-8" />
+<title>Bearings Dashboard and Feature View</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<style>
+  /* Layout: a slim prototype bar over the board's own shell (masthead, view toggles, content, side panel).
+   Every screen is drawn from one example data set, with the app's tokens and sticky-note colours. */
+  :root {
+    --bg: #fcfcfc;
+    --fg: #18181b;
+    --card: #ffffff;
+    --border: #e4e4e7;
+    --input: #d4d4d8;
+    --muted: #f4f4f5;
+    --accent: #f4f4f5;
+    --mfg: #6b6b74;
+    --primary: oklch(0.488 0.217 264);
+    --primary-fg: #ffffff;
+    --success: #10b981;
+    --success-fg: #047857;
+    --warning: #f59e0b;
+    --warning-fg: #a8540a;
+    --info: #3b82f6;
+    --info-fg: #1d4ed8;
+    --destructive: #ef4444;
+    --destructive-fg: #b91c1c;
+    --attention: #f59e0b;
+    --star: #d98a00;
+    --note-1: #fff1a8;
+    --note-2: #d6f0d9;
+    --note-3: #d9e7fb;
+    --note-4: #fadbd6;
+    --note-5: #e6ddf7;
+    --note-6: #fde2c3;
+    --ink: #2a2721;
+    --overlay: rgba(0, 0, 0, 0.32);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    --sans: -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
+    --mono:
+      ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #000000;
+      --fg: #f5f5f5;
+      --card: #111111;
+      --border: rgba(255, 255, 255, 0.1);
+      --input: rgba(255, 255, 255, 0.16);
+      --muted: rgba(255, 255, 255, 0.06);
+      --accent: rgba(255, 255, 255, 0.07);
+      --mfg: #a3a3a3;
+      --primary: oklch(0.571 0.21 264);
+      --primary-fg: #ffffff;
+      --success: #10b981;
+      --success-fg: #34d399;
+      --warning: #f59e0b;
+      --warning-fg: #fbbf24;
+      --info: #3b82f6;
+      --info-fg: #60a5fa;
+      --destructive: #ef4444;
+      --destructive-fg: #f87171;
+      --attention: #f59e0b;
+      --star: #fbbf24;
+      --note-1: #4a4425;
+      --note-2: #2b4432;
+      --note-3: #2b3a52;
+      --note-4: #4d302b;
+      --note-5: #3b3350;
+      --note-6: #4d3a24;
+      --ink: #f1ede4;
+      --overlay: rgba(0, 0, 0, 0.6);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #000000;
+    --fg: #f5f5f5;
+    --card: #111111;
+    --border: rgba(255, 255, 255, 0.1);
+    --input: rgba(255, 255, 255, 0.16);
+    --muted: rgba(255, 255, 255, 0.06);
+    --accent: rgba(255, 255, 255, 0.07);
+    --mfg: #a3a3a3;
+    --primary: oklch(0.571 0.21 264);
+    --primary-fg: #ffffff;
+    --success: #10b981;
+    --success-fg: #34d399;
+    --warning: #f59e0b;
+    --warning-fg: #fbbf24;
+    --info: #3b82f6;
+    --info-fg: #60a5fa;
+    --destructive: #ef4444;
+    --destructive-fg: #f87171;
+    --attention: #f59e0b;
+    --star: #fbbf24;
+    --note-1: #4a4425;
+    --note-2: #2b4432;
+    --note-3: #2b3a52;
+    --note-4: #4d302b;
+    --note-5: #3b3350;
+    --note-6: #4d3a24;
+    --ink: #f1ede4;
+    --overlay: rgba(0, 0, 0, 0.6);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.45 var(--sans);
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    text-align: start;
+  }
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  :is(button, [tabindex], input, select, a):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  ul,
+  dl,
+  dd {
+    margin: 0;
+    padding: 0;
+  }
+  ul {
+    list-style: none;
+  }
+  .wrap {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 10px 40px;
+  }
+  .ic {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+  .mfg {
+    color: var(--mfg);
+  }
+  .xs {
+    font-size: 12px;
+  }
+  .x2 {
+    font-size: 11px;
+  }
+  .x3 {
+    font-size: 10px;
+  }
+  .sm {
+    font-size: 14px;
+  }
+  .mono {
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .b {
+    font-weight: 600;
+  }
+  .m {
+    font-weight: 500;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .grow {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .g {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    align-content: start;
+  }
+  .g4 {
+    gap: 16px;
+  }
+  .g3 {
+    gap: 12px;
+  }
+  .g1 {
+    gap: 4px;
+  }
+  .trunc {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .clamp2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .clamp3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .up {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .lnk:hover {
+    text-decoration: underline;
+  }
+  .tn {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* prototype bar */
+  .proto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 0 0 10px;
+  }
+  .proto .name {
+    font-weight: 600;
+  }
+  .proto .tag {
+    font-size: 11px;
+    color: var(--mfg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0 8px;
+  }
+  .proto nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .proto nav button,
+  .proto .tog {
+    font-size: 12.5px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+  .proto nav button[aria-current="true"] {
+    background: var(--fg);
+    color: var(--bg);
+    border-color: var(--fg);
+  }
+  .proto .tog[aria-pressed="true"] {
+    border-color: var(--info);
+    color: var(--info-fg);
+  }
+  .show-new [data-new] {
+    outline: 1.5px dashed var(--info);
+    outline-offset: 3px;
+  }
+
+  /* shell */
+  .app {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .mast {
+    display: grid;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+  }
+  .mast h2 {
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .wtag {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 12px;
+    color: var(--mfg);
+  }
+  .wtag.on {
+    border-color: color-mix(in srgb, var(--success) 50%, transparent);
+    background: color-mix(in srgb, var(--success) 15%, transparent);
+    color: var(--fg);
+  }
+  .tg {
+    display: inline-flex;
+    gap: 2px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2px;
+    background: var(--card);
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .tg button {
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    color: var(--mfg);
+    white-space: nowrap;
+  }
+  .tg button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--fg);
+    font-weight: 500;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    font-weight: 500;
+    white-space: nowrap;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .btn.xsz {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+  .btn.pri {
+    background: var(--primary);
+    color: var(--primary-fg);
+  }
+  .btn.out {
+    border-color: var(--border);
+    background: var(--card);
+  }
+  .btn.gh {
+    color: var(--mfg);
+  }
+  .btn.gh:hover,
+  .btn.out:hover {
+    background: var(--accent);
+    color: var(--fg);
+  }
+  .btn.icn {
+    width: 24px;
+    padding: 0;
+  }
+  .bdg {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 6px;
+    padding: 1px 6px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .bdg.out {
+    border-color: var(--border);
+  }
+  .bdg.sec {
+    background: var(--muted);
+    color: var(--mfg);
+  }
+  .bdg.ok {
+    background: color-mix(in srgb, var(--success) 12%, transparent);
+    color: var(--success-fg);
+  }
+  .bdg.warn {
+    background: color-mix(in srgb, var(--warning) 16%, transparent);
+    color: var(--warning-fg);
+  }
+  .bdg.info {
+    background: color-mix(in srgb, var(--info) 12%, transparent);
+    color: var(--info-fg);
+  }
+  .bdg.err {
+    background: color-mix(in srgb, var(--destructive) 12%, transparent);
+    color: var(--destructive-fg);
+  }
+  .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    padding: 12px;
+    align-content: start;
+  }
+  .ct {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--mfg);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .ct .nc {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+  }
+  .h3 {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--mfg);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .inp {
+    height: 28px;
+    border: 1px solid var(--input);
+    border-radius: 7px;
+    background: var(--card);
+    padding: 0 8px;
+    font-size: 13px;
+    min-width: 0;
+  }
+  .sel {
+    height: 24px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card);
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: color-mix(in srgb, var(--mfg) 45%, transparent);
+  }
+  .dot.needs {
+    border-radius: 0;
+    transform: rotate(45deg);
+    background: var(--attention);
+  }
+  .dot.stopped {
+    border-radius: 0;
+    background: var(--destructive);
+  }
+  .dot.working {
+    background: var(--success);
+  }
+  .dot.finished {
+    background: var(--success);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 35%, transparent);
+  }
+  .dot.idle {
+    background: var(--warning);
+  }
+  .star {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    flex: none;
+  }
+  .star:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+  .star.on,
+  .star.inh {
+    color: var(--star);
+  }
+  .star.off {
+    opacity: 0.4;
+  }
+  .star.off:hover {
+    opacity: 1;
+  }
+  .hid .star.off {
+    opacity: 0;
+  }
+  .hid:hover .star.off,
+  .hid .star.off:focus-visible {
+    opacity: 0.6;
+  }
+
+  /* sticky notes */
+  .note {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    border-radius: 8px;
+    padding: 12px;
+    color: var(--ink);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .note.done {
+    opacity: 0.6;
+  }
+  .n1 {
+    background: var(--note-1);
+  }
+  .n2 {
+    background: var(--note-2);
+  }
+  .n3 {
+    background: var(--note-3);
+  }
+  .n4 {
+    background: var(--note-4);
+  }
+  .n5 {
+    background: var(--note-5);
+  }
+  .n6 {
+    background: var(--note-6);
+  }
+  .note .lab {
+    padding-inline-end: 48px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.75;
+  }
+  .note .tools {
+    position: absolute;
+    inset-inline-end: 6px;
+    top: 6px;
+    display: flex;
+    gap: 2px;
+  }
+  .note .chip {
+    border-radius: 999px;
+    padding: 0 8px;
+    font-size: 12px;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  .note .chip.svc {
+    background: color-mix(in srgb, var(--info) 25%, transparent);
+  }
+  .note .chip.must {
+    background: color-mix(in srgb, var(--destructive) 25%, transparent);
+  }
+  .bar {
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 15%, transparent);
+    overflow: hidden;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 60%, transparent);
+  }
+  .stub {
+    margin: 0 -12px;
+    padding: 8px 12px;
+    border-top: 1px dashed color-mix(in srgb, var(--ink) 20%, transparent);
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
+  }
+  .strip {
+    margin: 4px -12px -12px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    font-size: 12px;
+    border-radius: 0 0 8px 8px;
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  .strip.working {
+    background: color-mix(in srgb, var(--success) 25%, transparent);
+    font-weight: 500;
+  }
+  .strip.needs {
+    background: color-mix(in srgb, var(--attention) 25%, transparent);
+    font-weight: 600;
+  }
+  .strip.finished {
+    background: color-mix(in srgb, var(--success) 20%, transparent);
+  }
+  .trow {
+    display: flex;
+    align-items: center;
+    border-radius: 4px;
+  }
+  .trow:hover {
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  .trow > button:first-child {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    padding: 2px 4px;
+    font-size: 14px;
+  }
+  .trow.done > button:first-child {
+    text-decoration: line-through;
+    opacity: 0.6;
+  }
+  .plab {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.75;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 4px 0;
+  }
+  .plab::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: color-mix(in srgb, currentColor 25%, transparent);
+  }
+  .seg {
+    display: flex;
+    gap: 3px;
+  }
+  .seg i {
+    flex: 1;
+    height: 5px;
+    border-radius: 3px;
+    background: color-mix(in srgb, currentColor 18%, transparent);
+  }
+  .seg i.c {
+    background: var(--success);
+  }
+
+  /* board body */
+  .body {
+    display: flex;
+    min-width: 0;
+  }
+  .main {
+    flex: 1;
+    min-width: 0;
+    padding: 16px;
+  }
+  .side {
+    width: 320px;
+    flex: none;
+    border-inline-start: 1px solid var(--border);
+    background: color-mix(in srgb, var(--card) 40%, transparent);
+    padding: 16px;
+  }
+  .cols {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+  .cols > section {
+    width: 320px;
+    flex: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .treebar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--card) 40%, transparent);
+    padding: 6px 16px;
+  }
+  .prow {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 14px;
+    align-items: flex-start;
+  }
+  .prow:hover {
+    background: var(--accent);
+  }
+  .prow .rail {
+    width: 2px;
+    border-radius: 2px;
+    align-self: stretch;
+    flex: none;
+  }
+  .cnt {
+    border-radius: 999px;
+    background: var(--muted);
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  /* dashboard */
+  .dash {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .li {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+  }
+  .li:first-of-type {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .li:last-child {
+    padding-bottom: 0;
+  }
+  .kv {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+  .kv dt {
+    color: var(--mfg);
+    font-size: 12px;
+    padding-top: 1px;
+  }
+  .frow {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1.15fr) minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(0, 0.9fr);
+    gap: 4px 12px;
+    align-items: center;
+    padding: 10px 4px;
+    border-top: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .frow.head {
+    border-top: 0;
+    padding-block: 0 6px;
+    font-size: 11px;
+    color: var(--mfg);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .frow:not(.head):hover {
+    background: var(--accent);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  /* feature page */
+  .thead {
+    display: grid;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+  }
+  .thead h2 {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+    padding: 0 16px;
+  }
+  .tabs button {
+    flex: none;
+    border-bottom: 2px solid transparent;
+    padding: 8px;
+    color: var(--mfg);
+    font-size: 14px;
+  }
+  .tabs button[aria-selected="true"] {
+    border-color: var(--primary);
+    color: var(--fg);
+  }
+  .tbody {
+    padding: 16px;
+    overflow-wrap: anywhere;
+  }
+  .two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    gap: 16px;
+    align-items: start;
+  }
+  .ovtop {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.95fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .ovmain {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .notes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  .track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .ph {
+    position: relative;
+    padding: 22px 10px 0 0;
+    min-width: 0;
+    display: grid;
+    gap: 1px;
+    align-content: start;
+  }
+  .ph::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--border);
+  }
+  .ph.closed::before {
+    background: var(--success);
+  }
+  .ph .nd {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--card);
+    border: 2px solid var(--input);
+    display: grid;
+    place-items: center;
+    color: #fff;
+  }
+  .ph .nd .ic {
+    width: 10px;
+    height: 10px;
+    stroke-width: 3.5;
+  }
+  .ph.closed .nd {
+    background: var(--success);
+    border-color: var(--success);
+  }
+  .ph.current .nd {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
+  }
+  .ph .nm {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .ph.later .nm,
+  .ph.next .nm {
+    font-weight: 500;
+    color: var(--mfg);
+  }
+  .hold {
+    display: grid;
+    gap: 6px;
+    border: 1px solid color-mix(in srgb, var(--warning) 50%, transparent);
+    background: color-mix(in srgb, var(--warning) 10%, transparent);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .hold.ok {
+    border-color: color-mix(in srgb, var(--success) 45%, transparent);
+    background: color-mix(in srgb, var(--success) 10%, transparent);
+  }
+  .phead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+  .phead.current {
+    border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  }
+  .pnum {
+    display: grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--muted);
+  }
+  .current .pnum {
+    background: var(--primary);
+    color: var(--primary-fg);
+  }
+  .closed .pnum {
+    background: var(--success);
+    color: #fff;
+  }
+  .rot {
+    transition: transform 0.12s;
+  }
+  .rot.open {
+    transform: rotate(90deg);
+  }
+  .br {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 8px;
+    background: var(--card);
+  }
+  .br:hover {
+    background: var(--accent);
+  }
+  .br.open {
+    border-radius: 7px 7px 0 0;
+    background: var(--accent);
+  }
+  .brd {
+    border: 1px solid var(--border);
+    border-top: 0;
+    border-radius: 0 0 7px 7px;
+    padding: 10px;
+  }
+  .brd .kv {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+  .mini {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+  }
+  .item {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    font-size: 14px;
+  }
+  .item input {
+    margin-top: 3px;
+  }
+  .callout {
+    display: block;
+    width: 100%;
+    border: 1px solid color-mix(in srgb, var(--warning) 50%, transparent);
+    background: color-mix(in srgb, var(--warning) 10%, transparent);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 4px;
+    padding: 2px 4px;
+    font-size: 14px;
+  }
+  .step.done {
+    color: var(--mfg);
+    text-decoration: line-through;
+  }
+  .step.next {
+    background: var(--accent);
+  }
+  .md {
+    display: grid;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .md h4 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .md ul {
+    list-style: disc;
+    padding-inline-start: 20px;
+  }
+  .md code,
+  .code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--muted);
+    border-radius: 4px;
+    padding: 0 4px;
+  }
+  .tack {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 1px solid var(--border);
+    padding: 8px 16px;
+    background: var(--card);
+  }
+  /* modal */
+  .ov {
+    position: fixed;
+    inset: 0;
+    background: var(--overlay);
+    display: grid;
+    place-items: center;
+    z-index: 30;
+    padding: max(12px, env(safe-area-inset-top, 0px)) 12px 12px;
+  }
+  .dlg {
+    width: min(96vw, 72rem);
+    height: min(90%, 60rem);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  }
+  .dlg .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .nb {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    flex: 1;
+    min-height: 0;
+  }
+  .nb aside {
+    border-inline-end: 1px solid var(--border);
+    padding: 12px;
+    overflow-y: auto;
+    display: grid;
+    gap: 4px;
+    align-content: start;
+  }
+  .nb .nitem {
+    display: grid;
+    gap: 1px;
+    border-radius: 6px;
+    padding: 6px 8px;
+    width: 100%;
+  }
+  .nb .nitem[aria-current="true"] {
+    background: var(--accent);
+  }
+  .tb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding: 6px 12px;
+  }
+  .tb button {
+    min-width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    padding: 0 6px;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+  }
+  .tb button:hover {
+    background: var(--accent);
+  }
+  .ed {
+    flex: 1;
+    min-height: 12rem;
+    overflow-y: auto;
+    padding: 16px 20px;
+    outline: none;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .ed h3 {
+    font-size: 19px;
+    font-weight: 600;
+  }
+  .ed ul {
+    list-style: disc;
+    padding-inline-start: 22px;
+  }
+  .ed code {
+    font-family: var(--mono);
+    font-size: 13px;
+    background: var(--muted);
+    border-radius: 4px;
+    padding: 0 4px;
+  }
+  .tl,
+  .ed ul.tl,
+  .nprev ul.tl {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+  .tl label {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    cursor: pointer;
+  }
+  .tl input {
+    margin-top: 4px;
+    flex: none;
+  }
+  .tl input:checked + span {
+    text-decoration: line-through;
+    color: var(--mfg);
+  }
+  .nprev {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    font-size: 14px;
+    max-height: 16rem;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    background: var(--bg);
+  }
+  .nprev > h3:first-child {
+    display: none;
+  }
+  .nprev h3 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .nprev ul {
+    list-style: disc;
+    padding-inline-start: 20px;
+  }
+  .nprev code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--muted);
+    border-radius: 4px;
+    padding: 0 4px;
+  }
+  .quote {
+    border-inline-start: 3px solid var(--input);
+    padding: 4px 10px;
+    color: var(--mfg);
+    font-size: 13px;
+    max-height: 5.5em;
+    overflow: auto;
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    background: var(--fg);
+    color: var(--bg);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    z-index: 50;
+    max-width: calc(100vw - 32px);
+  }
+  .spin {
+    animation: sp 0.8s linear 2;
+  }
+  @keyframes sp {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spin {
+      animation: none;
+    }
+    .rot {
+      transition: none;
+    }
+  }
+  @media (max-width: 1100px) {
+    .ovmain {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ovtop {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .dash {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .body {
+      flex-direction: column;
+    }
+    .side {
+      width: auto;
+      border-inline-start: 0;
+      border-top: 1px solid var(--border);
+    }
+  }
+  @media (max-width: 820px) {
+    .two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .frow {
+      grid-template-columns: 20px minmax(0, 1fr);
+    }
+    .frow.head {
+      display: none;
+    }
+    .frow > *:nth-child(n + 3) {
+      grid-column: 2;
+    }
+    .track {
+      grid-auto-flow: row;
+      gap: 10px;
+    }
+    .ph {
+      padding: 0 0 0 24px;
+    }
+    .ph::before {
+      display: none;
+    }
+    .nb {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .nb aside {
+      border-inline-end: 0;
+      border-bottom: 1px solid var(--border);
+      max-height: 9rem;
+    }
+    .ov {
+      padding: 0;
+    }
+    .dlg {
+      width: 100vw;
+      height: 100%;
+      border-radius: 0;
+      border: 0;
+    }
+    .main,
+    .tbody {
+      padding: 12px;
+    }
+  }
+</style>
+
+<div class="wrap">
+  <div class="proto" id="proto"></div>
+  <div class="app" id="app"></div>
+</div>
+<div id="modal"></div>
+<div id="notes"></div>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script>
+  (function () {
+    "use strict";
+    /* ---------- icons ---------- */
+    var P = {
+      star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+      back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+      chev: '<path d="M9 18l6-6-6-6"/>',
+      x: '<path d="M18 6L6 18M6 6l12 12"/>',
+      panel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>',
+      refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
+      branch:
+        '<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+      lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/>',
+      msg: '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/>',
+      gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+      up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+      down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+      check: '<path d="M20 6L9 17l-5-5"/>',
+      copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+      note: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+      tri: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+    };
+    function icon(n, fill) {
+      return (
+        '<svg class="ic" viewBox="0 0 24 24" fill="' +
+        (fill ? "currentColor" : "none") +
+        '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        P[n] +
+        "</svg>"
+      );
+    }
+    function A(act, a, b) {
+      return (
+        'data-act="' +
+        act +
+        '"' +
+        (a !== undefined ? ' data-a="' + a + '"' : "") +
+        (b !== undefined ? ' data-b="' + b + '"' : "")
+      );
+    }
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+    }
+
+    /* ---------- example data ---------- */
+    var I = {},
+      ORDER = [];
+    function add(o) {
+      var d = {
+        status: "active",
+        kids: [],
+        items: [],
+        steps: { done: 0, total: 0 },
+        next: null,
+        last: null,
+        starred: false,
+        parent: null,
+        services: [],
+      };
+      for (var k in o) d[k] = o[k];
+      d.level = d.parent ? I[d.parent].level + 1 : 1;
+      I[d.id] = d;
+      if (d.parent) I[d.parent].kids.push(d.id);
+      else ORDER.push(d.id);
+      return d;
+    }
+    var BOARD = {
+      name: "Payments Platform",
+      workspaces: [
+        { label: "payments", on: true },
+        { label: "payments-b", on: false },
+      ],
+    };
+
+    add({
+      id: "retry",
+      title: "Retry policy",
+      desc: "One retry and backoff policy for every payment event consumer, with a dead-letter queue for what still fails.",
+      flow: "phases",
+      cur: 1,
+      phases: [
+        {
+          id: "p1",
+          name: "Retry schema",
+          goal: "Events carry an attempt count and a next-retry time.",
+          done: "Contract tests pass and the schema is merged into main.",
+          closed: "28 Nov",
+        },
+        {
+          id: "p2",
+          name: "Consumer migration",
+          goal: "Billing and Ledger read the new fields and follow one policy.",
+          done: "Both consumers pass the retry integration check on staging.",
+        },
+        {
+          id: "p3",
+          name: "Dead-letter queue",
+          goal: "Events that run out of retries land in a queue that can be replayed.",
+          done: "A failed event is replayed from the queue on staging.",
+        },
+        {
+          id: "p4",
+          name: "Rollout",
+          goal: "The policy is on in production behind a flag per consumer.",
+          done: "Both flags are on in production for 7 days with no retry storm.",
+        },
+      ],
+      steps: { done: 17, total: 26 },
+      next: { id: "B2", text: "Migrate the Ledger consumer" },
+      owner: "payments",
+      services: ["billing-service", "ledger-service", "event-contracts"],
+      resume: "t-check",
+      last: {
+        text: "Capped the backoff at 30 s and committed twice. Integration check not run: no staging broker access.",
+        ws: "payments-b",
+        at: "2 h ago",
+        chat: "c1",
+      },
+      items: [{ kind: "todo", text: "Add the retry dashboard to the on-call runbook" }],
+      handoff:
+        "<h4>Where it stands</h4><p>Phase 1 is closed. Phase 2 has Billing migrated and pushed. Ledger has the backoff cap committed in payments-b and still needs the staging integration check.</p><h4>Next</h4><ul><li>Run the retry integration check for Ledger on staging</li><li>Answer the retry ceiling decision so Billing can finish its config</li></ul>",
+      checks: [
+        {
+          cmd: "pnpm test --filter billing-service",
+          code: 0,
+          task: "Billing retry policy",
+          at: "yesterday",
+        },
+        {
+          cmd: "pnpm contract:verify",
+          code: 0,
+          task: "Contract tests for retry fields",
+          at: "28 Nov",
+        },
+      ],
+      master:
+        "<h4>Goal</h4><p>Every consumer of payment events retries the same way: capped exponential backoff with full jitter, then a dead-letter queue.</p><h4>Scope</h4><ul><li>billing-service and ledger-service consumers</li><li>event-contracts schema for attempt and next-retry</li></ul><h4>Sequencing</h4><p>The four phases listed above, in order. A later phase may be prepared early, but it does not become current until the one before it is closed.</p>",
+      docs: [
+        { kind: "Spec", title: "Retry and backoff policy", path: "docs/specs/retry-policy.md" },
+        {
+          kind: "Knowledge",
+          title: "The staging broker needs VPN profile B",
+          path: "found by Retry backoff cap",
+        },
+      ],
+      instructions: "Never change the event schema without a contract test in event-contracts.",
+      keywords: ["backoff", "jitter", "dlq"],
+    });
+    add({
+      id: "m-schema",
+      parent: "retry",
+      phase: "p1",
+      title: "Retry schema v2",
+      status: "done",
+      steps: { done: 4, total: 4 },
+      last: {
+        text: "Schema merged into main, contract tests green.",
+        ws: "payments",
+        at: "28 Nov",
+        chat: "c3",
+      },
+    });
+    add({
+      id: "t-fields",
+      parent: "m-schema",
+      title: "Attempt and next-retry fields",
+      status: "done",
+    });
+    add({
+      id: "t-contract",
+      parent: "m-schema",
+      title: "Contract tests for retry fields",
+      status: "done",
+    });
+    add({
+      id: "m-billing",
+      parent: "retry",
+      phase: "p2",
+      title: "Billing consumer",
+      starred: true,
+      owner: "payments",
+      steps: { done: 5, total: 7 },
+      next: { id: "A3", text: "Set the retry ceiling from config" },
+      last: {
+        text: "Asked which retry ceiling to use before writing the config.",
+        ws: "payments",
+        at: "3 h ago",
+        chat: "c2",
+      },
+      services: ["billing-service"],
+    });
+    add({ id: "t-bpolicy", parent: "m-billing", title: "Billing retry policy", status: "done" });
+    add({ id: "t-bidem", parent: "m-billing", title: "Billing idempotency keys", status: "done" });
+    add({
+      id: "t-ceiling",
+      parent: "m-billing",
+      title: "Retry ceiling config",
+      next: { id: "A2", text: "Read the ceiling from config" },
+      steps: { done: 1, total: 3 },
+      hold: "waiting on your decision",
+      added: true,
+      last: {
+        text: "Asked which retry ceiling to use before writing the config.",
+        ws: "payments",
+        at: "3 h ago",
+        chat: "c2",
+      },
+      plan: [
+        {
+          title: "Phase A — Config",
+          steps: [
+            { id: "A1", text: "Add the ceiling to the consumer config", done: true },
+            { id: "A2", text: "Read the ceiling from config" },
+            { id: "A3", text: "Test the ceiling at 5 and at 8" },
+          ],
+        },
+      ],
+    });
+    add({
+      id: "m-ledger",
+      parent: "retry",
+      phase: "p2",
+      title: "Ledger consumer",
+      owner: "payments-b",
+      steps: { done: 6, total: 8 },
+      next: { id: "A2", text: "Ledger retry check" },
+      services: ["ledger-service"],
+      last: {
+        text: "Capped the backoff at 30 s and committed twice. Integration check not run: no staging broker access.",
+        ws: "payments-b",
+        at: "2 h ago",
+        chat: "c1",
+      },
+      plan: [
+        {
+          title: "Phase A — Ledger follows the policy",
+          steps: [
+            { id: "A1", text: "Retry backoff cap", done: true, child: "t-backoff" },
+            { id: "A2", text: "Ledger retry check", child: "t-check" },
+            { id: "A3", text: "Retry metrics double count", done: true, child: "t-metrics" },
+          ],
+        },
+      ],
+    });
+    add({
+      id: "t-backoff",
+      parent: "m-ledger",
+      title: "Retry backoff cap",
+      status: "done",
+      added: true,
+    });
+    add({
+      id: "t-check",
+      parent: "m-ledger",
+      title: "Ledger retry check",
+      starred: true,
+      next: { id: "B3", text: "Run the retry integration check against staging" },
+      steps: { done: 4, total: 6 },
+      hold: "integration check not run",
+      owner: "payments-b",
+      last: {
+        text: "Capped the backoff at 30 s and committed twice. Integration check not run: no staging broker access.",
+        ws: "payments-b",
+        at: "2 h ago",
+        chat: "c1",
+      },
+      items: [
+        {
+          kind: "mandatory",
+          text: "Run the retry integration check on staging before Phase 2 is closed",
+        },
+      ],
+      plan: [
+        {
+          title: "Phase A — Backoff",
+          steps: [
+            { id: "A1", text: "Cap the backoff at 30 s", done: true },
+            { id: "A2", text: "Full jitter on every retry", done: true },
+          ],
+        },
+        {
+          title: "Phase B — Verify",
+          steps: [
+            { id: "B1", text: "Unit tests for the cap", done: true },
+            { id: "B2", text: "Replay the fixture events", done: true },
+            { id: "B3", text: "Run the retry integration check against staging" },
+            { id: "B4", text: "Record the result" },
+          ],
+        },
+      ],
+      handoff:
+        "<h4>Done</h4><p>Backoff is capped at 30 s with full jitter. Unit tests and the fixture replay pass.</p><h4>Next</h4><p>B3: run the retry integration check against staging. Staging broker access was granted today, so nothing blocks it now.</p>",
+      repo: [
+        {
+          name: "ledger-service",
+          branch: "feat/retry-policy",
+          head: "9f31c2e",
+          ahead: 2,
+          dirty: 0,
+          up: true,
+        },
+      ],
+    });
+    add({
+      id: "t-metrics",
+      parent: "m-ledger",
+      title: "Retry metrics double count",
+      status: "done",
+      bug: true,
+      added: true,
+    });
+    add({
+      id: "m-dlq",
+      parent: "retry",
+      phase: "p3",
+      title: "Dead-letter queue",
+      owner: "payments-b",
+      steps: { done: 1, total: 5 },
+      next: { id: "A2", text: "Define the retention config" },
+      services: ["ledger-service"],
+      items: [{ kind: "mandatory", text: "Confirm the DLQ retention period with Finance" }],
+      last: {
+        text: "Drafted the DLQ topic and its schema. One commit, not pushed.",
+        ws: "payments-b",
+        at: "yesterday",
+        chat: "c4",
+      },
+    });
+    add({
+      id: "t-dlqtopic",
+      parent: "m-dlq",
+      title: "DLQ topic and schema",
+      next: { id: "A2", text: "Define the retention config" },
+      steps: { done: 1, total: 3 },
+      early: true,
+      soft: true,
+      last: {
+        text: "Drafted the DLQ topic and its schema. One commit, not pushed.",
+        ws: "payments-b",
+        at: "yesterday",
+        chat: "c4",
+      },
+    });
+    add({ id: "t-replay", parent: "m-dlq", title: "DLQ replay tool" });
+    add({
+      id: "m-rollout",
+      parent: "retry",
+      phase: "p4",
+      title: "Rollout and flags",
+      flow: "phases",
+      cur: 0,
+      phases: [
+        {
+          id: "r1",
+          name: "Staging",
+          goal: "Flags exist and staging has soaked for 48 hours.",
+          done: "No retry storm on staging for 48 hours.",
+        },
+        {
+          id: "r2",
+          name: "Canary",
+          goal: "10% of production traffic follows the policy.",
+          done: "Canary error rate matches the baseline for 24 hours.",
+        },
+        {
+          id: "r3",
+          name: "Production",
+          goal: "Both flags are on for everyone.",
+          done: "7 days in production with no retry storm.",
+        },
+      ],
+    });
+    add({ id: "t-flag", parent: "m-rollout", phase: "r1", title: "Flag per consumer" });
+    add({ id: "t-soak", parent: "m-rollout", phase: "r1", title: "Staging soak" });
+    add({ id: "t-canary", parent: "m-rollout", phase: "r2", title: "Canary at 10%" });
+    add({ id: "t-prod", parent: "m-rollout", phase: "r3", title: "Production rollout" });
+
+    add({
+      id: "exports",
+      title: "Statement exports",
+      desc: "Customers download their statements as CSV or PDF.",
+      flow: "standard",
+      steps: { done: 9, total: 16 },
+      next: { id: "B1", text: "PDF render service" },
+      owner: "payments",
+      services: ["statements-service"],
+      resume: "t-render",
+      last: {
+        text: "Rendered the first PDF statement from the template. Fonts fall back for Japanese.",
+        ws: "payments",
+        at: "yesterday",
+        chat: "c7",
+      },
+    });
+    add({
+      id: "m-csv",
+      parent: "exports",
+      title: "CSV export",
+      steps: { done: 5, total: 6 },
+      next: { id: "A3", text: "Download endpoint" },
+    });
+    add({ id: "t-colmap", parent: "m-csv", title: "Column mapping", status: "done" });
+    add({ id: "t-stream", parent: "m-csv", title: "Streaming writer", status: "done" });
+    add({
+      id: "t-download",
+      parent: "m-csv",
+      title: "Download endpoint",
+      next: { id: "A2", text: "Signed URL expiry" },
+    });
+    add({
+      id: "m-pdf",
+      parent: "exports",
+      title: "PDF statements",
+      steps: { done: 4, total: 10 },
+      next: { id: "B1", text: "Render service" },
+    });
+    add({ id: "t-template", parent: "m-pdf", title: "Template layout", status: "done" });
+    add({
+      id: "t-render",
+      parent: "m-pdf",
+      title: "Render service",
+      next: { id: "B2", text: "Queue large statements" },
+      last: {
+        text: "Rendered the first PDF statement from the template. Fonts fall back for Japanese.",
+        ws: "payments",
+        at: "yesterday",
+        chat: "c7",
+      },
+    });
+    add({ id: "t-fonts", parent: "m-pdf", title: "Fonts and locale" });
+
+    add({
+      id: "fraud",
+      title: "Fraud signals",
+      desc: "Collect risk signals on each payment and score them before capture.",
+      flow: "phases",
+      cur: 0,
+      phases: [
+        {
+          id: "f1",
+          name: "Signal ingestion",
+          goal: "Device, velocity and chargeback signals arrive on one stream.",
+          done: "All three signals are visible for a test payment.",
+        },
+        {
+          id: "f2",
+          name: "Scoring",
+          goal: "A rule engine turns signals into a score.",
+          done: "A scored payment is held on staging.",
+        },
+        {
+          id: "f3",
+          name: "Review queue",
+          goal: "Held payments reach a reviewer.",
+          done: "A reviewer releases a held payment.",
+        },
+      ],
+      steps: { done: 3, total: 14 },
+      next: { id: "A2", text: "Velocity counters" },
+      owner: "payments",
+      services: ["risk-service"],
+      resume: "t-velocity",
+      last: {
+        text: "Counting payments per card over 1, 10 and 60 minutes.",
+        ws: "payments",
+        at: "12 min ago",
+        chat: "c8",
+      },
+    });
+    add({
+      id: "m-ingest",
+      parent: "fraud",
+      phase: "f1",
+      title: "Signal ingestion",
+      steps: { done: 3, total: 8 },
+      next: { id: "A2", text: "Velocity counters" },
+    });
+    add({ id: "t-device", parent: "m-ingest", title: "Device fingerprint events", status: "done" });
+    add({
+      id: "t-velocity",
+      parent: "m-ingest",
+      title: "Velocity counters",
+      next: { id: "A2", text: "Sliding window store" },
+      hold: "in progress",
+      last: {
+        text: "Counting payments per card over 1, 10 and 60 minutes.",
+        ws: "payments",
+        at: "12 min ago",
+        chat: "c8",
+      },
+    });
+    add({ id: "t-chargeback", parent: "m-ingest", title: "Chargeback feed", hold: "not started" });
+    add({ id: "m-score", parent: "fraud", phase: "f2", title: "Scoring rules" });
+    add({ id: "t-rules", parent: "m-score", title: "Rule engine" });
+
+    add({
+      id: "ledgerbl",
+      kind: "backlog",
+      title: "Ledger backlog",
+      desc: "Bugs and gaps that belong to ledger-service itself.",
+      flow: "standard",
+      services: ["ledger-service"],
+      last: {
+        text: "Staging broker access granted and verified from payments-b.",
+        ws: "payments",
+        at: "40 min ago",
+        chat: null,
+      },
+    });
+    add({ id: "t-broker", parent: "ledgerbl", title: "Staging broker access", status: "done" });
+    add({ id: "t-rounding", parent: "ledgerbl", title: "Rounding drift on refunds", bug: true });
+    add({ id: "t-close", parent: "ledgerbl", title: "Slow month-end close query" });
+
+    var CH = [
+      {
+        id: "c8",
+        title: "Velocity counters",
+        task: "t-velocity",
+        ws: "payments",
+        live: "working",
+        provider: "Claude",
+        branch: "feat/signal-ingestion",
+        at: "12 min ago",
+        asked: "Build the velocity counters for card and device.",
+        ans: "Working on the sliding window store.",
+      },
+      {
+        id: "c1",
+        title: "Retry backoff cap",
+        task: "t-check",
+        ws: "payments-b",
+        live: "idle",
+        provider: "Claude",
+        branch: "feat/retry-policy",
+        at: "2 h ago",
+        asked: "Cap the backoff at 30 s and run the integration check.",
+        ans: "The cap is in and committed twice. The check needs the staging broker, which I could not reach from this workspace.",
+      },
+      {
+        id: "c2",
+        title: "Retry ceiling question",
+        task: "t-ceiling",
+        ws: "payments",
+        live: "idle",
+        want: "needs",
+        provider: "Codex",
+        branch: "feat/retry-policy",
+        at: "3 h ago",
+        asked: "Read the retry ceiling from config.",
+        ans: "Before I write this: should the ceiling be 5 or 8 attempts? I filed it as a decision.",
+      },
+      {
+        id: "c7",
+        title: "PDF render spike",
+        task: "t-render",
+        ws: "payments",
+        live: "idle",
+        want: "finished",
+        provider: "Claude",
+        branch: "feat/pdf-statements",
+        at: "yesterday",
+        asked: "Render one statement from the template.",
+        ans: "Rendered. Japanese falls back to a system font.",
+      },
+      {
+        id: "c4",
+        title: "DLQ topic draft",
+        task: "t-dlqtopic",
+        ws: "payments-b",
+        live: "idle",
+        provider: "Claude",
+        branch: "feat/dlq-topic",
+        at: "yesterday",
+        asked: "Draft the dead-letter topic and schema.",
+        ans: "Drafted with one commit. I suggest a fifth phase for dashboards and alerts.",
+      },
+      {
+        id: "c5",
+        title: "Retry policy planning",
+        task: "retry",
+        ws: "payments",
+        live: "ended",
+        provider: "Claude",
+        branch: "main",
+        at: "24 Nov",
+        asked: "Break the retry policy into phases.",
+        ans: "Four phases: schema, consumer migration, dead-letter queue, rollout.",
+      },
+      {
+        id: "c3",
+        title: "Schema v2 review",
+        task: "m-schema",
+        ws: "payments",
+        live: "ended",
+        provider: "Claude",
+        branch: "feat/retry-schema",
+        at: "28 Nov",
+        asked: "Review the schema change.",
+        ans: "Merged into main.",
+      },
+      {
+        id: "c6",
+        title: "Kafka offset investigation",
+        task: null,
+        ws: "payments",
+        live: "idle",
+        provider: "Claude",
+        branch: "main",
+        at: "yesterday",
+        pinned: true,
+      },
+    ];
+    var BR = [
+      {
+        id: "b1",
+        repo: "billing-service",
+        branch: "feat/retry-policy",
+        head: "4e1a9b0",
+        pushed: "4e1a9b0",
+        ahead: 0,
+        dirty: 3,
+        pr: { n: 482, state: "open" },
+        target: "develop",
+        ws: "payments",
+        phases: ["p2"],
+        tasks: ["t-bpolicy", "t-bidem", "t-ceiling"],
+        subj: "Billing: read attempt and next-retry fields",
+        who: "you",
+        when: "yesterday 16:10",
+        checked: "4 min ago",
+      },
+      {
+        id: "b2",
+        repo: "ledger-service",
+        branch: "feat/retry-policy",
+        head: "9f31c2e",
+        pushed: "abc123f",
+        ahead: 2,
+        dirty: 0,
+        pr: null,
+        target: "develop",
+        ws: "payments-b",
+        phases: ["p2"],
+        tasks: ["t-backoff", "t-check", "t-metrics"],
+        subj: "Retry: cap backoff at 30 s",
+        who: "you",
+        when: "2 h ago",
+        checked: "4 min ago",
+      },
+      {
+        id: "b3",
+        repo: "ledger-service",
+        branch: "feat/dlq-topic",
+        head: "51d0e7a",
+        pushed: null,
+        ahead: 1,
+        dirty: 0,
+        pr: null,
+        target: "develop",
+        ws: "payments-b",
+        phases: ["p3"],
+        tasks: ["t-dlqtopic"],
+        subj: "DLQ: topic and schema draft",
+        who: "you",
+        when: "yesterday 11:32",
+        checked: "4 min ago",
+      },
+      {
+        id: "b4",
+        repo: "event-contracts",
+        branch: "feat/retry-schema",
+        head: "77c0d1a",
+        pushed: "77c0d1a",
+        ahead: 0,
+        dirty: 0,
+        pr: { n: 131, state: "merged" },
+        target: "main",
+        merged: true,
+        deleted: true,
+        ws: null,
+        phases: ["p1"],
+        tasks: ["t-fields", "t-contract"],
+        subj: "Schema: attempt and nextRetryAt on payment events",
+        who: "you",
+        when: "28 Nov",
+        checked: "4 min ago",
+      },
+      {
+        id: "b5",
+        repo: "statements-service",
+        branch: "feat/pdf-statements",
+        head: "c02b7f4",
+        pushed: "c02b7f4",
+        ahead: 0,
+        dirty: 0,
+        pr: { n: 77, state: "open" },
+        target: "main",
+        ws: "payments",
+        phases: [],
+        tasks: ["t-template", "t-render"],
+        subj: "PDF: first statement from the template",
+        who: "you",
+        when: "yesterday 15:02",
+        checked: "4 min ago",
+      },
+      {
+        id: "b6",
+        repo: "statements-service",
+        branch: "feat/csv-export",
+        head: "1d9e3aa",
+        pushed: "1d9e3aa",
+        ahead: 0,
+        dirty: 0,
+        pr: { n: 71, state: "merged" },
+        target: "main",
+        merged: true,
+        ws: null,
+        phases: [],
+        tasks: ["t-colmap", "t-stream"],
+        subj: "CSV: streaming writer",
+        who: "you",
+        when: "26 Nov",
+        checked: "4 min ago",
+      },
+      {
+        id: "b7",
+        repo: "risk-service",
+        branch: "feat/signal-ingestion",
+        head: "e7a4410",
+        pushed: null,
+        ahead: 3,
+        dirty: 4,
+        pr: null,
+        target: "develop",
+        ws: "payments",
+        phases: ["f1"],
+        tasks: ["t-device", "t-velocity"],
+        subj: "Signals: device fingerprint events",
+        who: "you",
+        when: "30 Nov",
+        checked: "4 min ago",
+      },
+    ];
+    var DEC = [
+      {
+        id: "D-12",
+        title: "Retry ceiling: 5 or 8 attempts?",
+        type: "blocker",
+        status: "open",
+        level: 1,
+        filed: "retry",
+        raised: "t-ceiling",
+        at: "3 h ago",
+        desc: "Billing retries card captures. 8 attempts covers the longest issuer outage on record. 5 keeps the duplicate-charge risk lower.",
+        opt: "Recommendation: 5 attempts with the 30 s cap, and look again after the staging soak.",
+      },
+      {
+        id: "D-09",
+        title: "Backoff uses full jitter",
+        type: "mandatory",
+        status: "decided",
+        level: 1,
+        filed: "retry",
+        raised: null,
+        at: "25 Nov",
+        desc: "Equal jitter still lined retries up after an outage.",
+        verdict: "Full jitter, capped at 30 s.",
+      },
+    ];
+    var NOTES = [
+      {
+        id: "n0",
+        title: "Priorities for today",
+        task: null,
+        at: "20 min ago",
+        html: '<h3>Priorities for today</h3><ul class="tl"><li><label><input type="checkbox" id="n0-a" checked><span>Answer the retry ceiling decision</span></label></li><li><label><input type="checkbox" id="n0-b"><span>Run the Ledger integration check on staging</span></label></li><li><label><input type="checkbox" id="n0-c"><span>Push the two Ledger commits from payments-b</span></label></li><li><label><input type="checkbox" id="n0-d"><span>Look at the PDF render result</span></label></li></ul><p><i>If the check passes, close Phase 2.</i></p>',
+      },
+      {
+        id: "n1",
+        title: "Retry hypothesis: jitter overlap",
+        task: "t-check",
+        at: "1 h ago",
+        html: "<h3>Retry hypothesis: jitter overlap</h3><p>Both consumers seed jitter from the <b>event id</b>, so two consumers retry the same event at the same instant. That would explain the paired spikes on staging.</p><ul><li>Check the seed in <code>RetryScheduler</code></li><li>Compare billing and ledger retry times for one event</li></ul><p><i>Not confirmed yet. Do not hand this to a thread as fact.</i></p>",
+      },
+      {
+        id: "n2",
+        title: "Staging access checklist",
+        task: null,
+        at: "3 days ago",
+        html: "<h3>Staging access checklist</h3><ul><li>VPN profile B</li><li>Broker ACL for the workspace user</li><li>Rotate the staging token on the 15th</li></ul>",
+      },
+    ];
+
+    /* ---------- state ---------- */
+    var S = {
+      view: "dashboard",
+      from: "dashboard",
+      feature: "retry",
+      tab: "overview",
+      modal: null,
+      mtab: "threads",
+      panel: null,
+      filter: "active",
+      openBr: {},
+      shut: {},
+      confirm: null,
+      linkForm: false,
+      proposal: true,
+      showNew: false,
+      notes: false,
+      note: "n0",
+      pinDash: "n0",
+      pinFeat: { retry: "n1" },
+      brief: {
+        at: "Today 09:02",
+        changes: 3,
+        busy: false,
+        text: "<b>Retry policy</b> is in Phase 2, Consumer migration. Billing is migrated and pushed. Ledger has the backoff cap committed locally, but its integration check has not run, and that check keeps Phase 2 open. <b>Fraud signals</b> is in its first phase with the velocity counters under way. <b>Statement exports</b> has one PR open for PDF statements. One decision is waiting for you: the retry ceiling.",
+      },
+    };
+    S.shut["retry:p1"] = true;
+
+    /* ---------- helpers ---------- */
+    function kids(id) {
+      return I[id].kids.map(function (k) {
+        return I[k];
+      });
+    }
+    function subtree(id) {
+      var out = [I[id]];
+      I[id].kids.forEach(function (k) {
+        out = out.concat(subtree(k));
+      });
+      return out;
+    }
+    function ancestors(id) {
+      var out = [],
+        p = I[id].parent;
+      while (p) {
+        out.unshift(I[p]);
+        p = I[p].parent;
+      }
+      return out;
+    }
+    function leaves(list) {
+      var out = [];
+      list.forEach(function (k) {
+        if (k.kids.length) out = out.concat(kids(k.id));
+        else out.push(k);
+      });
+      return out;
+    }
+    function allLeaves(it) {
+      return leaves(kids(it.id));
+    }
+    function starBelow(id) {
+      return subtree(id).some(function (t) {
+        return t.id !== id && t.starred;
+      });
+    }
+    function phased(it) {
+      return it.flow === "phases" && it.phases && it.phases.length > 0;
+    }
+    function pstat(it, i) {
+      return i < it.cur ? "closed" : i === it.cur ? "current" : i === it.cur + 1 ? "next" : "later";
+    }
+    function inPhase(it, pid) {
+      return kids(it.id).filter(function (k) {
+        return k.phase === pid;
+      });
+    }
+    function pprog(it, pid) {
+      var l = leaves(inPhase(it, pid));
+      return {
+        done: l.filter(function (t) {
+          return t.status === "done";
+        }).length,
+        total: l.length,
+        open: l.filter(function (t) {
+          return t.status !== "done";
+        }),
+      };
+    }
+    function prog(it) {
+      var l = allLeaves(it);
+      return {
+        done: l.filter(function (t) {
+          return t.status === "done";
+        }).length,
+        total: l.length,
+      };
+    }
+    function curPhase(it) {
+      return phased(it) && it.cur < it.phases.length ? it.phases[it.cur] : null;
+    }
+    function phaseOfItem(it) {
+      var p = it.parent && I[it.parent];
+      if (!p || !phased(p) || !it.phase) return null;
+      var i = p.phases.findIndex(function (x) {
+        return x.id === it.phase;
+      });
+      return i < 0 ? null : { i: i, p: p.phases[i], parent: p };
+    }
+    function homePhase(it) {
+      var a = [it].concat(ancestors(it.id).reverse());
+      for (var i = 0; i < a.length; i++) {
+        var r = phaseOfItem(a[i]);
+        if (r && r.parent.level === 1) return r;
+      }
+      return null;
+    }
+    function levelLabel(it) {
+      if (it.level === 1) return it.kind === "backlog" ? "Service backlog" : "Master task";
+      if (it.level === 2) return I[it.parent].kind === "backlog" ? "Backlog item" : "Module";
+      return "Task";
+    }
+    function chatsOf(it, roll) {
+      var ids = roll
+        ? subtree(it.id).map(function (t) {
+            return t.id;
+          })
+        : [it.id];
+      return CH.filter(function (c) {
+        return ids.indexOf(c.task) >= 0;
+      });
+    }
+    function chatDot(c) {
+      return c.want || (c.live === "ended" ? "offline" : c.live);
+    }
+    function dotOf(it) {
+      var cs = chatsOf(it, true);
+      var order = ["needs", "working", "finished", "idle"];
+      for (var i = 0; i < order.length; i++) {
+        if (
+          cs.some(function (c) {
+            return chatDot(c) === order[i];
+          })
+        )
+          return order[i];
+      }
+      return "offline";
+    }
+    function branchesOf(it) {
+      var ids = subtree(it.id).map(function (t) {
+        return t.id;
+      });
+      return BR.filter(function (b) {
+        return b.tasks.some(function (t) {
+          return ids.indexOf(t) >= 0;
+        });
+      });
+    }
+    function decisionsOf(it) {
+      var anc = ancestors(it.id).map(function (a) {
+        return a.id;
+      });
+      return {
+        own: DEC.filter(function (d) {
+          return d.filed === it.id;
+        }),
+        up: DEC.filter(function (d) {
+          return d.raised === it.id && d.filed !== it.id;
+        }),
+        inh: DEC.filter(function (d) {
+          return anc.indexOf(d.filed) >= 0 && d.raised !== it.id;
+        }),
+      };
+    }
+    function openDec(it) {
+      var ids = subtree(it.id).map(function (t) {
+        return t.id;
+      });
+      return DEC.filter(function (d) {
+        return d.status === "open" && (ids.indexOf(d.filed) >= 0 || ids.indexOf(d.raised) >= 0);
+      }).length;
+    }
+    function itemsOf(it, kind) {
+      var out = [];
+      subtree(it.id).forEach(function (o) {
+        o.items.forEach(function (x) {
+          if (x.kind === kind) out.push({ x: x, o: o });
+        });
+      });
+      return out;
+    }
+    function colour(id) {
+      var h = 0;
+      for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+      return "n" + ((Math.abs(h) % 6) + 1);
+    }
+    function dot(k) {
+      return '<span class="dot ' + k + '" aria-hidden="true"></span>';
+    }
+    function star(it, cls) {
+      var on = it.starred,
+        inh = !on && starBelow(it.id);
+      return (
+        '<button class="star ' +
+        (on ? "on" : inh ? "inh" : "off") +
+        " " +
+        (cls || "") +
+        '" ' +
+        A("star", it.id) +
+        ' aria-pressed="' +
+        on +
+        '" aria-label="' +
+        (on ? "Remove the star" : inh ? "Contains starred items. Star this too" : "Star") +
+        '" title="' +
+        (on ? "Starred" : inh ? "Contains starred items" : "Star") +
+        '">' +
+        icon("star", on) +
+        "</button>"
+      );
+    }
+    function flags(it) {
+      return it.bug ? "🐞 " : "";
+    }
+    function phaseName(r) {
+      return "Phase " + (r.i + 1) + " — " + r.p.name;
+    }
+
+    /* ---------- notes (the board's sticky cards) ---------- */
+    function stripOf(it) {
+      var k = dotOf(it),
+        cs = chatsOf(it, true),
+        t,
+        w = "";
+      if (k === "working") {
+        var c = cs.filter(function (c) {
+          return c.live === "working";
+        })[0];
+        t = "Working · " + c.ws + " · 12m";
+      } else if (k === "needs") {
+        t = "1 chat needs you · a question";
+        w = "waiting 3h";
+      } else if (k === "finished") {
+        t = "Turn finished · not seen";
+        w = "yesterday";
+      } else if (k === "idle") {
+        var n = cs.filter(function (c) {
+          return c.live !== "ended";
+        }).length;
+        t = "Idle · " + n + (n === 1 ? " chat open" : " chats open");
+      } else t = cs.length ? "No chat open" : "No chats linked yet";
+      return (
+        '<div class="strip ' +
+        k +
+        '">' +
+        dot(k) +
+        '<span class="grow trunc">' +
+        t +
+        "</span>" +
+        (w ? '<span style="opacity:.7;font-weight:400">' + w + "</span>" : "") +
+        "</div>"
+      );
+    }
+    function planLine(it) {
+      if (phased(it)) {
+        var p = curPhase(it);
+        if (!p) return '<div class="xs">All phases closed</div>';
+        var pr = pprog(it, p.id);
+        return (
+          '<div class="xs" data-new>Phase ' +
+          (it.cur + 1) +
+          " of " +
+          it.phases.length +
+          " – " +
+          esc(p.name) +
+          " · " +
+          pr.done +
+          "/" +
+          pr.total +
+          "</div>" +
+          segBar(it)
+        );
+      }
+      if (!it.steps.total) return "";
+      return (
+        '<div class="xs">' +
+        (it.next ? "Next: " + it.next.id + " – " + esc(it.next.text) : "All steps done") +
+        '</div><div class="bar"><i style="width:' +
+        Math.round((it.steps.done / it.steps.total) * 100) +
+        '%"></i></div>'
+      );
+    }
+    function segBar(it) {
+      return (
+        '<div class="seg" aria-hidden="true">' +
+        it.phases
+          .map(function (p, i) {
+            var s = pstat(it, i);
+            if (s === "closed") return '<i class="c"></i>';
+            if (s === "current") {
+              var pr = pprog(it, p.id),
+                pc = pr.total ? Math.round((pr.done / pr.total) * 100) : 0;
+              return (
+                '<i style="background:linear-gradient(to right,var(--primary) ' +
+                pc +
+                "%,color-mix(in srgb,currentColor 18%,transparent) " +
+                pc +
+                '%)"></i>'
+              );
+            }
+            return "<i></i>";
+          })
+          .join("") +
+        "</div>"
+      );
+    }
+    function lastStub(it) {
+      var l = it.last;
+      return (
+        '<div class="stub"><div class="row x3 up" style="justify-content:space-between;opacity:.65;flex-wrap:nowrap"><span class="trunc">' +
+        (l ? "Last action · " + l.ws + " · " + l.at : "Last action") +
+        "</span>" +
+        (l && l.chat ? "<span>Open thread ↗</span>" : "") +
+        '</div><div class="clamp3 sm">' +
+        (l ? esc(l.text) : '<span style="opacity:.6">Nothing yet</span>') +
+        "</div></div>"
+      );
+    }
+    function taskRow(t) {
+      var d = t.status === "done";
+      return (
+        '<div class="trow hid' +
+        (d ? " done" : "") +
+        '"><button ' +
+        A("open", t.id) +
+        ">" +
+        dot(dotOf(t)) +
+        '<span class="grow trunc">' +
+        flags(t) +
+        esc(t.title) +
+        '</span><span class="xs" style="opacity:.7">' +
+        (d ? "done" : t.next ? t.next.id : "") +
+        "</span></button>" +
+        star(t) +
+        "</div>"
+      );
+    }
+    function taskRows(it) {
+      var ks = kids(it.id);
+      if (!ks.length) return "";
+      if (phased(it))
+        return (
+          '<div class="g" style="gap:2px">' +
+          it.phases
+            .map(function (p, i) {
+              var l = inPhase(it, p.id);
+              return (
+                '<div class="plab" data-new>Phase ' +
+                (i + 1) +
+                " · " +
+                esc(p.name) +
+                (pstat(it, i) === "current" ? " · current" : "") +
+                "</div>" +
+                l.map(taskRow).join("")
+              );
+            })
+            .join("") +
+          "</div>"
+        );
+      return '<div class="g" style="gap:2px">' + ks.map(taskRow).join("") + "</div>";
+    }
+    function moduleNote(it) {
+      return (
+        '<div class="note ' +
+        colour(it.id) +
+        (it.status === "done" ? " done" : "") +
+        '" tabindex="0" role="button" ' +
+        A("open", it.id) +
+        ">" +
+        '<div class="lab">' +
+        levelLabel(it) +
+        (it.status !== "active" ? " · " + it.status : "") +
+        "</div>" +
+        (it.owner ? '<div class="row"><span class="chip">🏠 ' + it.owner + "</span></div>" : "") +
+        '<h3 class="b" style="font-size:14px;line-height:1.25">' +
+        flags(it) +
+        esc(it.title) +
+        "</h3>" +
+        planLine(it) +
+        taskRows(it) +
+        stripOf(it) +
+        '<div class="tools">' +
+        star(it) +
+        "</div></div>"
+      );
+    }
+    function featureNote(it) {
+      var ks = kids(it.id),
+        tc = ks.reduce(function (n, m) {
+          return n + m.kids.length;
+        }, 0),
+        must = itemsOf(it, "mandatory").length,
+        od = openDec(it);
+      return (
+        '<div class="note ' +
+        colour(it.id) +
+        '" tabindex="0" role="button" ' +
+        A("open", it.id) +
+        ">" +
+        '<div class="lab">' +
+        levelLabel(it) +
+        (it.kind === "backlog"
+          ? " · " + it.services[0] + " · " + ks.length + " tasks"
+          : " · " + ks.length + " modules · " + tc + " tasks") +
+        "</div>" +
+        '<h3 class="b" style="font-size:16px;line-height:1.25">' +
+        esc(it.title) +
+        '</h3><p class="xs clamp2" style="opacity:.8">' +
+        esc(it.desc) +
+        "</p>" +
+        planLine(it) +
+        '<div class="row xs" style="gap:6px">' +
+        (it.steps.total
+          ? '<span class="chip">' + it.steps.done + "/" + it.steps.total + " steps</span>"
+          : "") +
+        (must ? '<span class="chip must">' + must + " must-do</span>" : "") +
+        (od ? '<span class="chip">' + od + " decisions</span>" : "") +
+        (it.owner ? '<span class="chip">🏠 ' + it.owner + "</span>" : "") +
+        it.services
+          .map(function (s) {
+            return '<span class="chip svc">' + s + "</span>";
+          })
+          .join("") +
+        "</div>" +
+        lastStub(it) +
+        stripOf(it) +
+        '<div class="tools">' +
+        star(it) +
+        "</div></div>"
+      );
+    }
+
+    /* ---------- branches ---------- */
+    function brBadges(b, full) {
+      var o = "";
+      if (b.merged) o += '<span class="bdg ok">merged into ' + b.target + "</span>";
+      if (b.pr && b.pr.state === "open")
+        o += '<span class="bdg info">PR #' + b.pr.n + " open → " + b.target + "</span>";
+      if (!b.merged) {
+        if (!b.pushed) o += '<span class="bdg warn">not pushed</span>';
+        else if (b.ahead) o += '<span class="bdg warn">' + b.ahead + " not pushed</span>";
+        else if (full || !b.dirty) o += '<span class="bdg ok">pushed</span>';
+        if (b.dirty) o += '<span class="bdg warn">' + b.dirty + " uncommitted</span>";
+        else if (full) o += '<span class="bdg ok">clean</span>';
+      }
+      return o;
+    }
+    function softLine(b) {
+      if (b.merged)
+        return (
+          'Merged into <span class="mono">' +
+          b.target +
+          '</span> at <span class="mono">' +
+          b.head +
+          "</span>"
+        );
+      if (!b.pushed)
+        return (
+          "Nothing pushed yet · " +
+          b.ahead +
+          (b.ahead === 1 ? " commit" : " commits") +
+          " only in " +
+          b.ws
+        );
+      return (
+        '<span class="mono">' +
+        b.pushed +
+        "</span> <b>Soft release at " +
+        b.pushed +
+        "</b> · " +
+        (b.ahead
+          ? b.ahead + " newer " + (b.ahead === 1 ? "commit" : "commits") + " to push"
+          : "nothing newer locally")
+      );
+    }
+    function brDetail(b, scope) {
+      var ph =
+        scope && phased(scope)
+          ? b.phases
+              .map(function (pid) {
+                var i = scope.phases.findIndex(function (p) {
+                  return p.id === pid;
+                });
+                return i < 0 ? "" : "Phase " + (i + 1);
+              })
+              .filter(Boolean)
+              .join(", ")
+          : "";
+      return (
+        '<div class="brd"><dl class="kv">' +
+        '<dt>Latest local</dt><dd><span class="mono">' +
+        b.head +
+        "</span> " +
+        esc(b.subj) +
+        ' <span class="mfg xs">· ' +
+        b.who +
+        " · " +
+        b.when +
+        "</span></dd>" +
+        "<dt>Pushed</dt><dd>" +
+        softLine(b) +
+        "</dd>" +
+        "<dt>Pull request</dt><dd>" +
+        (b.pr
+          ? '<button class="lnk" style="color:var(--info-fg)" ' +
+            A("toast", "Opens PR #" + b.pr.n + " in the browser") +
+            ">#" +
+            b.pr.n +
+            "</button> " +
+            b.pr.state +
+            ' · target <span class="mono">' +
+            b.target +
+            "</span>"
+          : '<span class="mfg">None yet · target <span class="mono">' +
+            b.target +
+            "</span></span>") +
+        "</dd>" +
+        "<dt>Workspace</dt><dd>" +
+        (b.ws
+          ? b.ws +
+            (b.dirty || b.ahead ? ' <span class="mfg xs">· reports the local changes</span>' : "")
+          : '<span class="mfg">No local copy' +
+            (b.deleted ? " · branch deleted, the PR and commit record are kept" : "") +
+            "</span>") +
+        "</dd>" +
+        '<dt>Checked</dt><dd class="mfg">' +
+        b.checked +
+        " · git and provider data, no model</dd>" +
+        "<dt>Covers</dt><dd>" +
+        (ph ? ph + " · " : "") +
+        b.tasks
+          .map(function (t) {
+            return '<button class="lnk" ' + A("open", t) + ">" + esc(I[t].title) + "</button>";
+          })
+          .join(", ") +
+        "</dd>" +
+        "</dl></div>"
+      );
+    }
+    function brList(list, scope, opts) {
+      var repos = [];
+      list.forEach(function (b) {
+        if (repos.indexOf(b.repo) < 0) repos.push(b.repo);
+      });
+      return repos
+        .map(function (r) {
+          return (
+            '<div class="g" style="gap:4px"><div class="b xs">' +
+            r +
+            "</div>" +
+            list
+              .filter(function (b) {
+                return b.repo === r;
+              })
+              .map(function (b) {
+                var open = opts.expand && S.openBr[b.id];
+                return (
+                  '<div><button class="br' +
+                  (open ? " open" : "") +
+                  '" ' +
+                  (opts.expand
+                    ? A("br", b.id) + ' aria-expanded="' + !!open + '"'
+                    : A("brGo", b.id)) +
+                  '><span class="mono grow trunc">' +
+                  b.branch +
+                  "</span>" +
+                  (opts.feature
+                    ? '<span class="mfg xs">' +
+                      esc(I[ancestors(b.tasks[0])[0].id].title) +
+                      "</span>"
+                    : "") +
+                  brBadges(b, false) +
+                  (b.deleted ? '<span class="mfg xs">branch deleted, record kept</span>' : "") +
+                  '<span class="mfg rot' +
+                  (open ? " open" : "") +
+                  '">' +
+                  icon("chev") +
+                  "</span></button>" +
+                  (open ? brDetail(b, scope) : "") +
+                  "</div>"
+                );
+              })
+              .join("") +
+            "</div>"
+          );
+        })
+        .join("");
+    }
+    function canPull(list) {
+      var yes = [],
+        no = [];
+      list.forEach(function (b) {
+        if (b.merged)
+          yes.push(
+            '<span class="mono">' +
+              b.repo +
+              "</span> " +
+              b.target +
+              ' @ <span class="mono">' +
+              b.head +
+              "</span>",
+          );
+        else if (b.pushed)
+          yes.push(
+            '<span class="mono">' +
+              b.repo +
+              "</span> " +
+              b.branch +
+              ' @ <span class="mono">' +
+              b.pushed +
+              "</span>" +
+              (b.ahead
+                ? ' <span class="mfg">(' + b.ahead + " newer only in " + b.ws + ")</span>"
+                : ""),
+          );
+        else
+          no.push(
+            '<span class="mono">' +
+              b.repo +
+              "</span> " +
+              b.branch +
+              ' <span class="mfg">(' +
+              b.ahead +
+              (b.ahead === 1 ? " commit" : " commits") +
+              " only in " +
+              b.ws +
+              ")</span>",
+          );
+      });
+      return (
+        '<div class="g" style="gap:4px;border-top:1px dashed var(--border);padding-top:10px" data-new><div class="b sm">A teammate can pull today</div>' +
+        (yes.length
+          ? '<ul class="g xs" style="gap:2px">' +
+            yes
+              .map(function (y) {
+                return "<li>" + y + "</li>";
+              })
+              .join("") +
+            "</ul>"
+          : '<p class="mfg xs">Nothing is on the remote yet.</p>') +
+        (no.length
+          ? '<div class="xs mfg" style="margin-top:4px">Not on the remote yet</div><ul class="g xs" style="gap:2px">' +
+            no
+              .map(function (y) {
+                return "<li>" + y + "</li>";
+              })
+              .join("") +
+            "</ul>"
+          : "") +
+        "</div>"
+      );
+    }
+
+    /* ---------- shell ---------- */
+    function proto() {
+      var cur = S.modal ? "m" : S.view;
+      function b(k, l, act, a, b2) {
+        return (
+          '<button aria-current="' + (cur === k) + '" ' + A(act, a, b2) + ">" + l + "</button>"
+        );
+      }
+      return (
+        '<span class="name">Bearings</span><span class="tag">design reference · example data</span><nav aria-label="Screens">' +
+        b("dashboard", "Dashboard", "go", "dashboard") +
+        b("board", "Board tree", "go", "board") +
+        b("feature", "Feature page", "open", "retry", "overview") +
+        "<button " +
+        A("open", "m-ledger", "subtasks") +
+        ">Module</button><button " +
+        A("notes") +
+        ">Notebook</button></nav>" +
+        '<span class="grow"></span><button class="tog" aria-pressed="' +
+        S.showNew +
+        '" ' +
+        A("new") +
+        ">Outline what is new</button>"
+      );
+    }
+    var VIEWS = [
+      ["dashboard", "Dashboard"],
+      ["board", "Tree"],
+      ["l1", "Level 1"],
+      ["l2", "Level 2"],
+      ["l3", "Level 3"],
+      ["svc", "By service"],
+      ["register", "Register"],
+      ["goals", "Goals"],
+    ];
+    function panelOpen() {
+      return S.panel === null ? S.view !== "dashboard" : S.panel;
+    }
+    function mast() {
+      return (
+        '<header class="mast"><div class="row" style="align-items:baseline"><span class="mfg sm">Board</span><span class="mfg" style="opacity:.6" aria-hidden="true">/</span><h2>Payments <em style="font-style:normal">Platform</em></h2></div>' +
+        '<div class="row"><div class="row" style="gap:6px">' +
+        BOARD.workspaces
+          .map(function (w) {
+            return (
+              '<span class="wtag' +
+              (w.on ? " on" : "") +
+              '">' +
+              w.label +
+              (w.on ? " ●" : "") +
+              "</span>"
+            );
+          })
+          .join("") +
+        '</div><span class="grow"></span>' +
+        '<button class="btn xsz gh" data-new ' +
+        A("notes") +
+        ">" +
+        icon("note") +
+        "Dev Notes</button>" +
+        '<button class="btn xsz gh icn" aria-label="Board settings" ' +
+        A("toast", "Board Settings gains one switch: Generate the Tack briefing once a day") +
+        ">" +
+        icon("gear") +
+        "</button>" +
+        '<button class="btn xsz gh icn" aria-pressed="' +
+        panelOpen() +
+        '" aria-label="' +
+        (panelOpen() ? "Hide the side panel" : "Show the side panel") +
+        '" ' +
+        A("panel") +
+        ">" +
+        icon("panel") +
+        "</button>" +
+        '<button class="btn xsz pri" ' +
+        A("toast", "Opens the New task dialog") +
+        ">" +
+        icon("plus") +
+        "New task</button>" +
+        '<div class="tg" role="group" aria-label="Board view">' +
+        VIEWS.map(function (v, i) {
+          return (
+            '<button aria-pressed="' +
+            (S.view === v[0]) +
+            '" ' +
+            (i === 0 ? "data-new " : "") +
+            A("go", v[0]) +
+            ">" +
+            v[1] +
+            "</button>"
+          );
+        }).join("") +
+        "</div>" +
+        (S.view !== "dashboard" && S.view !== "register" && S.view !== "goals"
+          ? '<div class="tg" role="group" aria-label="Task status">' +
+            ["active", "paused", "done", "all"]
+              .map(function (f) {
+                return (
+                  '<button aria-pressed="' +
+                  (S.filter === f) +
+                  '" ' +
+                  A("filter", f) +
+                  ">" +
+                  f.charAt(0).toUpperCase() +
+                  f.slice(1) +
+                  "</button>"
+                );
+              })
+              .join("") +
+            "</div>"
+          : "") +
+        "</div></header>"
+      );
+    }
+    function psec(title, count, inner, action) {
+      return (
+        '<section class="g" style="gap:4px"><h2 class="h3 row" style="justify-content:space-between;flex-wrap:nowrap">' +
+        title +
+        (action || "") +
+        '<span class="cnt">' +
+        count +
+        "</span></h2>" +
+        inner +
+        "</section>"
+      );
+    }
+    function prow(tone, text, detail, act, badge) {
+      var c =
+        tone === "mandatory"
+          ? "var(--destructive)"
+          : tone === "decision"
+            ? "var(--warning)"
+            : "var(--info)";
+      return (
+        '<button class="prow" ' +
+        act +
+        '><span class="rail" style="background:' +
+        c +
+        '"></span><span class="g" style="gap:2px"><span>' +
+        (badge
+          ? '<span class="x3" style="background:var(--muted);border-radius:4px;padding:0 4px;margin-inline-end:4px">' +
+            badge +
+            "</span>"
+          : "") +
+        text +
+        '</span><span class="mfg xs trunc">' +
+        detail +
+        "</span></span></button>"
+      );
+    }
+    function panel() {
+      function crow(c, right) {
+        var t = c.task ? I[c.task] : null;
+        return (
+          '<button class="prow" style="align-items:center" ' +
+          (t ? A("open", t.id, "threads") : A("chat", c.id)) +
+          ">" +
+          dot(chatDot(c)) +
+          '<span class="g grow" style="gap:0"><span class="trunc">' +
+          esc(t ? t.title : c.title) +
+          "</span>" +
+          (t ? '<span class="mfg xs trunc">' + esc(c.title) + "</span>" : "") +
+          '</span><span class="mfg xs">' +
+          right +
+          "</span></button>"
+        );
+      }
+      var needs = CH.filter(function (c) {
+          return c.want === "needs";
+        }),
+        fin = CH.filter(function (c) {
+          return c.want === "finished";
+        }),
+        man = [],
+        todo = [];
+      ORDER.forEach(function (f) {
+        man = man.concat(itemsOf(I[f], "mandatory"));
+        todo = todo.concat(itemsOf(I[f], "todo"));
+      });
+      var od = DEC.filter(function (d) {
+          return d.status === "open";
+        }),
+        un = CH.filter(function (c) {
+          return !c.task;
+        });
+      return (
+        '<aside class="side" aria-label="Board panel"><div class="g" style="gap:20px">' +
+        '<div class="row"><div class="tg"><button aria-pressed="true">Where things stand</button><button aria-pressed="false" ' +
+        A("toast", "Tack’s chat is unchanged and not drawn here") +
+        ">Tack</button></div></div>" +
+        psec(
+          "Needs you",
+          needs.length,
+          needs
+            .map(function (c) {
+              return crow(c, "question");
+            })
+            .join("") || '<p class="mfg sm" style="padding:0 8px">None</p>',
+        ) +
+        (fin.length
+          ? psec(
+              "Finished, not seen",
+              fin.length,
+              fin
+                .map(function (c) {
+                  return crow(c, c.ws);
+                })
+                .join(""),
+              '<button class="lnk mfg" style="margin-inline:auto 8px;text-transform:none;letter-spacing:0;font-weight:400" ' +
+                A("toast", "Marked as seen") +
+                ">Mark all seen</button>",
+            )
+          : "") +
+        psec(
+          "Mandatory",
+          man.length,
+          man
+            .map(function (m) {
+              return prow("mandatory", esc(m.x.text), esc(m.o.title), A("open", m.o.id));
+            })
+            .join(""),
+        ) +
+        psec(
+          "Open decisions",
+          od.length,
+          od
+            .map(function (d) {
+              return prow(
+                "decision",
+                esc(d.title),
+                esc(I[d.filed].title) + " · raised in " + esc(I[d.raised].title),
+                A("open", d.filed, "decisions"),
+                "L" + d.level,
+              );
+            })
+            .join(""),
+        ) +
+        psec(
+          "To do",
+          todo.length,
+          todo
+            .map(function (m) {
+              return prow("todo", esc(m.x.text), esc(m.o.title), A("open", m.o.id));
+            })
+            .join(""),
+        ) +
+        psec(
+          "Unlinked chats",
+          un.length,
+          un
+            .map(function (c) {
+              return crow(c, c.provider);
+            })
+            .join(""),
+        ) +
+        "</div></aside>"
+      );
+    }
+
+    /* ---------- dashboard (board-wide) ---------- */
+    function sinceChips(scope) {
+      var c = scope
+        ? [
+            ["ok", "1 blocker cleared"],
+            ["info", "3 tasks added to Phase 2"],
+            ["ok", "1 task finished"],
+            ["warn", "3 commits not pushed"],
+            ["err", "1 decision asked"],
+          ]
+        : [
+            ["ok", "1 blocker cleared"],
+            ["info", "3 tasks added to Retry policy · Phase 2"],
+            ["ok", "2 tasks finished"],
+            ["warn", "6 commits not pushed"],
+            ["err", "1 decision asked"],
+            ["ok", "1 turn finished, not seen"],
+          ];
+      return (
+        '<section class="card" data-new><h3 class="ct"><span>Since you were last here</span><span class="nc mfg">yesterday 18:45 · live board and git data, no model</span></h3><div class="chips">' +
+        c
+          .map(function (x) {
+            return '<span class="bdg ' + x[0] + '">' + x[1] + "</span>";
+          })
+          .join("") +
+        "</div></section>"
+      );
+    }
+    function briefing() {
+      var b = S.brief;
+      return (
+        '<section class="card" data-new><h3 class="ct"><span>Tack briefing</span><span class="row nc" style="gap:6px"><span class="mfg">' +
+        (b.busy ? "Generating…" : b.at + " · Haiku") +
+        "</span>" +
+        (b.changes && !b.busy
+          ? '<span class="bdg warn">' + b.changes + " changes since</span>"
+          : "") +
+        '<button class="btn xsz out" ' +
+        A("brief") +
+        (b.busy ? " disabled" : "") +
+        "><span" +
+        (b.busy ? ' class="spin" style="display:grid"' : ' style="display:grid"') +
+        ">" +
+        icon("refresh") +
+        "</span>Refresh briefing</button></span></h3>" +
+        '<p class="sm" style="max-width:75ch' +
+        (b.busy ? ";opacity:.5" : "") +
+        '">' +
+        b.text +
+        "</p>" +
+        '<p class="mfg xs">Written once a day when the board first opens. The rest of this page is live and does not wait for it.</p></section>'
+      );
+    }
+    function contCard(it, board) {
+      var t = I[it.resume],
+        hp = homePhase(t),
+        l = t.last,
+        ch = l && l.chat;
+      var also = board
+        ? ORDER.filter(function (f) {
+            return I[f].resume && I[f].resume !== it.resume;
+          })
+            .map(function (f) {
+              var x = I[I[f].resume],
+                r = homePhase(x);
+              return (
+                '<div class="li" style="align-items:center">' +
+                dot(dotOf(x)) +
+                '<div class="grow"><button class="lnk m" ' +
+                A("open", x.id) +
+                ">" +
+                esc(x.title) +
+                '</button><div class="mfg xs">' +
+                esc(I[f].title) +
+                (r ? " · " + phaseName(r) : "") +
+                " · " +
+                (x.next ? "next " + x.next.id + " – " + esc(x.next.text) : "no plan yet") +
+                '</div></div><button class="btn xsz out" ' +
+                A("chat", x.last ? x.last.chat : "") +
+                ">Resume</button></div>"
+              );
+            })
+            .join("")
+        : "";
+      return (
+        '<section class="card"' +
+        (board ? " data-new" : "") +
+        '><h3 class="ct"><span>Continue working</span>' +
+        (board
+          ? ""
+          : '<span class="nc mfg">' +
+            chatsOf(it, true).filter(function (c) {
+              return c.live === "working";
+            }).length +
+            " working threads</span>") +
+        "</h3>" +
+        '<div><button class="lnk b" style="font-size:15px" ' +
+        A("open", t.id) +
+        ">" +
+        esc(t.title) +
+        '</button><div class="mfg xs">' +
+        ancestors(t.id)
+          .map(function (a) {
+            return esc(a.title);
+          })
+          .join(" › ") +
+        (hp ? " · <span data-new>" + phaseName(hp) + "</span>" : "") +
+        "</div></div>" +
+        '<dl class="kv"><dt>Last action</dt><dd>' +
+        (l
+          ? esc(l.text) + ' <span class="mfg xs">· ' + l.ws + " · " + l.at + "</span>"
+          : '<span class="mfg">Nothing yet</span>') +
+        "</dd>" +
+        "<dt>Next step</dt><dd>" +
+        (t.next
+          ? '<span class="mono">' + t.next.id + "</span> " + esc(t.next.text)
+          : '<span class="mfg">No plan yet</span>') +
+        "</dd></dl>" +
+        '<div class="row">' +
+        (ch ? '<button class="btn pri" ' + A("chat", ch) + ">Resume thread</button>" : "") +
+        '<button class="btn out" ' +
+        A("open", t.id) +
+        ">Open task</button></div>" +
+        (also
+          ? '<div class="g" style="gap:0;border-top:1px solid var(--border);padding-top:8px"><div class="h3" style="margin-bottom:6px">Also in progress</div>' +
+            also +
+            "</div>"
+          : "") +
+        "</section>"
+      );
+    }
+    function whereText(f) {
+      if (phased(f)) {
+        var p = curPhase(f);
+        if (!p) return { a: "All phases closed", b: "" };
+        var pr = pprog(f, p.id);
+        return {
+          a: "Phase " + (f.cur + 1) + " of " + f.phases.length + " — " + p.name,
+          b: pr.done + "/" + pr.total + " tasks",
+          open: pr.open,
+        };
+      }
+      var g = prog(f);
+      return {
+        a: f.kind === "backlog" ? "Service backlog" : "Standard flow",
+        b: g.done + "/" + g.total + " tasks",
+        open: allLeaves(f).filter(function (t) {
+          return t.status !== "done";
+        }),
+      };
+    }
+    function featuresCard() {
+      return (
+        '<section class="card" data-new><h3 class="ct"><span>Where each feature stands</span><span class="nc mfg">' +
+        ORDER.length +
+        " features</span></h3><div>" +
+        '<div class="frow head"><span></span><span>Feature</span><span>Where it is</span><span>Held open by</span><span>Branches</span></div>' +
+        ORDER.map(function (id) {
+          var f = I[id],
+            w = whereText(f),
+            bl = branchesOf(f),
+            np = bl.reduce(function (n, b) {
+              return n + (b.merged ? 0 : b.pushed ? b.ahead : b.ahead);
+            }, 0),
+            un = bl.reduce(function (n, b) {
+              return n + b.dirty;
+            }, 0),
+            pr = bl.filter(function (b) {
+              return b.pr && b.pr.state === "open";
+            }).length;
+          var held =
+            (w.open || [])
+              .slice(0, 2)
+              .map(function (t) {
+                return esc(t.title);
+              })
+              .join(", ") + ((w.open || []).length > 2 ? " +" + ((w.open || []).length - 2) : "");
+          return (
+            '<div class="frow" tabindex="0" role="button" ' +
+            A("open", id, "overview") +
+            ">" +
+            star(f) +
+            '<div class="g" style="gap:0"><span class="m">' +
+            esc(f.title) +
+            '</span><span class="mfg xs">' +
+            (f.last ? f.last.at : "") +
+            (dotOf(f) === "working" ? " · working" : "") +
+            "</span></div>" +
+            '<div class="g" style="gap:4px"><span class="sm">' +
+            esc(w.a) +
+            ' <span class="mfg xs tn">· ' +
+            w.b +
+            "</span></span>" +
+            (phased(f)
+              ? segBar(f)
+              : '<div class="bar"><i style="width:' +
+                Math.round((prog(f).done / Math.max(1, prog(f).total)) * 100) +
+                '%"></i></div>') +
+            "</div>" +
+            '<div class="xs ' +
+            (held ? "" : "mfg") +
+            '">' +
+            (held || "Nothing open") +
+            "</div>" +
+            '<div class="chips">' +
+            (np ? '<span class="bdg warn">' + np + " not pushed</span>" : "") +
+            (un ? '<span class="bdg warn">' + un + " uncommitted</span>" : "") +
+            (pr ? '<span class="bdg info">' + pr + " PR open</span>" : "") +
+            (!np && !un && !pr
+              ? bl.length
+                ? '<span class="bdg ok">all pushed</span>'
+                : '<span class="mfg xs">No branches</span>'
+              : "") +
+            "</div></div>"
+          );
+        }).join("") +
+        "</div></section>"
+      );
+    }
+    function attention() {
+      var rows = [
+        [
+          "needs",
+          "Decision asked",
+          '<span class="bdg err">blocker</span>',
+          "Retry ceiling: 5 or 8 attempts?",
+          "Retry policy · raised in Retry ceiling config · 3 h ago",
+          "Answer",
+          A("open", "retry", "decisions"),
+        ],
+        [
+          "finished",
+          "Blocker cleared",
+          "",
+          "Staging broker access is done. Ledger retry check can now run its integration check.",
+          "Retry policy › Ledger consumer · 40 min ago",
+          "Open",
+          A("open", "t-check"),
+        ],
+        [
+          "idle",
+          "Handoff waiting",
+          "",
+          "DLQ topic and schema was soft-released from payments-b with 1 local commit. Next: A2 – Define the retention config.",
+          "Retry policy › Dead-letter queue · yesterday",
+          "Pick up",
+          A("open", "t-dlqtopic", "handoff"),
+        ],
+        [
+          "finished",
+          "Turn finished, not seen",
+          "",
+          "PDF render spike",
+          "Statement exports › Render service · yesterday",
+          "Open",
+          A("open", "t-render", "threads"),
+        ],
+      ];
+      return (
+        '<section class="card" data-new><h3 class="ct"><span>Needs attention</span><span class="cnt nc">' +
+        rows.length +
+        "</span></h3><div>" +
+        rows
+          .map(function (r) {
+            return (
+              '<div class="li"><span style="padding-top:5px">' +
+              dot(r[0]) +
+              '</span><div class="grow g" style="gap:1px"><div class="row" style="gap:6px"><span class="b">' +
+              r[1] +
+              "</span>" +
+              r[2] +
+              '</div><div class="sm">' +
+              r[3] +
+              '</div><div class="mfg xs">' +
+              r[4] +
+              '</div></div><button class="btn xsz out" ' +
+              r[6] +
+              ">" +
+              r[5] +
+              "</button></div>"
+            );
+          })
+          .join("") +
+        "</div></section>"
+      );
+    }
+    function notPushed() {
+      var l = BR.filter(function (b) {
+        return !b.merged && (b.ahead || b.dirty || !b.pushed);
+      });
+      return (
+        '<section class="card" data-new><h3 class="ct"><span>Not on the remote yet</span><span class="nc mfg">Checked 4 min ago <button class="btn xsz gh" ' +
+        A("toast", "Checked git and the provider again") +
+        ">" +
+        icon("refresh") +
+        "Check now</button></span></h3>" +
+        '<div class="g">' +
+        brList(l, null, { expand: false, feature: true }) +
+        '</div><p class="mfg xs">Only branches with local work are listed here. Each feature page lists every branch it touches.</p></section>'
+      );
+    }
+    function noteById(id) {
+      return (
+        NOTES.filter(function (n) {
+          return n.id === id;
+        })[0] || null
+      );
+    }
+    function featOf(n) {
+      return n && n.task ? ancestors(n.task)[0] || I[n.task] : null;
+    }
+    /* Dev Notes on the Dashboard, Your notes on a feature page: the pinned note is shown in full, the rest as a list. */
+    function notesCard(f) {
+      var list = f
+          ? NOTES.filter(function (n) {
+              var x = featOf(n);
+              return x && x.id === f.id;
+            })
+          : NOTES,
+        p = noteById(f ? S.pinFeat[f.id] : S.pinDash);
+      if (p && list.indexOf(p) < 0) p = null;
+      var rest = list.filter(function (n) {
+        return n !== p;
+      });
+      return (
+        '<section class="card" data-new><h3 class="ct"><span>' +
+        (f ? "Your notes" : "Dev Notes") +
+        '</span><span class="row nc" style="gap:6px"><span class="bdg out">' +
+        icon("lock") +
+        'Private</span><button class="btn xsz out" ' +
+        A("notes") +
+        ">" +
+        icon("plus") +
+        "New note</button></span></h3>" +
+        (p
+          ? '<div class="g" style="gap:6px"><div class="row" style="flex-wrap:nowrap;gap:6px"><span class="mfg" style="display:grid" title="Pinned here">' +
+            icon("pin") +
+            '</span><button class="lnk b grow trunc" ' +
+            A("note", p.id) +
+            ">" +
+            esc(p.title) +
+            '</button><button class="btn xsz gh" ' +
+            A("unpin", f ? f.id : "") +
+            ">Unpin</button></div>" +
+            '<div class="nprev" data-note="' +
+            p.id +
+            '">' +
+            p.html.replace(/id="/g, 'id="pv-') +
+            "</div>" +
+            '<div class="row"><span class="mfg xs grow">' +
+            (p.task ? "Linked to " + esc(I[p.task].title) + " · " : "") +
+            "edited " +
+            p.at +
+            '</span><button class="btn xsz out" ' +
+            A("note", p.id) +
+            ">Open note</button></div></div>"
+          : '<p class="mfg sm">' +
+            (list.length
+              ? "Pin a note in the notebook and it is shown here in full."
+              : f
+                ? "No note is linked to this feature yet."
+                : "No notes yet.") +
+            "</p>") +
+        (rest.length
+          ? '<div style="border-top:1px solid var(--border);padding-top:8px">' +
+            rest
+              .map(function (n) {
+                return (
+                  '<div class="li"><div class="grow"><button class="lnk" ' +
+                  A("note", n.id) +
+                  ">" +
+                  esc(n.title) +
+                  '</button><div class="mfg xs">' +
+                  (n.task ? "Linked to " + esc(I[n.task].title) : "No task") +
+                  " · edited " +
+                  n.at +
+                  "</div></div></div>"
+                );
+              })
+              .join("") +
+            "</div>"
+          : "") +
+        '<p class="mfg xs">Only you see this. It is never sent to a thread, Tack or search unless you attach it.</p></section>'
+      );
+    }
+    function listCard(title, rows, extra) {
+      return (
+        '<section class="card" data-new><h3 class="ct"><span>' +
+        title +
+        "</span>" +
+        (extra || "") +
+        "</h3><div>" +
+        rows.join("") +
+        "</div></section>"
+      );
+    }
+    function dashboard() {
+      var pinned = [];
+      Object.keys(I).forEach(function (k) {
+        var t = I[k];
+        if (t.starred)
+          pinned.push(
+            '<div class="li" style="align-items:center">' +
+              star(t) +
+              '<div class="grow"><button class="lnk" ' +
+              A("open", t.id) +
+              ">" +
+              esc(t.title) +
+              '</button><div class="mfg xs">' +
+              levelLabel(t) +
+              (t.level > 1 ? " · " + esc(ancestors(t.id)[0].title) : "") +
+              "</div></div></div>",
+          );
+      });
+      CH.filter(function (c) {
+        return c.pinned;
+      }).forEach(function (c) {
+        pinned.push(
+          '<div class="li" style="align-items:center"><span class="star on" style="color:var(--mfg)">' +
+            icon("pin") +
+            '</span><div class="grow"><button class="lnk" ' +
+            A("chat", c.id) +
+            ">" +
+            esc(c.title) +
+            '</button><div class="mfg xs">Pinned chat</div></div></div>',
+        );
+      });
+      var recent = CH.filter(function (c) {
+        return c.live !== "ended";
+      })
+        .slice(0, 5)
+        .map(function (c) {
+          var t = c.task ? I[c.task] : null;
+          return (
+            '<div class="li" style="align-items:center">' +
+            dot(chatDot(c)) +
+            '<div class="grow"><button class="lnk" ' +
+            A("chat", c.id) +
+            ">" +
+            esc(c.title) +
+            '</button><div class="mfg xs">' +
+            (t
+              ? '→ <button class="lnk" ' + A("open", t.id) + ">" + esc(t.title) + "</button>"
+              : "Standalone") +
+            " · " +
+            c.at +
+            "</div></div></div>"
+          );
+        });
+      var fin = [
+        ["t-broker", "Done · verified", "ok", "40 min ago"],
+        ["t-metrics", "Done · in 2 commits not pushed", "warn", "2 h ago"],
+        ["t-bpolicy", "Soft release at 4e1a9b0 · PR open", "info", "yesterday"],
+        ["m-schema", "Merged into main · verified", "ok", "28 Nov"],
+      ].map(function (r) {
+        var t = I[r[0]];
+        return (
+          '<div class="li"><div class="grow g" style="gap:3px"><button class="lnk" ' +
+          A("open", t.id) +
+          ">" +
+          flags(t) +
+          esc(t.title) +
+          '</button><div class="row" style="gap:6px"><span class="bdg ' +
+          r[2] +
+          '">' +
+          r[1] +
+          '</span><span class="mfg xs">' +
+          r[3] +
+          "</span></div></div></div>"
+        );
+      });
+      return (
+        '<div class="g g4">' +
+        sinceChips(false) +
+        '<div class="dash"><div class="g g4">' +
+        briefing() +
+        contCard(I.retry, true) +
+        featuresCard() +
+        notPushed() +
+        "</div>" +
+        '<div class="g g4">' +
+        notesCard(null) +
+        attention() +
+        listCard("Starred and pinned", pinned) +
+        listCard("Recent threads", recent) +
+        listCard("Recently finished", fin) +
+        "</div></div></div>"
+      );
+    }
+
+    /* ---------- board tree ---------- */
+    function tree() {
+      return (
+        '<div class="treebar"><input class="inp" style="width:14rem" type="search" id="tree-filter" placeholder="Filter by name…" aria-label="Filter by name"><select class="sel" aria-label="Order"><option>Last action</option><option>Done date</option><option>Blocked first</option><option>Name</option><option>Completion</option><option>Dependencies</option></select>' +
+        '<button class="btn xsz out">' +
+        icon("star") +
+        'Starred</button><button class="btn xsz out">Show done</button><span class="grow"></span><button class="btn xsz gh">Review stars</button><button class="btn xsz gh">Shut all</button></div>' +
+        '<div class="body"><div class="main"><div class="cols">' +
+        ORDER.map(function (id) {
+          var f = I[id];
+          var mods = phased(f)
+            ? f.phases
+                .map(function (p, i) {
+                  var l = inPhase(f, p.id);
+                  return (
+                    '<div class="plab" data-new style="margin:8px 0 2px 12px">Phase ' +
+                    (i + 1) +
+                    " · " +
+                    esc(p.name) +
+                    (pstat(f, i) === "current"
+                      ? " · current"
+                      : pstat(f, i) === "closed"
+                        ? " · closed"
+                        : "") +
+                    "</div>" +
+                    l
+                      .map(function (m) {
+                        return '<div style="margin:6px 0 6px 12px">' + moduleNote(m) + "</div>";
+                      })
+                      .join("")
+                  );
+                })
+                .join("")
+            : kids(id)
+                .map(function (m) {
+                  return '<div style="margin:6px 0 6px 12px">' + moduleNote(m) + "</div>";
+                })
+                .join("");
+          return (
+            "<section>" +
+            featureNote(f) +
+            '<div style="margin-top:8px">' +
+            mods +
+            "</div></section>"
+          );
+        }).join("") +
+        "</div></div>" +
+        (panelOpen() ? panel() : "") +
+        "</div>"
+      );
+    }
+    function other() {
+      var n = VIEWS.filter(function (v) {
+        return v[0] === S.view;
+      })[0][1];
+      return (
+        '<div class="body"><div class="main"><div class="card" style="max-width:40rem"><p class="b">' +
+        n +
+        ' view</p><p class="mfg sm">This view does not change in this design, so it is not drawn here. The Dashboard, the Tree and the feature page are.</p><div class="row"><button class="btn out" ' +
+        A("go", "dashboard") +
+        '>Go to Dashboard</button><button class="btn out" ' +
+        A("go", "board") +
+        ">Go to Tree</button></div></div></div>" +
+        (panelOpen() ? panel() : "") +
+        "</div>"
+      );
+    }
+
+    /* ---------- task view (feature page, module and task modal) ---------- */
+    function tabsOf(it) {
+      var m = it.level === 1,
+        th = ["threads", "Threads (" + chatsOf(it, m).length + ")"],
+        t = [];
+      t.push(m ? ["overview", "Overview"] : th);
+      t.push(["plan", "Plan & Docs"]);
+      if (it.level < 3) t.push(["branches", "Branches (" + branchesOf(it).length + ")", true]);
+      t.push(["handoff", "Handoff"]);
+      if (!m && (it.level < 3 || it.kids.length))
+        t.push(["subtasks", "Tasks (" + it.kids.length + ")"]);
+      t.push(["decisions", "Decisions (" + openDec(it) + ")"]);
+      if (m) t.push(th);
+      return t;
+    }
+    function header(it, modal) {
+      var hp = phaseOfItem(it) || (it.level > 1 ? homePhase(it) : null),
+        own = phased(it) && curPhase(it);
+      var crumbs =
+        it.level === 1
+          ? '<button class="btn xsz gh" ' + A("back") + ">" + icon("back") + "Board</button>"
+          : ancestors(it.id)
+              .map(function (p) {
+                return (
+                  '<span class="row" style="gap:4px"><button class="lnk" ' +
+                  A("open", p.id) +
+                  ">" +
+                  esc(p.title) +
+                  "</button><span>›</span></span>"
+                );
+              })
+              .join("");
+      return (
+        '<header class="thead"><div class="row mfg xs" style="gap:4px 6px">' +
+        crumbs +
+        '<span class="bdg out" style="color:var(--fg)">' +
+        levelLabel(it) +
+        "</span>" +
+        (hp
+          ? '<button class="bdg info" data-new title="Move to another phase" ' +
+            A("toast", "Opens the phase menu: move this to another phase of " + hp.parent.title) +
+            ">Phase " +
+            (hp.i + 1) +
+            " · " +
+            esc(hp.p.name) +
+            " ▾</button>"
+          : "") +
+        (own
+          ? '<span class="bdg sec" data-new>Phase flow · Phase ' +
+            (it.cur + 1) +
+            " of " +
+            it.phases.length +
+            "</span>"
+          : "") +
+        "</div>" +
+        '<div class="row" style="align-items:flex-start"><div class="grow" style="flex-basis:14rem"><h2>' +
+        flags(it) +
+        esc(it.title) +
+        "</h2></div>" +
+        (it.level > 1
+          ? '<button class="btn xsz out">' +
+            (it.level === 3 ? "Promote to module" : "Promote to master task") +
+            "</button>"
+          : "") +
+        '<button class="btn xsz out">Move ▾</button><button class="btn xsz out">Share ▾</button>' +
+        '<select class="sel" aria-label="Status" id="status-' +
+        it.id +
+        '"><option' +
+        (it.status === "active" ? " selected" : "") +
+        ">active</option><option>paused</option><option" +
+        (it.status === "done" ? " selected" : "") +
+        ">done</option></select>" +
+        star(it) +
+        '<button class="star off" aria-label="Pin to the Pin bar" title="Pin to the Pin bar" ' +
+        A("toast", "Pins this to the Pin bar, as today") +
+        ">" +
+        icon("pin") +
+        "</button>" +
+        (modal
+          ? '<button class="btn xsz gh icn" aria-label="Close" ' +
+            A("closeModal") +
+            ">" +
+            icon("x") +
+            "</button>"
+          : "") +
+        "</div>" +
+        (it.desc
+          ? '<p class="mfg sm">' + esc(it.desc) + "</p>"
+          : '<p class="mfg sm" style="font-style:italic">Add a purpose…</p>') +
+        "</header>"
+      );
+    }
+    function taskView(it, tab, modal) {
+      var tabs = tabsOf(it);
+      if (
+        !tabs.some(function (t) {
+          return t[0] === tab;
+        })
+      )
+        tab = tabs[0][0];
+      var body =
+        tab === "overview"
+          ? overview(it)
+          : '<div class="two"><div class="g g4">' +
+            {
+              plan: planTab,
+              branches: branchesTab,
+              handoff: handoffTab,
+              subtasks: subtasksTab,
+              decisions: decisionsTab,
+              threads: threadsTab,
+            }[tab](it) +
+            "</div>" +
+            sideCol(it) +
+            "</div>";
+      return (
+        header(it, modal) +
+        '<div class="tabs" role="tablist">' +
+        tabs
+          .map(function (t) {
+            return (
+              '<button role="tab" aria-selected="' +
+              (t[0] === tab) +
+              '" ' +
+              (t[2] ? "data-new " : "") +
+              A(modal ? "mtab" : "tab", t[0]) +
+              ">" +
+              t[1] +
+              "</button>"
+            );
+          })
+          .join("") +
+        "</div>" +
+        '<div class="' +
+        (modal ? "scroll" : "") +
+        '"><div class="tbody">' +
+        body +
+        "</div></div>" +
+        '<div class="tack"><span class="bdg sec">Tack</span><input class="inp grow" id="tack-' +
+        it.id +
+        '" placeholder="Ask Tack about ' +
+        esc(it.title) +
+        '…" aria-label="Ask Tack"></div>'
+      );
+    }
+
+    function whereCard(f) {
+      if (!phased(f)) {
+        var g = prog(f);
+        return (
+          '<section class="card"><h3 class="ct"><span>Where we are</span><button class="lnk nc" ' +
+          A("tab", "handoff") +
+          ">" +
+          f.steps.done +
+          " of " +
+          f.steps.total +
+          " plan steps complete</button></h3>" +
+          '<p class="sm"><b>' +
+          g.done +
+          " of " +
+          g.total +
+          ' tasks done</b> <span class="mfg">· standard flow, no order between modules</span></p><div class="bar" style="background:var(--muted)"><i style="width:' +
+          Math.round((g.done / Math.max(1, g.total)) * 100) +
+          '%;background:var(--primary)"></i></div>' +
+          '<p class="mfg xs">Planned work: ' +
+          (f.next ? f.next.id + " " + esc(f.next.text) : "open the plan") +
+          "</p></section>"
+        );
+      }
+      var p = curPhase(f),
+        i = f.cur,
+        pr = p ? pprog(f, p.id) : null,
+        nx = f.phases[i + 1];
+      var track =
+        '<div class="track">' +
+        f.phases
+          .map(function (ph, j) {
+            var s = pstat(f, j),
+              q = pprog(f, ph.id),
+              early = leaves(inPhase(f, ph.id)).filter(function (t) {
+                return t.early;
+              }).length;
+            var sub =
+              s === "closed"
+                ? "Closed " + (ph.closed || "today")
+                : s === "current"
+                  ? "Current · " + q.done + "/" + q.total
+                  : (s === "next" ? "Next" : "Not started") +
+                    (early ? " · " + early + " task started early" : "");
+            return (
+              '<button class="ph ' +
+              s +
+              '" ' +
+              A("phaseJump", f.id, ph.id) +
+              '><span class="nd">' +
+              (s === "closed" ? icon("check") : "") +
+              '</span><span class="nm">' +
+              (j + 1) +
+              " · " +
+              esc(ph.name) +
+              '</span><span class="xs ' +
+              (s === "current" ? "" : "mfg") +
+              '" style="' +
+              (s === "current" ? "color:var(--primary)" : "") +
+              '">' +
+              sub +
+              "</span></button>"
+            );
+          })
+          .join("") +
+        "</div>";
+      var hold = "";
+      if (!p) hold = '<div class="hold ok"><b>Every phase is closed.</b></div>';
+      else if (S.confirm === f.id + ":" + p.id)
+        hold =
+          '<div class="hold"><div><b>Close Phase ' +
+          (i + 1) +
+          " — " +
+          esc(p.name) +
+          '?</b><div class="sm">' +
+          (pr.open.length
+            ? pr.open.length +
+              (pr.open.length === 1 ? " task is" : " tasks are") +
+              " still open. " +
+              (pr.open.length === 1 ? "It stays" : "They stay") +
+              " in Phase " +
+              (i + 1) +
+              " and stay listed as open."
+            : "Every task in it is done.") +
+          (nx ? " Phase " + (i + 2) + " — " + esc(nx.name) + " becomes current." : "") +
+          '</div></div><div class="row"><button class="btn pri" ' +
+          A("closeYes", f.id) +
+          '>Close phase</button><button class="btn out" ' +
+          A("closeNo") +
+          ">Cancel</button></div></div>";
+      else if (pr.open.length)
+        hold =
+          '<div class="hold"><div class="b">Holds Phase ' +
+          (i + 1) +
+          " open (" +
+          pr.open.length +
+          ")</div>" +
+          pr.open
+            .map(function (t) {
+              return (
+                '<div class="row" style="gap:6px">' +
+                dot(dotOf(t)) +
+                '<button class="lnk m" ' +
+                A("open", t.id) +
+                ">" +
+                esc(t.title) +
+                '</button><span class="mfg sm grow">· ' +
+                (t.hold || "not finished") +
+                "</span></div>"
+              );
+            })
+            .join("") +
+          '<div class="row" style="justify-content:space-between"><span class="mfg xs">Work started in a later phase does not move the phase on. You close it.</span><button class="btn xsz out" ' +
+          A("closeAsk", f.id + ":" + p.id) +
+          ">Close Phase " +
+          (i + 1) +
+          "…</button></div></div>";
+      else
+        hold =
+          '<div class="hold ok"><div><b>Every task in Phase ' +
+          (i + 1) +
+          ' is done.</b> <span class="sm">Done when: ' +
+          esc(p.done) +
+          '</span></div><div class="row"><button class="btn pri" ' +
+          A("closeAsk", f.id + ":" + p.id) +
+          ">Close Phase " +
+          (i + 1) +
+          "…</button></div></div>";
+      return (
+        '<section class="card" data-new><h3 class="ct"><span>Where we are</span>' +
+        (f.steps.total
+          ? '<button class="lnk nc" ' +
+            A(f.level === 1 ? "tab" : "mtab", "handoff") +
+            ">" +
+            f.steps.done +
+            " of " +
+            f.steps.total +
+            " plan steps complete</button>"
+          : '<span class="nc mfg">Phase ' +
+            Math.min(i + 1, f.phases.length) +
+            " of " +
+            f.phases.length +
+            "</span>") +
+        "</h3>" +
+        track +
+        hold +
+        "</section>"
+      );
+    }
+    function phaseSections(f, render, addLabel) {
+      return f.phases
+        .map(function (p, i) {
+          var s = pstat(f, i),
+            q = pprog(f, p.id),
+            key = f.id + ":" + p.id,
+            shut = !!S.shut[key],
+            l = inPhase(f, p.id);
+          return (
+            '<div class="g" id="ph-' +
+            key.replace(":", "-") +
+            '" data-new><button class="phead ' +
+            s +
+            '" aria-expanded="' +
+            !shut +
+            '" ' +
+            A("phase", key) +
+            '><span class="mfg rot' +
+            (shut ? "" : " open") +
+            '">' +
+            icon("chev") +
+            '</span><span class="pnum">' +
+            (s === "closed" ? icon("check") : i + 1) +
+            '</span><span class="b">' +
+            esc(p.name) +
+            "</span>" +
+            '<span class="bdg ' +
+            (s === "closed" ? "ok" : s === "current" ? "info" : "sec") +
+            '">' +
+            (s === "closed"
+              ? "Closed " + (p.closed || "today")
+              : s === "current"
+                ? "Current"
+                : s === "next"
+                  ? "Next"
+                  : "Later") +
+            '</span><span class="grow"></span><span class="mfg xs tn">' +
+            l.length +
+            (f.level === 1 ? (l.length === 1 ? " module" : " modules") + " · " : " tasks · ") +
+            q.done +
+            "/" +
+            q.total +
+            " done</span></button>" +
+            (shut
+              ? ""
+              : (s === "current"
+                  ? '<p class="mfg xs" style="padding:0 8px"><b>Goal:</b> ' +
+                    esc(p.goal) +
+                    " <b>Done when:</b> " +
+                    esc(p.done) +
+                    "</p>"
+                  : "") +
+                render(l) +
+                '<div class="row" style="flex-wrap:nowrap"><input class="inp grow" id="add-' +
+                key.replace(":", "-") +
+                '" placeholder="New ' +
+                addLabel +
+                " in Phase " +
+                (i + 1) +
+                '…" aria-label="New ' +
+                addLabel +
+                " in Phase " +
+                (i + 1) +
+                '"><button class="btn out" ' +
+                A("toast", "Adds it to Phase " + (i + 1) + " — " + p.name) +
+                ">Add " +
+                addLabel +
+                "</button></div>") +
+            "</div>"
+          );
+        })
+        .join("");
+    }
+    function miniChat(c, here) {
+      var o = c.task ? I[c.task] : null;
+      return (
+        '<div class="mini"><span style="padding-top:6px">' +
+        dot(chatDot(c)) +
+        '</span><div class="g grow" style="gap:1px"><button class="lnk m sm trunc" ' +
+        A("chat", c.id) +
+        ">" +
+        esc(c.title) +
+        '</button><span class="mfg xs">' +
+        (o && o.id !== here.id
+          ? '<button class="lnk" ' + A("open", o.id) + ">" + esc(o.title) + "</button> · "
+          : "") +
+        c.ws +
+        " · " +
+        c.live +
+        " · " +
+        c.provider +
+        "</span></div></div>"
+      );
+    }
+    function itemRows(list, here) {
+      return list.length
+        ? list
+            .map(function (m, i) {
+              return (
+                '<label class="item"><input type="checkbox" id="it-' +
+                here.id +
+                "-" +
+                m.x.kind +
+                "-" +
+                i +
+                '"><span>' +
+                esc(m.x.text) +
+                (m.o.id !== here.id
+                  ? '<button class="lnk mfg xs" style="display:block" ' +
+                    A("open", m.o.id) +
+                    ">" +
+                    esc(m.o.title) +
+                    "</button>"
+                  : "") +
+                "</span></label>"
+              );
+            })
+            .join("")
+        : '<p class="mfg sm">None</p>';
+    }
+    function overview(f) {
+      var cs = chatsOf(f, true),
+        bl = branchesOf(f),
+        od = openDec(f),
+        ks = kids(f.id);
+      var mods = !ks.length
+        ? '<div class="card"><p class="mfg sm">No modules yet. Ask the planning thread to break the master plan down.</p></div>'
+        : phased(f)
+          ? phaseSections(
+              f,
+              function (l) {
+                return l.length
+                  ? '<div class="notes">' + l.map(moduleNote).join("") + "</div>"
+                  : '<p class="mfg sm" style="padding:0 8px">Nothing in this phase yet.</p>';
+              },
+              "module",
+            )
+          : '<div class="notes">' +
+            ks.map(moduleNote).join("") +
+            '</div><div class="row" style="flex-wrap:nowrap"><input class="inp grow" id="add-' +
+            f.id +
+            '" placeholder="New module…" aria-label="New module"><button class="btn out">Add module</button></div>';
+      return (
+        '<div class="g g4">' +
+        sinceChips(true) +
+        '<div class="ovtop">' +
+        contCardFor(f) +
+        whereCard(f) +
+        "</div>" +
+        '<section class="card" data-new><h3 class="ct"><span>Branches (' +
+        bl.length +
+        ')</span><span class="nc row" style="gap:6px"><span class="mfg">Checked 4 min ago</span><button class="btn xsz gh" ' +
+        A("tab", "branches") +
+        ">Open Branches</button></span></h3>" +
+        (bl.length
+          ? '<div class="g">' + brList(bl, f, { expand: false }) + "</div>" + canPull(bl)
+          : '<p class="mfg sm">No branch is linked to this feature yet.</p>') +
+        "</section>" +
+        '<div class="ovmain"><section class="g g3"><h3 class="h3">Modules and tasks (' +
+        ks.length +
+        ")</h3>" +
+        mods +
+        '<div class="card"><h3 class="ct"><span>Linked tasks (' +
+        (f.id === "retry" ? 1 : 0) +
+        ")</span></h3>" +
+        (f.id === "retry"
+          ? '<div class="xs mfg">Blocking us</div><button class="lnk sm" style="text-decoration:line-through;opacity:.7" ' +
+            A("open", "t-broker") +
+            ">Staging broker access</button>"
+          : '<p class="mfg sm">None</p>') +
+        "</div></section>" +
+        '<section class="g"><h3 class="h3">Threads (' +
+        cs.length +
+        ')</h3><div><button class="btn pri" ' +
+        A("toast", "Starts a new thread on this feature") +
+        ">" +
+        icon("msg") +
+        "Continue in new thread</button></div>" +
+        (cs.length
+          ? cs
+              .map(function (c) {
+                return miniChat(c, f);
+              })
+              .join("")
+          : '<p class="mfg sm">No threads on this task yet.</p>') +
+        "</section>" +
+        '<section class="g">' +
+        notesCard(f) +
+        '<h3 class="h3" style="margin-top:8px">Mandatory</h3>' +
+        itemRows(itemsOf(f, "mandatory"), f) +
+        '<h3 class="h3" style="margin-top:8px">To do</h3>' +
+        itemRows(itemsOf(f, "todo"), f) +
+        '<input class="inp" id="item-' +
+        f.id +
+        '" placeholder="Add an item…" aria-label="Add an item">' +
+        (od
+          ? '<button class="callout" style="margin-top:8px" ' +
+            A("tab", "decisions") +
+            '><span class="m sm">' +
+            od +
+            ' open decisions</span><span class="mfg xs" style="display:block">Decisions tab</span></button>'
+          : "") +
+        "</section></div></div>"
+      );
+    }
+    function contCardFor(f) {
+      if (f.resume) return contCard(f, false);
+      return (
+        '<section class="card"><h3 class="ct"><span>Continue working</span></h3><p class="mfg sm">' +
+        (f.last ? esc(f.last.text) : "Nothing started yet.") +
+        '</p><div><button class="btn pri" ' +
+        A("toast", "Starts a new thread on this feature") +
+        ">" +
+        icon("msg") +
+        "Continue in new thread</button></div></section>"
+      );
+    }
+
+    function flowCard(it) {
+      var ph = it.flow === "phases",
+        kid = it.level === 1 ? "Modules" : "Tasks";
+      return (
+        '<section class="card" data-new><h3 class="ct"><span>Flow</span></h3><div class="row"><div class="tg" role="group" aria-label="Flow"><button aria-pressed="' +
+        !ph +
+        '" ' +
+        A("flow", it.id, "standard") +
+        '>Standard</button><button aria-pressed="' +
+        ph +
+        '" ' +
+        A("flow", it.id, "phases") +
+        ">Phases</button></div>" +
+        '<p class="mfg sm grow" style="flex-basis:16rem">' +
+        (ph
+          ? kid +
+            " are grouped into phases, listed in phase order and worked in that order. The current phase moves on only when you close it."
+          : kid + " are one group. Order does not matter and nothing is current, as today.") +
+        "</p></div></section>"
+      );
+    }
+    function phasesCard(it) {
+      var kid = it.level === 1 ? "module" : "task";
+      return (
+        '<section class="card" data-new><h3 class="ct"><span>Phases</span><span class="nc mfg">One record per phase. The board, this page and the plan all read it.</span></h3>' +
+        it.phases
+          .map(function (p, i) {
+            var s = pstat(it, i),
+              l = inPhase(it, p.id);
+            return (
+              '<div class="row" style="align-items:flex-start;flex-wrap:nowrap;gap:10px;border-top:1px solid var(--border);padding-top:8px"><div class="g" style="gap:2px"><button class="btn xsz gh icn" aria-label="Move phase up" ' +
+              A("pmove", it.id + ":" + i, "-1") +
+              (i === 0 ? ' disabled style="opacity:.3"' : "") +
+              ">" +
+              icon("up") +
+              '</button><button class="btn xsz gh icn" aria-label="Move phase down" ' +
+              A("pmove", it.id + ":" + i, "1") +
+              (i === it.phases.length - 1 ? ' disabled style="opacity:.3"' : "") +
+              ">" +
+              icon("down") +
+              "</button></div>" +
+              '<div class="g grow ' +
+              s +
+              '" style="gap:3px"><div class="row"><span class="pnum">' +
+              (s === "closed" ? icon("check") : i + 1) +
+              '</span><span class="b">' +
+              esc(p.name) +
+              '</span><span class="bdg ' +
+              (s === "closed" ? "ok" : s === "current" ? "info" : "sec") +
+              '">' +
+              (s === "closed"
+                ? "Closed " + (p.closed || "today")
+                : s === "current"
+                  ? "Current"
+                  : s === "next"
+                    ? "Next"
+                    : "Later") +
+              '</span><span class="grow"></span>' +
+              (s === "current"
+                ? '<button class="btn xsz out" ' + A("closeAsk2", it.id) + ">Close phase…</button>"
+                : s === "closed"
+                  ? '<button class="btn xsz gh" ' + A("reopen", it.id, i) + ">Reopen</button>"
+                  : "") +
+              "</div>" +
+              '<p class="sm"><span class="mfg">Goal</span> ' +
+              esc(p.goal) +
+              '</p><p class="sm"><span class="mfg">Done when</span> ' +
+              esc(p.done) +
+              "</p>" +
+              '<p class="xs mfg">' +
+              (l.length
+                ? l
+                    .map(function (k) {
+                      return (
+                        '<button class="lnk" style="' +
+                        (k.status === "done" ? "text-decoration:line-through" : "color:var(--fg)") +
+                        '" ' +
+                        A("open", k.id) +
+                        ">" +
+                        esc(k.title) +
+                        "</button>"
+                      );
+                    })
+                    .join(" · ")
+                : "No " + kid + " yet") +
+              "</p></div></div>"
+            );
+          })
+          .join("") +
+        (S.proposal && it.id === "retry"
+          ? '<div class="hold" style="border-color:color-mix(in srgb,var(--info) 45%,transparent);background:color-mix(in srgb,var(--info) 8%,transparent)"><div><b>Proposed by the thread DLQ topic draft:</b> add Phase 5 · Observability <span class="mfg sm">— retry dashboards and alerts before the policy is called done.</span></div><div class="row"><button class="btn xsz pri" ' +
+            A("propYes") +
+            '>Add to the plan</button><button class="btn xsz out" ' +
+            A("propNo") +
+            ">Dismiss</button></div></div>"
+          : "") +
+        '<div class="row" style="flex-wrap:nowrap"><input class="inp grow" id="newphase-' +
+        it.id +
+        '" placeholder="New phase…" aria-label="New phase"><button class="btn out" ' +
+        A("padd", it.id) +
+        ">Add phase</button></div></section>"
+      );
+    }
+    function stepsCard(it) {
+      var pl = it.plan || [],
+        all = [];
+      pl.forEach(function (p) {
+        all = all.concat(p.steps);
+      });
+      var next = all.filter(function (s) {
+        return !s.done;
+      })[0];
+      return (
+        '<section class="card"><h3 class="ct"><span>Plan · steps</span><button class="btn xsz gh nc">Edit</button></h3>' +
+        (all.length
+          ? '<p class="sm">' +
+            (next ? "Next: " + next.id + " – " + esc(next.text) : "Every step is done.") +
+            "</p>" +
+            pl
+              .map(function (p) {
+                return (
+                  '<div class="g" style="gap:4px"><h4 class="m sm">' +
+                  esc(p.title) +
+                  "</h4>" +
+                  p.steps
+                    .map(function (s) {
+                      return (
+                        '<div class="step' +
+                        (s.done ? " done" : "") +
+                        (next && next.id === s.id ? " next" : "") +
+                        '"><input type="checkbox" id="st-' +
+                        it.id +
+                        "-" +
+                        s.id +
+                        '"' +
+                        (s.done ? " checked" : "") +
+                        ' aria-label="Step ' +
+                        s.id +
+                        ' done"><span class="mono">' +
+                        s.id +
+                        '</span><span class="grow">' +
+                        esc(s.text) +
+                        "</span>" +
+                        (s.child
+                          ? '<button class="btn xsz gh" ' +
+                            A("open", s.child) +
+                            ">→ " +
+                            esc(I[s.child].title) +
+                            "</button>"
+                          : it.level < 3 && !s.done
+                            ? '<button class="btn xsz gh">→ task</button>'
+                            : "") +
+                        "</div>"
+                      );
+                    })
+                    .join("") +
+                  "</div>"
+                );
+              })
+              .join("")
+          : '<p class="mfg sm">No step checklist yet.</p>') +
+        "</section>"
+      );
+    }
+    function planTab(it) {
+      var top = ancestors(it.id)[0] || it,
+        o = "";
+      if (it.level < 3) o += flowCard(it);
+      if (phased(it)) o += phasesCard(it);
+      o +=
+        '<section class="card"><h3 class="ct"><span>' +
+        (it.level === 1 ? "Master plan" : "Master plan · " + esc(top.title)) +
+        '</span><button class="btn xsz gh nc">' +
+        (it.level === 1 ? "Edit" : "Show") +
+        "</button></h3>" +
+        (it.level === 1
+          ? it.master
+            ? '<div class="md">' + it.master + "</div>"
+            : '<p class="mfg sm">No master plan yet. The planning thread drafts it first with board_master_plan.</p>'
+          : '<p class="mfg sm">This task is part of the master plan of ' +
+            esc(top.title) +
+            ".</p>") +
+        "</section>";
+      if (!phased(it) && (it.level > 1 || it.plan)) o += stepsCard(it);
+      o +=
+        '<section class="card"><h3 class="ct"><span>Docs & references</span></h3><p class="mfg sm">Specs and designs this task relies on. Threads see the list and read a document only when the step needs it.</p>' +
+        ((it.docs || []).length
+          ? it.docs
+              .map(function (d) {
+                return (
+                  '<div class="row sm"><span class="bdg out">' +
+                  d.kind +
+                  '</span><span class="m">' +
+                  esc(d.title) +
+                  '</span><span class="mono mfg">' +
+                  esc(d.path) +
+                  "</span></div>"
+                );
+              })
+              .join("")
+          : '<p class="mfg sm">None mapped yet.</p>') +
+        '<div class="row" style="flex-wrap:nowrap"><input class="inp grow" id="doc-' +
+        it.id +
+        '" placeholder="Path or link to a document…" aria-label="Add a document"><button class="btn out">Add</button></div></section>';
+      return o;
+    }
+    function branchesTab(it) {
+      var bl = branchesOf(it);
+      return (
+        '<section class="card" data-new><h3 class="ct"><span>Branches (' +
+        bl.length +
+        ')</span><span class="nc row" style="gap:6px"><span class="mfg">Checked 4 min ago</span><button class="btn xsz gh" ' +
+        A("toast", "Checked git and the provider again") +
+        ">" +
+        icon("refresh") +
+        'Check now</button><button class="btn xsz out" ' +
+        A("linkForm") +
+        ">" +
+        icon("branch") +
+        "Link existing branch</button></span></h3>" +
+        (S.linkForm
+          ? '<div class="hold" style="border-color:var(--border);background:var(--muted)"><div class="b sm">Link a branch that was started outside Bearings</div><div class="row"><select class="sel" id="lk-repo" aria-label="Repository"><option>billing-service</option><option>ledger-service</option><option>event-contracts</option></select><input class="inp grow" id="lk-branch" style="flex-basis:10rem" placeholder="Branch name" aria-label="Branch name" value="fix/retry-log-noise">' +
+            '<select class="sel" id="lk-task" aria-label="Task">' +
+            allLeaves(it.level === 1 ? it : it)
+              .concat(it.level === 2 ? [] : [])
+              .map(function (t) {
+                return "<option>" + esc(t.title) + "</option>";
+              })
+              .join("") +
+            '</select><button class="btn pri" ' +
+            A("linkAdd", it.id) +
+            '>Link</button><button class="btn out" ' +
+            A("linkForm") +
+            ">Cancel</button></div></div>"
+          : "") +
+        (bl.length
+          ? '<div class="g">' +
+            brList(bl, ancestors(it.id)[0] || it, { expand: true }) +
+            "</div>" +
+            canPull(bl)
+          : '<p class="mfg sm">No branch yet. A branch is listed here when a thread on one of its tasks creates or uses it, or when you link one.</p>') +
+        '<p class="mfg xs">Each repository and branch is listed once, with every task and phase that used it. Status comes from git and the provider.</p></section>'
+      );
+    }
+    function handoffTab(it) {
+      var o = "";
+      if (it.checks)
+        o +=
+          '<section class="card"><h3 class="ct"><span>Recorded results</span></h3>' +
+          it.checks
+            .map(function (c) {
+              return (
+                '<div class="row sm"><span class="code">' +
+                esc(c.cmd) +
+                '</span><span class="bdg ' +
+                (c.code === 0 ? "ok" : "warn") +
+                '">Exit code ' +
+                c.code +
+                '</span><span class="mfg xs">' +
+                esc(c.task) +
+                " · " +
+                c.at +
+                "</span></div>"
+              );
+            })
+            .join("") +
+          "</section>";
+      o +=
+        '<p class="mfg sm">The living handoff is what a new thread resumes from; step notes record each finished step.</p>';
+      o +=
+        '<section class="card"><h3 class="ct"><span>Living handoff</span><button class="btn xsz gh nc">Edit</button></h3>' +
+        (it.handoff
+          ? '<div class="md">' + it.handoff + "</div>"
+          : '<p class="mfg sm">Not written yet. Agents rewrite it when a step finishes or at a checkpoint.</p>') +
+        "</section>";
+      if (it.level === 3 && it.repo)
+        o +=
+          '<section class="card"><h3 class="ct"><span>Repo state at the last checkpoint · 2 h ago</span></h3>' +
+          it.repo
+            .map(function (r) {
+              return (
+                '<div class="row sm"><b>' +
+                r.name +
+                '</b><span class="mono mfg">' +
+                r.branch +
+                " @ " +
+                r.head +
+                '</span><span class="bdg warn">' +
+                r.ahead +
+                ' not pushed</span><span class="bdg ok">clean</span></div>'
+              );
+            })
+            .join("") +
+          "</section>";
+      if (it.level < 3)
+        o +=
+          '<section class="card" data-new><p class="sm">The repo state of its tasks now has its own tab, with live status and pull requests.</p><div><button class="btn xsz out" ' +
+          A(it.level === 1 ? "tab" : "mtab", "branches") +
+          ">" +
+          icon("branch") +
+          "Open Branches</button></div></section>";
+      return o;
+    }
+    function decCard(d, it) {
+      return (
+        '<section class="card" style="' +
+        (d.status === "open"
+          ? "border-color:color-mix(in srgb,var(--warning) 50%,transparent)"
+          : "") +
+        '"><div class="row"><span class="bdg out">L' +
+        d.level +
+        ' decision</span><b class="sm grow" style="flex-basis:12rem">' +
+        esc(d.title) +
+        "</b>" +
+        '<select class="sel" aria-label="Decision type" id="dt-' +
+        d.id +
+        "-" +
+        it.id +
+        '"><option' +
+        (d.type === "blocker" ? " selected" : "") +
+        ">Blocker</option><option" +
+        (d.type === "mandatory" ? " selected" : "") +
+        '>Mandatory, can skip</option><option>Optional</option><option>Feature</option></select><span class="bdg ' +
+        (d.status === "decided" ? "ok" : "out") +
+        '">' +
+        d.status +
+        "</span></div>" +
+        '<p class="mfg xs">' +
+        (d.filed !== it.id
+          ? 'Filed on <button class="lnk" ' +
+            A("open", d.filed, "decisions") +
+            ">" +
+            esc(I[d.filed].title) +
+            "</button> · "
+          : "") +
+        (d.raised && d.raised !== it.id
+          ? 'raised in <button class="lnk" ' +
+            A("open", d.raised) +
+            ">" +
+            esc(I[d.raised].title) +
+            "</button> · "
+          : "") +
+        d.at +
+        "</p>" +
+        '<p class="sm">' +
+        esc(d.desc) +
+        "</p>" +
+        (d.opt
+          ? '<p class="m xs">Options / recommendation:</p><p class="sm">' + esc(d.opt) + "</p>"
+          : "") +
+        (d.status === "open"
+          ? '<div class="row" style="flex-wrap:nowrap"><input class="inp grow" id="vd-' +
+            d.id +
+            "-" +
+            it.id +
+            '" placeholder="Your verdict…" aria-label="Verdict"><button class="btn pri" ' +
+            A("toast", "Records the verdict and clears it from Needs attention") +
+            '>Decide</button><button class="btn out">Drop</button></div>'
+          : '<p class="sm" style="background:var(--muted);border-radius:6px;padding:8px"><b>Verdict</b> · ' +
+            d.at +
+            ": " +
+            esc(d.verdict) +
+            "</p>") +
+        "</section>"
+      );
+    }
+    function decisionsTab(it) {
+      var d = decisionsOf(it);
+      function grp(t, l) {
+        return l.length
+          ? '<h3 class="m sm">' +
+              t +
+              " (" +
+              l.length +
+              ")</h3>" +
+              l
+                .map(function (x) {
+                  return decCard(x, it);
+                })
+                .join("")
+          : "";
+      }
+      return (
+        '<p class="mfg sm">Agents file each decision at the level it affects; a broad question raised in a task is filed on its module or master task and stays mapped to the task where it came up.</p>' +
+        '<h3 class="m sm">On this task (' +
+        d.own.length +
+        ")</h3>" +
+        (d.own.length
+          ? d.own
+              .map(function (x) {
+                return decCard(x, it);
+              })
+              .join("")
+          : '<p class="mfg sm">None.</p>') +
+        grp("Raised here, filed higher up", d.up) +
+        grp("From parent levels", d.inh) +
+        '<div class="row" style="flex-wrap:nowrap"><input class="inp grow" id="newdec-' +
+        it.id +
+        '" placeholder="New decision…" aria-label="New decision"><button class="btn out">Add decision</button></div>'
+      );
+    }
+    function threadsTab(it) {
+      var cs = chatsOf(it, it.level === 1);
+      return (
+        '<div><button class="btn pri" ' +
+        A("toast", "Starts a new thread on this task") +
+        ">" +
+        icon("msg") +
+        "Continue in new thread</button></div>" +
+        (cs.length
+          ? cs
+              .map(function (c) {
+                var o = I[c.task],
+                  k = chatDot(c);
+                return (
+                  '<section class="card"><div class="row"><span class="grow m sm trunc" style="flex-basis:10rem">' +
+                  esc(c.title) +
+                  (o.id !== it.id
+                    ? '<button class="lnk mfg xs" style="margin-inline-start:8px" ' +
+                      A("open", o.id) +
+                      ">" +
+                      esc(o.title) +
+                      "</button>"
+                    : "") +
+                  "</span>" +
+                  '<span class="bdg ' +
+                  (k === "needs" ? "warn" : k === "working" || k === "finished" ? "ok" : "out") +
+                  '">' +
+                  (k === "needs"
+                    ? "Needs you · a question"
+                    : k === "finished"
+                      ? "Finished · not seen"
+                      : c.live) +
+                  '</span><button class="btn xsz pri" ' +
+                  A("toast", "Loads the thread into Tack beside the task") +
+                  '>Open here</button><button class="btn xsz out" ' +
+                  A("chat", c.id) +
+                  ">Full thread</button></div>" +
+                  '<p class="mfg xs">' +
+                  c.ws +
+                  " · " +
+                  c.branch +
+                  " · " +
+                  c.provider +
+                  " · " +
+                  c.at +
+                  (it.last && it.last.chat === c.id ? " <b>· did the last action</b>" : "") +
+                  "</p>" +
+                  (c.asked ? '<p class="sm clamp3"><b>Asked:</b> ' + esc(c.asked) + "</p>" : "") +
+                  (c.ans ? '<p class="sm clamp3"><b>Answered:</b> ' + esc(c.ans) + "</p>" : "") +
+                  "</section>"
+                );
+              })
+              .join("")
+          : '<section class="card"><p class="mfg sm">No threads on this task yet.</p></section>')
+      );
+    }
+    function kidCard(k) {
+      return (
+        '<button class="card" style="gap:4px" ' +
+        A("open", k.id) +
+        '><span class="row" style="flex-wrap:nowrap">' +
+        dot(dotOf(k)) +
+        '<span class="grow m sm trunc">' +
+        flags(k) +
+        esc(k.title) +
+        "</span>" +
+        (k.added ? '<span class="bdg sec" data-new>added by a thread</span>' : "") +
+        '<span class="bdg out">' +
+        k.status +
+        '</span></span><span class="mfg xs">' +
+        (k.next
+          ? "Next: " + k.next.id + " – " + esc(k.next.text)
+          : k.status === "done"
+            ? "All steps done"
+            : "No plan yet") +
+        "</span></button>"
+      );
+    }
+    function subtasksTab(it) {
+      var ks = kids(it.id);
+      if (phased(it))
+        return (
+          whereCard(it) +
+          phaseSections(
+            it,
+            function (l) {
+              return l.length
+                ? l.map(kidCard).join("")
+                : '<p class="mfg sm" style="padding:0 8px">Nothing in this phase yet.</p>';
+            },
+            "task",
+          )
+        );
+      return (
+        (it.level < 3
+          ? '<div class="row" style="flex-wrap:nowrap"><input class="inp grow" id="newtask-' +
+            it.id +
+            '" placeholder="New task title…" aria-label="New task title"><button class="btn out">Add task</button></div>'
+          : "") +
+        (ks.length
+          ? ks.map(kidCard).join("")
+          : '<section class="card"><p class="mfg sm">' +
+            (it.level === 3
+              ? "Tasks are the lowest level. Promote this task to break it down further."
+              : "Nothing broken down here yet.") +
+            "</p></section>")
+      );
+    }
+    function sideCol(it) {
+      var l = it.last,
+        od = openDec(it),
+        top = ancestors(it.id),
+        sv = it.services.length ? it.services : top[0] ? top[0].services : [];
+      function c(t, inner, x) {
+        return (
+          '<section class="card"' +
+          (x || "") +
+          '><h3 class="ct"><span>' +
+          t +
+          "</span></h3>" +
+          inner +
+          "</section>"
+        );
+      }
+      return (
+        '<aside class="g g3">' +
+        c(
+          "Last action",
+          l
+            ? '<p class="sm">' +
+                esc(l.text) +
+                '</p><p class="mfg xs">' +
+                l.ws +
+                " · " +
+                l.at +
+                "</p>" +
+                (l.chat
+                  ? '<div><button class="btn xsz out" ' +
+                    A("chat", l.chat) +
+                    ">Open that thread</button></div>"
+                  : "")
+            : '<p class="mfg sm">Nothing yet</p>',
+        ) +
+        c(
+          "Workspace",
+          it.owner
+            ? '<p class="sm">' + (it.soft ? "🤝 ready to pick up · " : "🏠 ") + it.owner + "</p>"
+            : it.soft
+              ? '<p class="sm">🤝 ready to pick up · payments-b</p>'
+              : '<p class="mfg sm">No owner yet: the first thread that links to its module claims it.</p>',
+        ) +
+        c(
+          "Services",
+          '<div class="chips">' +
+            (sv.length
+              ? sv
+                  .map(function (s) {
+                    return '<span class="bdg info">' + s + "</span>";
+                  })
+                  .join("")
+              : '<span class="mfg sm">None tagged yet</span>') +
+            "</div>",
+        ) +
+        c(
+          "Merging finished work",
+          '<p class="sm">Merge request into <span class="mono">develop</span></p><p class="mfg xs">From the board setting</p>',
+        ) +
+        c("Build", '<p class="mfg sm">Not in a build slot yet</p>') +
+        (it.level < 3
+          ? c(
+              "Standing instructions",
+              it.instructions
+                ? '<p class="sm">' + esc(it.instructions) + "</p>"
+                : '<p class="mfg sm">None. Threads on its tasks carry what you write here.</p>',
+            )
+          : "") +
+        c(
+          "Search words",
+          (it.keywords || []).length
+            ? '<div class="chips">' +
+                it.keywords
+                  .map(function (k) {
+                    return '<span class="bdg sec">' + k + "</span>";
+                  })
+                  .join("") +
+                "</div>"
+            : '<p class="mfg sm">None saved</p>',
+        ) +
+        (top.length
+          ? c(
+              "Parent context",
+              top
+                .map(function (p) {
+                  return (
+                    '<div class="g" style="gap:1px"><button class="lnk sm" ' +
+                    A("open", p.id) +
+                    ">" +
+                    esc(p.title) +
+                    '</button><span class="mfg xs">' +
+                    esc(p.desc || "No handoff yet") +
+                    "</span></div>"
+                  );
+                })
+                .join(""),
+            )
+          : "") +
+        (od
+          ? '<button class="callout sm" ' +
+            A(it.level === 1 ? "tab" : "mtab", "decisions") +
+            "><b>" +
+            od +
+            ' open decisions</b> <span class="mfg xs">(see the Decisions tab)</span></button>'
+          : "") +
+        c(
+          "Important",
+          '<div class="xs mfg">Mandatory</div>' +
+            itemRows(itemsOf(it, "mandatory"), it) +
+            '<div class="xs mfg">To do</div>' +
+            itemRows(itemsOf(it, "todo"), it) +
+            '<input class="inp" id="imp-' +
+            it.id +
+            '" placeholder="Add an item…" aria-label="Add an item">',
+        ) +
+        "</aside>"
+      );
+    }
+
+    /* ---------- notebook ---------- */
+    function notebook() {
+      var n =
+          NOTES.filter(function (x) {
+            return x.id === S.note;
+          })[0] || NOTES[0],
+        nf = featOf(n),
+        pd = S.pinDash === n.id,
+        pf = nf && S.pinFeat[nf.id] === n.id;
+      function pinned(x) {
+        var xf = featOf(x);
+        return S.pinDash === x.id || (xf && S.pinFeat[xf.id] === x.id);
+      }
+      return (
+        '<div class="ov" ' +
+        A("notesClose") +
+        '><div class="dlg" role="dialog" aria-modal="true" aria-label="Dev Notes" style="width:min(96vw,60rem)" data-stop>' +
+        '<header class="thead"><div class="row"><h2 class="grow">Dev Notes</h2><span class="bdg out">' +
+        icon("lock") +
+        'Private to you</span><button class="btn xsz out" ' +
+        A("toast", "Starts an empty note") +
+        ">" +
+        icon("plus") +
+        'New note</button><button class="btn xsz gh icn" aria-label="Close" ' +
+        A("notesClose") +
+        ">" +
+        icon("x") +
+        "</button></div>" +
+        '<p class="mfg sm">Yours alone, across every board. Notes stay out of thread context, agent search, handoffs, the Tack briefing and any future team sync.</p></header>' +
+        '<div class="nb"><aside>' +
+        NOTES.map(function (x) {
+          return (
+            '<button class="nitem" aria-current="' +
+            (x.id === n.id) +
+            '" ' +
+            A("note", x.id) +
+            '><span class="row" style="flex-wrap:nowrap;gap:4px"><span class="m sm trunc grow">' +
+            esc(x.title) +
+            "</span>" +
+            (pinned(x)
+              ? '<span class="mfg" style="display:grid" title="Pinned">' + icon("pin") + "</span>"
+              : "") +
+            '</span><span class="mfg xs trunc">' +
+            (x.task ? "Linked to " + esc(I[x.task].title) : "No task") +
+            " · " +
+            x.at +
+            "</span></button>"
+          );
+        }).join("") +
+        "</aside>" +
+        '<div style="display:flex;flex-direction:column;min-height:0;min-width:0"><div class="tb" role="toolbar" aria-label="Formatting"><button data-fmt="bold" aria-label="Bold"><b>B</b></button><button data-fmt="italic" aria-label="Italic"><i>I</i></button>' +
+        '<select class="sel" id="nb-size" aria-label="Text size"><option value="p">Normal</option><option value="h3">Heading</option><option value="h4">Subheading</option></select>' +
+        '<button data-fmt="insertUnorderedList" aria-label="List">• List</button><button data-fmt="code" aria-label="Code">&lt;/&gt;</button><span class="grow"></span>' +
+        "</div>" +
+        '<div class="row" style="border-bottom:1px solid var(--border);padding:6px 12px"><span class="mfg xs grow">' +
+        (n.task
+          ? 'Linked to <button class="lnk" ' +
+            A("open", n.task) +
+            ">" +
+            esc(I[n.task].title) +
+            "</button>"
+          : '<button class="lnk" ' +
+            A("toast", "Opens the task picker") +
+            ">Link to a task</button>") +
+        "</span>" +
+        '<button class="btn xsz out" aria-pressed="' +
+        pd +
+        '" ' +
+        A("pinDash", n.id) +
+        ">" +
+        icon("pin") +
+        (pd ? "Pinned to Dashboard" : "Pin to Dashboard") +
+        "</button>" +
+        (nf
+          ? '<button class="btn xsz out" aria-pressed="' +
+            !!pf +
+            '" ' +
+            A("pinFeat", n.id) +
+            ">" +
+            icon("pin") +
+            (pf ? "Pinned to " + esc(nf.title) : "Pin to " + esc(nf.title)) +
+            "</button>"
+          : "") +
+        "</div>" +
+        '<div class="ed" id="nb-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note">' +
+        n.html +
+        "</div>" +
+        '<div id="nb-attach" hidden style="border-top:1px solid var(--border);padding:10px 12px" class="g"><div class="b sm">This text will be sent to the thread. Nothing else from your notes goes with it.</div><div class="quote" id="nb-quote"></div><div class="row"><select class="sel" id="nb-thread" aria-label="Thread"><option>Retry backoff cap · Ledger retry check</option><option>Retry ceiling question · Retry ceiling config</option></select><button class="btn pri" ' +
+        A("attachSend") +
+        '>Attach to thread</button><button class="btn out" ' +
+        A("attachCancel") +
+        ">Cancel</button></div></div>" +
+        '<div class="row" style="border-top:1px solid var(--border);padding:8px 12px"><button class="btn xsz out" ' +
+        A("attach") +
+        '>Attach note or selection to a thread…</button><button class="btn xsz out" ' +
+        A(
+          "toast",
+          "Copies the selection into Board Knowledge as a new entry. The note itself stays private.",
+        ) +
+        '>Add to Board Knowledge…</button><span class="grow"></span><span class="mfg xs">Saved</span></div>' +
+        "</div></div></div></div>"
+      );
+    }
+
+    /* ---------- render ---------- */
+    function render() {
+      document.body.classList.toggle("show-new", S.showNew);
+      document.getElementById("proto").innerHTML = proto();
+      var app;
+      if (S.view === "feature") app = taskView(I[S.feature], S.tab, false);
+      else
+        app =
+          mast() +
+          (S.view === "dashboard"
+            ? '<div class="body"><div class="main">' +
+              dashboard() +
+              "</div>" +
+              (panelOpen() ? panel() : "") +
+              "</div>"
+            : S.view === "board"
+              ? tree()
+              : other());
+      document.getElementById("app").innerHTML = app;
+      document.getElementById("modal").innerHTML = S.modal
+        ? '<div class="ov" ' +
+          A("closeModal") +
+          '><div class="dlg" role="dialog" aria-modal="true" aria-label="' +
+          esc(I[S.modal].title) +
+          '" data-stop>' +
+          taskView(I[S.modal], S.mtab, true) +
+          "</div></div>"
+        : "";
+    }
+    function renderNotes() {
+      document.getElementById("notes").innerHTML = S.notes ? notebook() : "";
+    }
+    var tt;
+    function toast(m) {
+      var t = document.getElementById("toast");
+      t.textContent = m;
+      t.hidden = false;
+      clearTimeout(tt);
+      tt = setTimeout(function () {
+        t.hidden = true;
+      }, 2800);
+    }
+    function setHash() {
+      var h = S.view === "feature" ? "feature-" + S.feature : S.view;
+      try {
+        if (location.hash !== "#" + h) history.replaceState(null, "", "#" + h);
+      } catch (e) {}
+    }
+    function fromHash() {
+      var h = (location.hash || "").slice(1);
+      if (h.indexOf("feature-") === 0 && I[h.slice(8)]) {
+        S.view = "feature";
+        S.feature = h.slice(8);
+      } else if (
+        VIEWS.some(function (v) {
+          return v[0] === h;
+        })
+      )
+        S.view = h;
+    }
+
+    var ACT = {
+      go: function (a) {
+        S.view = a;
+        S.modal = null;
+        S.confirm = null;
+      },
+      open: function (a, b) {
+        var it = I[a];
+        if (!it) return;
+        if (it.level === 1) {
+          if (S.view !== "feature") S.from = S.view;
+          S.view = "feature";
+          S.feature = a;
+          S.tab = b || "overview";
+          S.modal = null;
+          S.notes = false;
+          renderNotes();
+          window.scrollTo(0, 0);
+        } else {
+          S.modal = a;
+          S.mtab = b || (it.level === 2 && phased(it) ? "subtasks" : "threads");
+          S.notes = false;
+          renderNotes();
+        }
+      },
+      back: function () {
+        S.view = S.from || "dashboard";
+        S.modal = null;
+      },
+      tab: function (a) {
+        S.tab = a;
+        S.modal = null;
+      },
+      mtab: function (a) {
+        S.mtab = a;
+      },
+      closeModal: function () {
+        S.modal = null;
+      },
+      star: function (a) {
+        I[a].starred = !I[a].starred;
+      },
+      panel: function () {
+        S.panel = !panelOpen();
+      },
+      filter: function (a) {
+        S.filter = a;
+      },
+      br: function (a) {
+        S.openBr[a] = !S.openBr[a];
+      },
+      brGo: function (a) {
+        var b = BR.filter(function (x) {
+            return x.id === a;
+          })[0],
+          f = ancestors(b.tasks[0])[0];
+        S.openBr[a] = true;
+        if (S.view !== "feature") S.from = S.view;
+        S.view = "feature";
+        S.feature = f.id;
+        S.tab = "branches";
+        S.modal = null;
+        window.scrollTo(0, 0);
+      },
+      phase: function (a) {
+        S.shut[a] = !S.shut[a];
+      },
+      phaseJump: function (a, b) {
+        S.shut[a + ":" + b] = false;
+        setTimeout(function () {
+          var el = document.getElementById("ph-" + a + "-" + b);
+          if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+        }, 0);
+      },
+      closeAsk: function (a) {
+        S.confirm = a;
+      },
+      closeNo: function () {
+        S.confirm = null;
+      },
+      closeAsk2: function (a) {
+        var it = I[a];
+        S.confirm = a + ":" + it.phases[it.cur].id;
+        if (it.level === 1) S.tab = "overview";
+        else S.mtab = "subtasks";
+      },
+      closeYes: function (a) {
+        var it = I[a],
+          p = it.phases[it.cur];
+        p.closed = "today";
+        S.shut[a + ":" + p.id] = true;
+        it.cur++;
+        S.confirm = null;
+        toast(
+          "Phase closed: " +
+            p.name +
+            (it.phases[it.cur] ? ". Now current: " + it.phases[it.cur].name : ""),
+        );
+      },
+      reopen: function (a, b) {
+        var it = I[a];
+        it.cur = Number(b);
+        S.shut[a + ":" + it.phases[it.cur].id] = false;
+        toast("Reopened. " + it.phases[it.cur].name + " is current again.");
+      },
+      pmove: function (a, b) {
+        var p = a.split(":"),
+          it = I[p[0]],
+          i = Number(p[1]),
+          j = i + Number(b);
+        if (j < 0 || j >= it.phases.length) return;
+        var t = it.phases[i];
+        it.phases[i] = it.phases[j];
+        it.phases[j] = t;
+      },
+      padd: function (a) {
+        var el = document.getElementById("newphase-" + a),
+          v = el && el.value.trim();
+        if (!v) {
+          toast("Type a name for the phase first");
+          return;
+        }
+        I[a].phases.push({
+          id: "x" + Date.now(),
+          name: v,
+          goal: "Not written yet.",
+          done: "Not written yet.",
+        });
+      },
+      propYes: function () {
+        I.retry.phases.push({
+          id: "p5",
+          name: "Observability",
+          goal: "Retry dashboards and alerts exist before the policy is called done.",
+          done: "The on-call runbook links a working retry dashboard.",
+        });
+        S.proposal = false;
+        toast("Phase 5 — Observability added to the plan");
+      },
+      propNo: function () {
+        S.proposal = false;
+      },
+      flow: function (a, b) {
+        var it = I[a];
+        it.flow = b;
+        if (b === "phases" && !(it.phases && it.phases.length)) {
+          it.phases = [
+            { id: "x1", name: "Phase 1", goal: "Not written yet.", done: "Not written yet." },
+          ];
+          it.cur = 0;
+          kids(a).forEach(function (k) {
+            k.phase = "x1";
+          });
+        }
+      },
+      brief: function () {
+        S.brief.busy = true;
+        setTimeout(function () {
+          S.brief = {
+            busy: false,
+            at: "Just now",
+            changes: 0,
+            text: "<b>Retry policy</b> is in Phase 2, Consumer migration. Staging broker access was granted 40 minutes ago, so the Ledger integration check can run now. Billing still waits on your retry ceiling decision. <b>Fraud signals</b> has the velocity counters under way. <b>Statement exports</b> has one PR open and one finished turn you have not seen.",
+          };
+          render();
+        }, 1300);
+      },
+      new: function () {
+        S.showNew = !S.showNew;
+      },
+      notes: function () {
+        S.notes = true;
+        S.modal = null;
+        renderNotes();
+      },
+      notesClose: function () {
+        S.notes = false;
+        renderNotes();
+      },
+      note: function (a) {
+        S.note = a;
+        S.notes = true;
+        S.modal = null;
+        renderNotes();
+      },
+      pinDash: function (a) {
+        S.pinDash = S.pinDash === a ? null : a;
+        renderNotes();
+        toast(
+          S.pinDash
+            ? "Pinned. The Dashboard now shows this note in Dev Notes."
+            : "Unpinned from the Dashboard",
+        );
+      },
+      pinFeat: function (a) {
+        var f = featOf(noteById(a));
+        if (!f) return;
+        S.pinFeat[f.id] = S.pinFeat[f.id] === a ? null : a;
+        renderNotes();
+        toast(
+          S.pinFeat[f.id]
+            ? "Pinned. " + f.title + " now shows this note in Your notes."
+            : "Unpinned from " + f.title,
+        );
+      },
+      unpin: function (a) {
+        if (a) S.pinFeat[a] = null;
+        else S.pinDash = null;
+      },
+      attach: function () {
+        var ed = document.getElementById("nb-ed"),
+          sel = window.getSelection(),
+          txt = sel && sel.rangeCount && ed.contains(sel.anchorNode) ? sel.toString().trim() : "";
+        document.getElementById("nb-quote").textContent = txt || ed.innerText.trim();
+        document.getElementById("nb-attach").hidden = false;
+        return false;
+      },
+      attachCancel: function () {
+        document.getElementById("nb-attach").hidden = true;
+        return false;
+      },
+      attachSend: function () {
+        document.getElementById("nb-attach").hidden = true;
+        toast("Attached to the thread. The rest of your notes stayed private.");
+        return false;
+      },
+      linkForm: function () {
+        S.linkForm = !S.linkForm;
+      },
+      linkAdd: function (a) {
+        var r = document.getElementById("lk-repo").value,
+          b = document.getElementById("lk-branch").value.trim() || "fix/retry-log-noise",
+          t =
+            allLeaves(I[a])[document.getElementById("lk-task").selectedIndex] || allLeaves(I[a])[0],
+          hp = homePhase(t);
+        BR.push({
+          id: "b" + Date.now(),
+          repo: r,
+          branch: b,
+          head: "a41c9d2",
+          pushed: "a41c9d2",
+          ahead: 0,
+          dirty: 0,
+          pr: null,
+          target: "develop",
+          ws: "payments",
+          phases: hp ? [hp.p.id] : [],
+          tasks: [t.id],
+          subj: "Linked by hand",
+          who: "you",
+          when: "just now",
+          checked: "just now",
+        });
+        S.linkForm = false;
+        toast("Linked " + b + " in " + r);
+      },
+      chat: function (a) {
+        var c = CH.filter(function (x) {
+          return x.id === a;
+        })[0];
+        toast(c ? "Opens the thread “" + c.title + "”" : "Starts a new thread");
+        return false;
+      },
+      toast: function (a) {
+        toast(a);
+        return false;
+      },
+    };
+    document.addEventListener("click", function (e) {
+      var f = e.target.closest("[data-fmt]");
+      if (f) {
+        var c = f.getAttribute("data-fmt");
+        if (c === "code") {
+          var s = window.getSelection().toString();
+          if (s) document.execCommand("insertHTML", false, "<code>" + esc(s) + "</code>");
+        } else document.execCommand(c, false, null);
+        return;
+      }
+      var el = e.target.closest("[data-act]");
+      if (!el) return;
+      if (el.classList.contains("ov") && e.target.closest("[data-stop]")) return;
+      if (e.target.closest("input,select,label") && !el.matches("button")) return;
+      var fn = ACT[el.getAttribute("data-act")];
+      if (!fn) return;
+      var r = fn(el.getAttribute("data-a"), el.getAttribute("data-b"));
+      if (r !== false) {
+        render();
+        setHash();
+      }
+    });
+    document.addEventListener("mousedown", function (e) {
+      if (e.target.closest("[data-fmt]")) e.preventDefault();
+    });
+    document.addEventListener("change", function (e) {
+      var t = e.target;
+      if (t.id === "nb-size") {
+        document.execCommand("formatBlock", false, t.value);
+        return;
+      }
+      if (t.type !== "checkbox") return;
+      var pv = t.closest(".nprev"),
+        ed = t.closest("#nb-ed");
+      if (!pv && !ed) return;
+      if (t.checked) t.setAttribute("checked", "");
+      else t.removeAttribute("checked");
+      var n = pv ? noteById(pv.getAttribute("data-note")) : noteById(S.note);
+      if (!n) return;
+      n.html = pv ? pv.innerHTML.replace(/id="pv-/g, 'id="') : ed.innerHTML;
+      n.at = "just now";
+    });
+    document.addEventListener("input", function (e) {
+      var ed = e.target.closest && e.target.closest("#nb-ed");
+      if (!ed) return;
+      var n = noteById(S.note);
+      if (n) {
+        n.html = ed.innerHTML;
+        n.at = "just now";
+      }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        if (S.notes) {
+          S.notes = false;
+          renderNotes();
+        } else if (S.modal) {
+          S.modal = null;
+          render();
+        }
+        return;
+      }
+      if (
+        (e.key === "Enter" || e.key === " ") &&
+        e.target.matches &&
+        e.target.matches("[role=button][data-act]")
+      ) {
+        e.preventDefault();
+        e.target.click();
+      }
+    });
+    window.addEventListener("hashchange", function () {
+      fromHash();
+      render();
+    });
+    fromHash();
+    render();
+    renderNotes();
+    if (typeof window !== "undefined")
+      window.__proto = { S: S, I: I, ACT: ACT, render: render, renderNotes: renderNotes };
+  })();
+</script>
