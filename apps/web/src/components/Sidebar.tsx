@@ -706,13 +706,17 @@ function useSidebarThreads(input: {
     ...partition,
     workingShelfEnabled,
     threads,
-    searchableThreads: [
-      ...workingThreads,
-      ...pinnedThreads,
-      ...activeThreads,
-      ...snoozedThreads,
-      ...settledThreads,
-    ],
+    // Project Board fork: threads working outside the scope are searchable too, and Working leads.
+    searchableThreads:
+      optimisticDrop === null && partition.workingElsewhereCount === 0
+        ? partition.searchableThreads
+        : [
+            ...workingThreads,
+            ...pinnedThreads,
+            ...activeThreads,
+            ...snoozedThreads,
+            ...settledThreads,
+          ],
     settledVisibleCount,
     settledCount,
     olderSettledShelf,
