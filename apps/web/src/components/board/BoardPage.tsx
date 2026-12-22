@@ -19,7 +19,7 @@ import {
   SquareKanbanIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -51,7 +51,7 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "~/components/Works
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { isElectron } from "~/env";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
-import { useAcknowledgeThreadWoke } from "~/hooks/useThreadActions";
+import { useMarkThreadVisited } from "~/hooks/useThreadActions";
 import { boardEnvironment } from "~/state/board";
 import { useAllEnvironmentShellsBootstrapped, useQuietThreadShells } from "~/state/entities";
 import { useEnvironments } from "~/state/environments";
@@ -124,6 +124,7 @@ const nowIso = () => new Date().toISOString();
  * service views, and the right panel. Chats on the board are T3 threads and open here.
  */
 export function BoardPage() {
+  const m = useMessages();
   const gt = useGT();
   const navigate = useNavigate({ from: "/board" });
   const search = useSearch({ from: "/_chat/board" });
@@ -195,7 +196,7 @@ export function BoardPage() {
         toastManager.add({
           type: "error",
           title: gt`Could not put the thread on ${{ task: task.title }}`,
-          description: formatEnvironmentQueryError(result.cause),
+          description: formatEnvironmentQueryError(result.cause, m),
         });
         return false;
       },
@@ -489,6 +490,7 @@ function BoardScreen(props: {
   /** Where the Assistant's thread lives; null when no workspace of the board is a T3 project. */
   readonly assistantProjectId: ProjectId | null;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const navigate = useNavigate({ from: "/board" });
   const { board } = props;
@@ -552,7 +554,7 @@ function BoardScreen(props: {
         toastManager.add({
           type: "error",
           title: gt`Could not save the change`,
-          description: formatEnvironmentQueryError(result.cause),
+          description: formatEnvironmentQueryError(result.cause, m),
         });
         break;
       }
@@ -572,7 +574,7 @@ function BoardScreen(props: {
       : linked !== null && linked.level > 1
         ? linked
         : null;
-  const acknowledge = useAcknowledgeThreadWoke();
+  const acknowledge = useMarkThreadVisited();
   // A result or a failure the person has now looked at stops being news, here and in the sidebar.
   const markSeen = (chats: ReadonlyArray<BoardChat>) => {
     const visitedAt = nowIso();
@@ -1252,6 +1254,7 @@ function NewTaskButton(props: {
   readonly boardId: string;
   readonly onCreated: (taskId: string) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const allowed = useAtomValue(boardEnvironment.createTask.permissionAtom(props.environmentId));
   const create = useAtomCommand(boardEnvironment.createTask, { reportFailure: false });
@@ -1275,7 +1278,7 @@ function NewTaskButton(props: {
       toastManager.add({
         type: "error",
         title: gt`Could not create the task`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
       return;
     }

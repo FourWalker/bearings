@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { BoardSettings, BoardSettingsEdit, EnvironmentId } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { PlusIcon, SettingsIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -59,6 +59,7 @@ function SettingsBody(props: {
   readonly boardId: string;
   readonly onChanged: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const query = useEnvironmentQuery(
     boardEnvironment.settings({
@@ -76,7 +77,7 @@ function SettingsBody(props: {
       toastManager.add({
         type: "error",
         title: gt`Could not save the board settings`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
       return false;
     }

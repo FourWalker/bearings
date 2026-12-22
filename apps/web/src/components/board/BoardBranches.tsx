@@ -1,5 +1,5 @@
 import type { BoardBranchStatus, BoardTask, EnvironmentId } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, GitBranchIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -9,7 +9,7 @@ import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
 import { boardEnvironment } from "~/state/board";
 import { useEnvironmentQuery } from "~/state/query";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 
 import type { BoardIndex } from "./board.logic";
 import { Card, Muted } from "./BoardCard";
@@ -94,6 +94,7 @@ function BranchDetail(props: {
   readonly index: BoardIndex;
   readonly onOpenTask: (task: BoardTask) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { canEdit, edit } = useBoardEdit();
   const soft = useSoftLine();
@@ -113,7 +114,7 @@ function BranchDetail(props: {
               <span className="font-mono text-xs">{r.head}</span> {r.subject}{" "}
               {r.commitAt > 0 ? (
                 <span className="text-muted-foreground text-xs">
-                  · {r.author} · {formatRelativeTimeLabel(iso(r.commitAt))}
+                  · {r.author} · {formatRelativeTimeLabel(iso(r.commitAt), m)}
                 </span>
               ) : null}
             </>
@@ -160,7 +161,7 @@ function BranchDetail(props: {
         <dt className="text-muted-foreground">{gt`Checked`}</dt>
         <dd className="text-muted-foreground">
           {r
-            ? `${formatRelativeTimeLabel(iso(r.checkedAt))} · ${gt`git and provider data, no model`}`
+            ? `${formatRelativeTimeLabel(iso(r.checkedAt), m)} · ${gt`git and provider data, no model`}`
             : gt`Never`}
         </dd>
         <dt className="text-muted-foreground">{gt`Covers`}</dt>
@@ -327,12 +328,13 @@ function CanPull(props: { readonly rows: ReadonlyArray<Row> }) {
 }
 
 function CheckedLabel(props: { readonly at: number | null }) {
+  const m = useMessages();
   const gt = useGT();
   return (
     <span className="text-muted-foreground normal-case tracking-normal">
       {props.at === null
         ? gt`Checking…`
-        : gt`Checked ${{ when: formatRelativeTimeLabel(iso(props.at)) }}`}
+        : gt`Checked ${{ when: formatRelativeTimeLabel(iso(props.at), m) }}`}
     </span>
   );
 }

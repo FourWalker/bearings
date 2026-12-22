@@ -159,16 +159,23 @@ export function TackPlotter(props: {
     "--tp-live": `${liveDelay}ms`,
   } as CSSProperties;
 
-  let step = 0;
-  const drawnPaths: Array<string> = [];
+  const sheetStrokes = PLOTTER_DRAWINGS[sheet.shown];
+  // Each drawn stroke's place in the timeline: the number of drawn strokes before it.
+  const stepOf = sheetStrokes.reduce<{ next: number; at: Array<number> }>(
+    (acc, stroke) => {
+      acc.at.push(acc.next);
+      if (stroke.drawn !== false) acc.next += 1;
+      return acc;
+    },
+    { next: 0, at: [] },
+  ).at;
+  const drawnPaths = sheetStrokes.flatMap((stroke, i) =>
+    stroke.drawn === false ? [] : [shown.paths[i] ?? stroke.d],
+  );
   const strokes = renderGroups(sheet.shown, (stroke, i) => {
     const d = shown.paths[i] ?? stroke.d;
     const isDrawn = stroke.drawn !== false;
-    const at = isDrawn ? timeline.steps[step] : undefined;
-    if (isDrawn) {
-      step++;
-      drawnPaths.push(d);
-    }
+    const at = isDrawn ? timeline.steps[stepOf[i] ?? 0] : undefined;
     return (
       <path
         key={d}

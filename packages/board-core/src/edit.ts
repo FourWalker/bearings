@@ -1,4 +1,4 @@
-// @effect-diagnostics extendsNativeError:off
+// oxlint-disable effecttsgo/extends-native-error -- board-core is plain TypeScript shared with the CLI and desktop, with no Effect runtime.
 /**
  * Changes to a board's tasks, for every caller: the person in an app (T3's task views, the board
  * app) and agents through the board tools share these, so a task changes the same way whoever

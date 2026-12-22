@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { type EnvironmentId, type ProjectId, ThreadId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { toastManager } from "~/components/ui/toast";
@@ -64,6 +64,7 @@ export function useTackChat(
     readonly resolveProjectId?: () => Promise<ProjectId | null>;
   },
 ) {
+  const m = useMessages();
   const gt = useGT();
   const { environmentId, boardId, projectId } = props;
   const role = options.role ?? "board";
@@ -160,7 +161,7 @@ export function useTackChat(
           input: { boardId, taskId: null, threadId, projectId: project },
         });
         if (linked._tag === "Failure") {
-          fail(formatEnvironmentQueryError(linked.cause));
+          fail(formatEnvironmentQueryError(linked.cause, m));
           return;
         }
       }

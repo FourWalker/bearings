@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, OrchestrationV2ThreadTranscript } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -17,6 +17,7 @@ export function BoardFileActions(props: {
   readonly hasArchivedThreads: boolean;
   readonly onOpened: (boardId: string) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const canOpen = useAtomValue(boardEnvironment.openFile.permissionAtom(props.environmentId));
   const canExport = useAtomValue(boardEnvironment.exportFile.permissionAtom(props.environmentId));
@@ -47,7 +48,7 @@ export function BoardFileActions(props: {
         toastManager.add({
           type: "error",
           title: gt`Could not open archived threads`,
-          description: formatEnvironmentQueryError(result.cause),
+          description: formatEnvironmentQueryError(result.cause, m),
         });
       } else {
         setThreadIndex(0);
@@ -66,7 +67,7 @@ export function BoardFileActions(props: {
         input: { contents: await file.text() },
       });
       if (result._tag === "Failure") {
-        throw new Error(formatEnvironmentQueryError(result.cause));
+        throw new Error(formatEnvironmentQueryError(result.cause, m));
       }
       props.onOpened(result.value);
     } catch (error) {
@@ -87,7 +88,7 @@ export function BoardFileActions(props: {
     try {
       const result = await exportFile({ environmentId, input: { boardId, includeThreads } });
       if (result._tag === "Failure") {
-        throw new Error(formatEnvironmentQueryError(result.cause));
+        throw new Error(formatEnvironmentQueryError(result.cause, m));
       }
       const url = URL.createObjectURL(new Blob([result.value], { type: "application/json" }));
       const link = document.createElement("a");

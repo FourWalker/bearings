@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off globalRandom:off
+// oxlint-disable effecttsgo/global-date -- board-core is plain TypeScript shared with the CLI and desktop, with no Effect runtime.
 /**
  * Path and text helpers shared by the board's store, context and tools. Paths are kept in the
  * board's own form: forward slashes, no trailing slash, upper-case drive letter.

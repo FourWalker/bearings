@@ -1,5 +1,5 @@
 import type { BoardWorkspaceCandidate, EnvironmentId } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -49,6 +49,7 @@ function CreateBody(props: {
   readonly onCancel: () => void;
   readonly onCreated: (boardId: string) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const candidates = useEnvironmentQuery(
     boardEnvironment.workspaceCandidates({ environmentId: props.environmentId, input: {} }),
@@ -87,7 +88,7 @@ function CreateBody(props: {
       input: { name, roots, boardMode },
     });
     setBusy(false);
-    if (result._tag === "Failure") return setError(formatEnvironmentQueryError(result.cause));
+    if (result._tag === "Failure") return setError(formatEnvironmentQueryError(result.cause, m));
     props.onCreated(result.value.boardId);
   };
 

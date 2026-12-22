@@ -1,7 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { BoardTask, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { toastManager } from "~/components/ui/toast";
@@ -46,6 +46,7 @@ export function useTaskChat(props: {
   /** Where a new chat's thread may start. */
   readonly targets: ReadonlyArray<BoardContinueTarget>;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { environmentId, boardId, task, targets } = props;
   const [draft, setDraft] = useState("");
@@ -135,7 +136,7 @@ export function useTaskChat(props: {
         },
       });
       if (linked._tag === "Failure") {
-        fail(formatEnvironmentQueryError(linked.cause));
+        fail(formatEnvironmentQueryError(linked.cause, m));
         return;
       }
       const modes = {

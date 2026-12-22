@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- The test builds its board fixtures on the real filesystem.
 import { BoardStore } from "@t3tools/board-core";
 import { nodeIO } from "@t3tools/board-core/node";
 import { MessageId, ThreadId, TurnItemId } from "@t3tools/contracts";

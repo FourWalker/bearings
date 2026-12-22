@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { BoardBriefing, EnvironmentId } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -13,12 +13,14 @@ import { boardEnvironment } from "~/state/board";
 import { useEnvironmentProviders } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 
 import { Card, Muted } from "./BoardCard";
 import { briefingSegments } from "./boardBriefing.logic";
+import type { MessageResolver } from "~/i18n/messages";
 
-const when = (ms: number) => formatRelativeTimeLabel(new Date(ms).toISOString());
+const when = (ms: number, m: MessageResolver) =>
+  formatRelativeTimeLabel(new Date(ms).toISOString(), m);
 
 /**
  * Project Board fork: Tack's short daily briefing at the top of the Dashboard. It is its own read,
@@ -30,6 +32,7 @@ export function BoardBriefingCard(props: {
   /** The page is in view: the board's first open of the day starts the day's briefing. */
   readonly seen: boolean;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const query = useEnvironmentQuery(
     boardEnvironment.briefing({
@@ -67,8 +70,8 @@ export function BoardBriefingCard(props: {
     ? gt`Generating…`
     : data?.at != null
       ? data.model
-        ? gt`${{ time: when(data.at) }} · ${{ model: modelName(data.model) }}`
-        : when(data.at)
+        ? gt`${{ time: when(data.at, m) }} · ${{ model: modelName(data.model) }}`
+        : when(data.at, m)
       : null;
 
   return (
@@ -119,7 +122,7 @@ export function BoardBriefingCard(props: {
       )}
       {data?.failed != null && !busy ? (
         <p className="text-destructive text-xs">
-          {gt`The last run failed ${{ time: when(data.failed.at) }}: ${{ detail: data.failed.detail }}`}
+          {gt`The last run failed ${{ time: when(data.failed.at, m) }}: ${{ detail: data.failed.detail }}`}
         </p>
       ) : null}
       <p className="text-muted-foreground text-xs">

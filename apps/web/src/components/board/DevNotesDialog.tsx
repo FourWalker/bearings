@@ -7,7 +7,7 @@ import type {
   EnvironmentId,
 } from "@t3tools/contracts";
 import type { Editor } from "@tiptap/core";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { ChevronLeftIcon, LockIcon, PinIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -21,15 +21,17 @@ import { cn } from "~/lib/utils";
 import { boardEnvironment } from "~/state/board";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 
 import type { BoardIndex } from "./board.logic";
 import { ChoiceSelect } from "./BoardTaskEditors";
 import { DevNoteEditor } from "./DevNoteEditor";
 import { noteFeatureOf, noteTitleOf, pinnedNoteId } from "./devNotes.logic";
 import { DevNoteShare } from "./DevNoteShare";
+import type { MessageResolver } from "~/i18n/messages";
 
-const when = (ms: number) => formatRelativeTimeLabel(new Date(ms).toISOString());
+const when = (ms: number, m: MessageResolver) =>
+  formatRelativeTimeLabel(new Date(ms).toISOString(), m);
 /** The notebook's `notes` search value that starts a new note as it opens. */
 export const NEW_NOTE = "new";
 /** The notebook is open on its list, with no note chosen. */
@@ -84,6 +86,7 @@ function Notebook(props: {
   readonly onValue: (next: string | undefined, replace?: boolean) => void;
   readonly onOpenTask: (task: BoardTask) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const phone = useMediaQuery("max-md");
   const query = useEnvironmentQuery(
@@ -104,7 +107,7 @@ function Notebook(props: {
       toastManager.add({
         type: "error",
         title: gt`Could not start a note`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
       props.onValue(NOTEBOOK, true);
       return;
@@ -245,6 +248,7 @@ function NoteRow(props: {
   readonly linkLabel: string;
   readonly onSelect: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   return (
     <button
@@ -265,7 +269,7 @@ function NoteRow(props: {
         ) : null}
       </span>
       <span className="truncate text-muted-foreground text-xs">
-        {props.linkLabel} · {when(props.note.updatedAt)}
+        {props.linkLabel} · {when(props.note.updatedAt, m)}
       </span>
     </button>
   );
@@ -295,6 +299,7 @@ function NotePane(props: {
   readonly onDeleted: () => void;
   readonly onOpenTask: (task: BoardTask) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   // Read once, at the version listed when the note opened; the editor owns the text after that.
   const [version] = useState(props.note.updatedAt);
@@ -376,7 +381,7 @@ function NotePane(props: {
       toastManager.add({
         type: "error",
         title: gt`Could not pin the note`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
       return;
     }
@@ -404,7 +409,7 @@ function NotePane(props: {
       toastManager.add({
         type: "error",
         title: gt`Could not delete the note`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
       return;
     }

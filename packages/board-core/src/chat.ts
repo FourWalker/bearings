@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off globalRandom:off
+// oxlint-disable effecttsgo/global-date -- board-core is plain TypeScript shared with the CLI and desktop, with no Effect runtime.
 /* oxlint-disable t3code/no-em-dash-copy -- "## Phase A — name" is the plan.md format. */
 /**
  * One T3 thread on the board: its record, its context, its tools.
@@ -998,7 +998,7 @@ export class BoardChat {
         );
       else if (!mp && master.id === t.id)
         lines.push(
-          `Master plan: not written yet (${this.masterPath(t.id)}). Planning ${"threads"} write it first with board_master_plan, unless the person brings their own.`,
+          `Master plan: not written yet (${this.masterPath(t.id)}). Planning threads write it first with board_master_plan, unless the person brings their own.`,
         );
     }
     // Knowledge comes first, with its facts and its own budget, so listed outputs never push it out.
@@ -2010,7 +2010,7 @@ ${this.related}`
       await this.save({ taskId: null, linkDeclined: true });
     }
     await this.rebuildContext();
-    return reply(`This ${"thread"} is no longer linked to a task.`);
+    return reply(`This thread is no longer linked to a task.`);
   }
 
   private async requireTask(a: Record<string, unknown>): Promise<Task | string> {
@@ -2240,7 +2240,7 @@ ${this.related}`
 
   private byLine(): string {
     const s = this.sess;
-    return `${"thread"} ${s?.sessionId ?? "?"} in ${s?.workspaceLabel ?? "?"}${s?.subfolder ? `/${s.subfolder}` : ""}`;
+    return `thread ${s?.sessionId ?? "?"} in ${s?.workspaceLabel ?? "?"}${s?.subfolder ? `/${s.subfolder}` : ""}`;
   }
 
   /**
@@ -3020,7 +3020,7 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
     await this.saveTask(holder);
     await this.rebuildContext();
     return reply(
-      `Soft-released "${holder.title}". Another workspace can take over from:\n${repos.map((r) => `- ${r.name} · ${r.branch} · ${softReleaseLine(r)}`).join("\n")}\nThis ${"thread"} should stop working on it unless it reclaims it (board_release reclaim).`,
+      `Soft-released "${holder.title}". Another workspace can take over from:\n${repos.map((r) => `- ${r.name} · ${r.branch} · ${softReleaseLine(r)}`).join("\n")}\nThis thread should stop working on it unless it reclaims it (board_release reclaim).`,
     );
   }
 

@@ -8,7 +8,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import { promptLinkDeepLink } from "@t3tools/shared/promptLinks";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { ArrowLeftIcon, GitBranchIcon, MessageSquarePlusIcon, XIcon } from "lucide-react";
 
 import { BoardPinToggle } from "./BoardPinBar";
@@ -26,7 +26,7 @@ import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
 import { boardEnvironment } from "~/state/board";
 import { useEnvironmentQuery } from "~/state/query";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 
 import {
   type BoardContinueTarget,
@@ -483,6 +483,7 @@ function ContinueButton(props: {
 
 /** Where to pick the work up: the unfinished item under this one that was worked on last. */
 function ContinueCard(props: BoardTaskViewProps) {
+  const m = useMessages();
   const gt = useGT();
   const { index, task } = props;
   const working = chatsForView(index, task, true).filter(
@@ -532,7 +533,7 @@ function ContinueCard(props: BoardTaskViewProps) {
               {resume.lastAction.text}{" "}
               <span className="text-muted-foreground text-xs">
                 · {resume.lastAction.workspaceLabel} ·{" "}
-                {formatRelativeTimeLabel(iso(resume.lastAction.at))}
+                {formatRelativeTimeLabel(iso(resume.lastAction.at), m)}
               </span>
             </>
           ) : (
@@ -778,6 +779,7 @@ function ThreadsTab(
     readonly onOpenHere: (chat: BoardChat) => void;
   },
 ) {
+  const m = useMessages();
   const gt = useGT();
   const { index, task } = props;
   const chats = chatsForView(index, task, props.rollUp);
@@ -854,7 +856,7 @@ function ThreadsTab(
                 {more?.subfolder ? ` / ${more.subfolder}` : ""}
                 {more?.branch ? ` · ${more.branch}` : ""}
                 {chat.provider !== null ? ` · ${chat.provider}` : ""} ·{" "}
-                {formatRelativeTimeLabel(iso(chat.updatedAt))}
+                {formatRelativeTimeLabel(iso(chat.updatedAt), m)}
                 {task.lastAction?.sessionId === chat.sessionId ? (
                   <b className="ms-1">{gt`· did the last action`}</b>
                 ) : null}
@@ -1285,6 +1287,7 @@ function HandoffTab(
     readonly onTab: (tab: Tab) => void;
   },
 ) {
+  const m = useMessages();
   const gt = useGT();
   const { detail } = props;
   const { edit } = useBoardEdit();
@@ -1300,7 +1303,7 @@ function HandoffTab(
                 {gt`Exit code ${{ code: check.exitCode }}`}
               </Badge>
               <span className="text-muted-foreground text-xs">
-                {check.taskTitle} · {formatRelativeTimeLabel(iso(check.at))}
+                {check.taskTitle} · {formatRelativeTimeLabel(iso(check.at), m)}
               </span>
             </div>
           ))}
@@ -1334,7 +1337,7 @@ function HandoffTab(
       </Card>
       {detail.repoState.length > 0 ? (
         <Card
-          title={gt`Repo state at the last checkpoint · ${{ when: formatRelativeTimeLabel(iso(Math.max(...detail.repoState.map((r) => r.at)))) }}`}
+          title={gt`Repo state at the last checkpoint · ${{ when: formatRelativeTimeLabel(iso(Math.max(...detail.repoState.map((r) => r.at))), m) }}`}
         >
           {detail.repoState.map((repo) => (
             <div key={repo.name} className="flex flex-wrap items-center gap-2 text-sm">
@@ -1370,7 +1373,7 @@ function HandoffTab(
                 </span>
                 {group.state ? <RepoBadges repo={group.state} /> : null}
                 <span className="text-muted-foreground text-xs">
-                  {formatRelativeTimeLabel(iso(group.at))}
+                  {formatRelativeTimeLabel(iso(group.at), m)}
                 </span>
               </div>
               <ul className="grid gap-0.5 ps-3">
@@ -1420,7 +1423,7 @@ function HandoffTab(
               <div className="flex items-center gap-2 text-sm">
                 <span className="font-mono">{note.step}</span>
                 <span className="flex-1 text-muted-foreground text-xs">
-                  {formatRelativeTimeLabel(iso(note.at))}
+                  {formatRelativeTimeLabel(iso(note.at), m)}
                 </span>
                 <Button
                   variant="ghost-muted"
@@ -1533,6 +1536,7 @@ function DecisionsTab(props: BoardTaskViewProps & { readonly detail: BoardTaskDe
 function DecisionCard(
   props: BoardTaskViewProps & { readonly decision: BoardTaskDetail["decisions"][number] },
 ) {
+  const m = useMessages();
   const gt = useGT();
   const { decision: d, task, index } = props;
   const openTask = (id: string) => {
@@ -1588,7 +1592,7 @@ function DecisionCard(
           </>
         ) : null}
         {" · "}
-        {formatRelativeTimeLabel(iso(d.at))}
+        {formatRelativeTimeLabel(iso(d.at), m)}
       </p>
       {d.area ? <p className="text-xs">{gt`Area: ${{ area: d.area }}`}</p> : null}
       {d.description ? <Markdown text={d.description} environmentId={props.environmentId} /> : null}
@@ -1610,7 +1614,7 @@ function DecisionCard(
       {d.status !== "open" ? (
         <p className="rounded-md bg-muted/50 p-2 text-sm">
           <b>{d.status === "decided" ? gt`Verdict` : gt`Dropped`}</b>
-          {d.decidedAt !== null ? ` · ${formatRelativeTimeLabel(iso(d.decidedAt))}` : ""}:{" "}
+          {d.decidedAt !== null ? ` · ${formatRelativeTimeLabel(iso(d.decidedAt), m)}` : ""}:{" "}
           {d.verdict || gt`no verdict recorded`}
         </p>
       ) : null}
@@ -1746,6 +1750,7 @@ function SideColumn(
     readonly onTab: (tab: Tab) => void;
   },
 ) {
+  const m = useMessages();
   const gt = useGT();
   const { index, task } = props;
   const holder = ownerHolderOf(index, task);
@@ -1763,7 +1768,7 @@ function SideColumn(
           <>
             <p className="text-sm">{last.text}</p>
             <p className="text-muted-foreground text-xs">
-              {last.workspaceLabel} · {formatRelativeTimeLabel(iso(last.at))}
+              {last.workspaceLabel} · {formatRelativeTimeLabel(iso(last.at), m)}
             </p>
             {props.actions.canOpenChat(last.sessionId) ? (
               <div>

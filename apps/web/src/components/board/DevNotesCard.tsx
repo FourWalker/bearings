@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { BoardView, DevNoteSummary, EnvironmentId } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { LockIcon, PinIcon, PlusIcon } from "lucide-react";
 
 import { Badge } from "~/components/ui/badge";
@@ -9,15 +9,17 @@ import { toastManager } from "~/components/ui/toast";
 import { boardEnvironment } from "~/state/board";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 
 import type { BoardIndex } from "./board.logic";
 import { Card, Muted } from "./BoardCard";
 import { DevNotePreview } from "./DevNoteEditor";
 import { NEW_NOTE } from "./DevNotesDialog";
 import { notesCardOf } from "./devNotes.logic";
+import type { MessageResolver } from "~/i18n/messages";
 
-const when = (ms: number) => formatRelativeTimeLabel(new Date(ms).toISOString());
+const when = (ms: number, m: MessageResolver) =>
+  formatRelativeTimeLabel(new Date(ms).toISOString(), m);
 
 /**
  * Project Board fork: Dev Notes on the Dashboard (`featureId` null) and "Your notes" on a feature
@@ -31,6 +33,7 @@ export function DevNotesCard(props: {
   /** Opens the notebook: on a note's id, or `new`. */
   readonly onOpen: (value: string) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const canWrite = useAtomValue(boardEnvironment.saveDevNote.permissionAtom(props.environmentId));
   const query = useEnvironmentQuery(
@@ -48,7 +51,7 @@ export function DevNotesCard(props: {
       toastManager.add({
         type: "error",
         title: gt`Could not unpin the note`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
     query.refresh();
   };
@@ -103,7 +106,7 @@ export function DevNotesCard(props: {
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">
               {pinned.link !== null ? `${linkOf(pinned)} · ` : ""}
-              {gt`edited ${{ time: when(pinned.updatedAt) }}`}
+              {gt`edited ${{ time: when(pinned.updatedAt, m) }}`}
             </span>
             <Button size="xs" variant="outline" onClick={() => props.onOpen(pinned.id)}>
               {gt`Open note`}
@@ -125,7 +128,7 @@ export function DevNotesCard(props: {
                 {note.title || gt`Untitled note`}
               </button>
               <span className="truncate text-muted-foreground text-xs">
-                {linkOf(note)} · {gt`edited ${{ time: when(note.updatedAt) }}`}
+                {linkOf(note)} · {gt`edited ${{ time: when(note.updatedAt, m) }}`}
               </span>
             </li>
           ))}

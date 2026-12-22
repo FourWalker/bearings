@@ -1,11 +1,12 @@
 import type { BoardTask } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, StarIcon } from "lucide-react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { cn } from "~/lib/utils";
-import { formatElapsedDurationLabel, formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { formatElapsedDurationLabel } from "~/timestampFormat";
 
 import {
   type BoardChatAttention,
@@ -250,6 +251,7 @@ function PlanLine(props: { readonly task: BoardTask; readonly showEmpty: boolean
 }
 
 function StatusStrip(props: { readonly index: BoardIndex; readonly task: BoardTask }) {
+  const m = useMessages();
   const gt = useGT();
   // A minute's tick is enough for "Working · 12m".
   const now = Date.parse(`${useNowMinute()}:00Z`);
@@ -274,9 +276,9 @@ function StatusStrip(props: { readonly index: BoardIndex; readonly task: BoardTa
     status.kind === "needs"
       ? gt`waiting ${{ duration: formatElapsedDurationLabel(iso(status.since), now) }}`
       : status.kind === "stopped"
-        ? formatRelativeTimeLabel(iso(status.since))
+        ? formatRelativeTimeLabel(iso(status.since), m)
         : status.kind === "finished"
-          ? formatRelativeTimeLabel(iso(status.at))
+          ? formatRelativeTimeLabel(iso(status.at), m)
           : null;
   const text =
     status.kind === "needs" || status.kind === "stopped" || status.kind === "finished"
@@ -311,6 +313,7 @@ function StatusStrip(props: { readonly index: BoardIndex; readonly task: BoardTa
 }
 
 function LastAction(props: { readonly task: BoardTask; readonly actions: BoardNoteActions }) {
+  const m = useMessages();
   const gt = useGT();
   const last = props.task.lastAction;
   const canOpen = last !== null && props.actions.canOpenChat(last.sessionId);
@@ -319,7 +322,7 @@ function LastAction(props: { readonly task: BoardTask; readonly actions: BoardNo
       <div className="flex justify-between gap-2 text-3xs uppercase tracking-wide opacity-60">
         <span className="truncate">
           {last !== null
-            ? gt`Last action · ${{ workspace: last.workspaceLabel }} · ${{ when: formatRelativeTimeLabel(iso(last.at)) }}`
+            ? gt`Last action · ${{ workspace: last.workspaceLabel }} · ${{ when: formatRelativeTimeLabel(iso(last.at), m) }}`
             : gt`Last action`}
         </span>
         {canOpen ? <span>{gt`Open thread ↗`}</span> : null}
@@ -463,6 +466,7 @@ function NotePeek(props: {
 
 /** When the item was last acted on and, once it has one, its done time. */
 function NoteTimes(props: { readonly task: BoardTask; readonly last: boolean }) {
+  const m = useMessages();
   const gt = useGT();
   const { task } = props;
   // Re-read each minute, so "2m ago" moves.
@@ -471,7 +475,7 @@ function NoteTimes(props: { readonly task: BoardTask; readonly last: boolean }) 
   return (
     <div data-board-note-times className="flex flex-wrap gap-x-3 text-xs opacity-70">
       {props.last ? (
-        <span>{gt`Last action ${{ when: formatRelativeTimeLabel(iso(task.lastActionAt)) }}`}</span>
+        <span>{gt`Last action ${{ when: formatRelativeTimeLabel(iso(task.lastActionAt), m) }}`}</span>
       ) : null}
       {task.doneAt !== null ? (
         <span>

@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off globalRandom:off
+// oxlint-disable effecttsgo/global-date, effecttsgo/global-random -- board-core is plain TypeScript shared with the CLI and desktop, with no Effect runtime.
 /**
  * What the board needs from its host: T3 Code passes Node's filesystem and its own git service.
  * Keeping these as ports keeps the core free of Node and Effect imports, and lets tests use fakes.

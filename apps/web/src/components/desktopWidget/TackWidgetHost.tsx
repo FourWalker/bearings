@@ -7,13 +7,12 @@ import {
 } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react";
+import { useGT, useLocale } from "gt-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useLocalStorage, writeLocalStorageValue } from "~/hooks/useLocalStorage";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { getI18nSnapshot, subscribeI18n } from "~/i18n/runtime";
 import { boardEnvironment } from "~/state/board";
 import { useQuietThreadProjection } from "~/state/entities";
 import { useEnvironments } from "~/state/environments";
@@ -95,7 +94,7 @@ export function TackWidgetPublisher() {
   const [, setShortcutStatus] = useTackShortcutStatus();
   const { environments } = useEnvironments();
   const scratch = useScratchProject();
-  const language = useSyncExternalStore(subscribeI18n, getI18nSnapshot).locale;
+  const language = useLocale();
   const themeKey = useSyncExternalStore(subscribeRootTheme, readRootThemeKey);
   const [boards, setBoards] = useState<Readonly<Record<string, ReadonlyArray<TackWidgetContext>>>>(
     {},

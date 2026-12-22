@@ -9,7 +9,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { ArrowUpIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
@@ -29,7 +29,7 @@ import { formatEnvironmentQueryError } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 
 import {
   assistantBubbles,
@@ -82,6 +82,7 @@ export function BoardGoals(props: {
   readonly onOpenTask: (task: BoardTask) => void;
   readonly onOpenThread: (chat: BoardChat) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { board, index, environmentId } = props;
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
@@ -122,7 +123,7 @@ export function BoardGoals(props: {
     toastManager.add({
       type: "error",
       title: gt`The Goal could not be changed`,
-      description: formatEnvironmentQueryError(result.cause),
+      description: formatEnvironmentQueryError(result.cause, m),
     });
     return false;
   };
@@ -596,6 +597,7 @@ function GoalCard(props: {
   readonly onOpenTask: (task: BoardTask) => void;
   readonly onOpenThread: (chat: BoardChat) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const standingLabel = useGoalStandingLabel();
   const { goal, lanes, onStop } = props;
@@ -612,8 +614,8 @@ function GoalCard(props: {
   const status =
     standingLabel(props.standing) ??
     (goal.status === "ended"
-      ? gt`ended ${{ when: formatRelativeTimeLabel(iso(goal.updatedAt)) }}`
-      : gt`finished ${{ when: formatRelativeTimeLabel(iso(goal.updatedAt)) }}`);
+      ? gt`ended ${{ when: formatRelativeTimeLabel(iso(goal.updatedAt), m) }}`
+      : gt`finished ${{ when: formatRelativeTimeLabel(iso(goal.updatedAt), m) }}`);
   const wantsYou =
     props.standing.kind === "needs" ||
     props.standing.kind === "stopped" ||

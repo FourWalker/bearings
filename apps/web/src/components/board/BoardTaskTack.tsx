@@ -1,6 +1,6 @@
 import type { BoardChat, BoardTask, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import {
   ArrowUpIcon,
   ChevronDownIcon,
@@ -18,7 +18,7 @@ import { Textarea } from "~/components/ui/textarea";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { cn } from "~/lib/utils";
 import { buildThreadRouteParams } from "~/threadRoutes";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 
 import { type BoardAttention, type BoardContinueTarget, latestExchange } from "./board.logic";
 import { HeaderButton, TackMessages } from "./BoardAssistant";
@@ -48,6 +48,7 @@ export function BoardTaskTack(props: {
   readonly size: TaskTackSize;
   readonly onSize: (size: TaskTackSize) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const navigate = useNavigate();
   const [look] = useTackLook();
@@ -106,7 +107,7 @@ export function BoardTaskTack(props: {
               {candidate.title || gt`Thread`}
             </span>
             <span className="text-muted-foreground text-xs">
-              {formatRelativeTimeLabel(iso(candidate.updatedAt))}
+              {formatRelativeTimeLabel(iso(candidate.updatedAt), m)}
             </span>
           </MenuItem>
         ))}

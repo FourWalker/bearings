@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off -- The move debounce runs in Electron window callbacks outside Effect fibers.
+// oxlint-disable effecttsgo/global-timers -- The move debounce runs in Electron window callbacks outside Effect fibers.
 import {
   DESKTOP_WIDGET_KINDS,
   type DesktopWidgetEvent,

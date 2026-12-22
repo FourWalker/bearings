@@ -32,6 +32,7 @@ import { Argument, Command, Flag } from "effect/cli";
 
 export class BoardCliError extends Schema.TaggedError<BoardCliError>()("BoardCliError", {
   detail: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
     return this.detail;
@@ -66,7 +67,11 @@ const readMarkdown = Effect.fn("boardCli.readMarkdown")(function* (path: Option.
   const fs = yield* FileSystem.FileSystem;
   return yield* fs
     .readFileString(path.value)
-    .pipe(Effect.mapError(() => new BoardCliError({ detail: `Could not read ${path.value}.` })));
+    .pipe(
+      Effect.mapError(
+        (cause) => new BoardCliError({ detail: `Could not read ${path.value}.`, cause }),
+      ),
+    );
 });
 
 const listOf = (value: Option.Option<string>) =>

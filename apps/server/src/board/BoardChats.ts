@@ -79,9 +79,12 @@ export const make = Effect.fn("BoardChats.make")(function* (store: BoardStore) {
     return chat;
   });
 
-  const heartbeat = Effect.promise(() =>
-    Promise.allSettled([...open.values()].map(({ chat }) => chat.heartbeat())),
-  ).pipe(Effect.asVoid, Effect.withSpan("BoardChats.heartbeat"));
+  const heartbeat = Effect.forEach(
+    [...open.values()],
+    // A failed heartbeat is retried on the next tick.
+    ({ chat }) => Effect.promise(() => chat.heartbeat().catch(() => undefined)),
+    { concurrency: 4, discard: true },
+  ).pipe(Effect.withSpan("BoardChats.heartbeat"));
 
   return BoardChats.of({ forThread, heartbeat });
 });

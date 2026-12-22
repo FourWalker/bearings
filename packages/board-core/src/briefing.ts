@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off
+// oxlint-disable effecttsgo/global-date -- board-core is plain TypeScript shared with the CLI and desktop, with no Effect runtime.
 /**
  * The compact snapshot of a board a briefing is written from: the Dashboard's own read, plus
  * what is still blocked and what changed since the last briefing. Built by picking fields, so no

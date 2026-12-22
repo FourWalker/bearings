@@ -6,7 +6,7 @@ import type {
   EnvironmentId,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 
@@ -51,6 +51,7 @@ export function BoardEditProvider(props: {
   readonly onSaved: (createdId: string | null, change: BoardTaskEdit) => void;
   readonly children: ReactNode;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const canEdit = useAtomValue(boardEnvironment.editTask.permissionAtom(props.environmentId));
   const run = useAtomCommand(boardEnvironment.editTask, { reportFailure: false });
@@ -63,7 +64,7 @@ export function BoardEditProvider(props: {
       toastManager.add({
         type: "error",
         title: gt`Could not save the change`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
       return false;
     }

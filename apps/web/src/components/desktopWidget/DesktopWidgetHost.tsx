@@ -11,12 +11,11 @@ import {
 } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { part, plural, useGT } from "gt-react";
+import { part, plural, useGT, useLocale } from "gt-react";
 import { memo, useEffect, useState, useSyncExternalStore } from "react";
 
 import { useLocalStorage, writeLocalStorageValue } from "~/hooks/useLocalStorage";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { getI18nSnapshot, subscribeI18n } from "~/i18n/runtime";
 import { newMessageId } from "~/lib/utils";
 import { boardEnvironment } from "~/state/board";
 import {
@@ -112,7 +111,7 @@ function StatusWidgetPublisher() {
   const threads = useQuietThreadShells();
   const hidden = useHiddenThreadKeys();
   const { environments } = useEnvironments();
-  const language = useSyncExternalStore(subscribeI18n, getI18nSnapshot).locale;
+  const language = useLocale();
   const themeKey = useSyncExternalStore(subscribeRootTheme, readRootThemeKey);
   const [pending, setPending] = useState<Readonly<Record<string, WidgetRequest | null>>>({});
   const [pins, setPins] = useState<Readonly<Record<string, ReadonlyArray<WidgetPin>>>>({});

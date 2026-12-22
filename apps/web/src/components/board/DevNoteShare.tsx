@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { BoardView, DevNoteLink, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { Editor } from "@tiptap/core";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { type RefObject, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -105,6 +105,7 @@ function AttachPanel(props: {
   readonly text: string;
   readonly onDone: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
   const [threadId, setThreadId] = useState(props.choices[0]?.threadId ?? "");
@@ -137,7 +138,7 @@ function AttachPanel(props: {
       toastManager.add({
         type: "error",
         title: gt`Could not attach it`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
       return;
     }
@@ -191,6 +192,7 @@ function KnowledgePanel(props: {
   readonly text: string;
   readonly onDone: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const editTask = useAtomCommand(boardEnvironment.editTask, { reportFailure: false });
   const canEdit = useAtomValue(boardEnvironment.editTask.permissionAtom(props.environmentId));
@@ -216,7 +218,7 @@ function KnowledgePanel(props: {
       toastManager.add({
         type: "error",
         title: gt`Not added to Board Knowledge`,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
       return;
     }

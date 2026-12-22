@@ -333,17 +333,25 @@ Pin bar's swell and peek never looked at live.
 - Dev on the Dev Board copy: `T3_BOARD_HOME=<clone>/.t3/claude-board node_modules/.bin/vp.cmd run dev
   --home-dir <clone>/.t3`. Without `T3_BOARD_HOME` the dev server reads the real boards in
   `~/.claude-board` (used for the NEFX Goal run; `C:\nfx` is a project in the dev T3 home).
-- Upstream: `upstream` is pingdotgg/t3code, merged in full up to `e859acbed8` (2026-12-09) on
-  `sync/upstream-2026-12-09`. Merge it with `git merge <pinned sha>` (never rebase); `git rerere` is
+- Upstream: `upstream` is pingdotgg/t3code, merged in full up to `ce5940ef3e` (2026-12-22) on
+  `sync/upstream-2026-12-22`. Merge it with `git merge <pinned sha>` (never rebase); `git rerere` is
   on, so resolutions repeat themselves. Size a merge first with
   `git merge-tree --write-tree --name-only HEAD <sha>`, which writes no files. Never hand-merge
-  `pnpm-lock.yaml`: take upstream's and let `vp i` add the fork's packages. Board hooks in upstream
-  files: `ProviderTurnStartService.ts`, `server.ts` (board layers in one pipe step: pipe takes 20),
-  `ws.ts`, `IssueService.ts`, `IssueTrackerRegistry.ts` (board tracker beside upstream's lazy
-  cache), `Sidebar.tsx` (working elsewhere after `partitionThreadList`), `SidebarThreadRow.tsx`,
-  `SidebarThreadHeader.tsx`, `ChatHeader.tsx`, `ThreadDetailsPanel.tsx` + `threadDetailsItems.ts`
-  (board, proBaseline and tokens blocks), `useHandleNewThread.ts`, `mainAppLocation.ts`,
-  `CodexTextGeneration.ts`, desktop `ipc/channels.ts` + `preload.ts`, `i18n/runtime.ts`.
+  `pnpm-lock.yaml`: take upstream's and let `vp i` add the fork's packages. Where upstream rewrote a
+  hook file, take upstream's and re-apply `git diff <last synced sha> HEAD -- <file>` rather than
+  editing inside the markers. Board hooks in upstream files: `ProviderTurnStartService.ts`,
+  `server.ts` (board layers in one pipe step: pipe takes 20), `ws.ts` (board and Dev Notes handlers
+  in `RemainingWsRpcGroup`; services provided in `layer`), `binCli.ts` (board entry in the lazy
+  subcommand table), `McpHttpServer.ts` (board toolkit), `thread/handlers.ts` + `orchestrationV2.ts`
+  (`answeredBy` beside upstream's `createdBy`), `IssueService.ts`, `IssueTrackerRegistry.ts` (board
+  tracker beside upstream's lazy cache), `Sidebar.tsx` (working elsewhere after
+  `partitionThreadList`), `SidebarThreadRow.tsx`, `SidebarThreadHeader.tsx` (New chat button and
+  section label under upstream's search row), `ChatHeader.tsx`, `CommandPalette.tsx`,
+  `ThreadDetailsPanel.tsx` + `threadDetailsItems.ts` (board, proBaseline and tokens blocks),
+  `useHandleNewThread.ts`, `mainAppLocation.ts`, `CodexTextGeneration.ts`, desktop `main.ts` +
+  `ipc/channels.ts` + `preload.ts`, `i18n/runtime.ts`.
+- Packages have no `typecheck` script since the December 22 sync: type errors come from the lint
+  pass, `vp exec effect-tsgo vp check --no-fmt <paths>` (what `vp run check:changed` runs).
 - Upstream is on GT v12 and Node 26.14. Messages are tagged templates (`` gt`…${{ name }}` ``,
   see `docs/internals/14_i18n.md`); a `gt("…")` call is skipped by `gt generate`. Catalog values are
   arrays, keyed by a hash of the English. Polish (`pl`) has no board translations yet (English
@@ -361,12 +369,12 @@ Pin bar's swell and peek never looked at live.
   threads in one `getShellSnapshot`; the board's git never takes optional locks, finds a folder's
   repo by its nearest `.git`, and runs one state per repo. A bench over copies of the live boards
   compares old and new board-core on the same data (task `bearings-optimisation`).
-- Seven upstream tests in `ProviderTurnStartService.test.ts` (worktree recreation, restored setup,
-  startup and cleanup order) fail on Windows with upstream's own files. Web browser tests do not
-  start here (Chromium does not connect).
+- Upstream deleted `ProviderTurnStartService.test.ts` for story tests and bans new mocks, so the
+  board context reaching a plain turn has no test now. Web browser tests do not start here
+  (Chromium does not connect).
 - A restarted dev server needs pairing again: open the `pairingUrl` from its log.
 - Start a thread on a chosen model: `node apps/server/src/bin.ts thread start --base-dir .t3 --provider
-  claudeAgent --model claude-opus-5-5 --json <projectId|path> "<message>"`; read it with `thread show`.
+  claudeAgent --model claude-opus-5-6 --json <projectId|path> "<message>"`; read it with `thread show`.
   Editing server, contracts or board-core source restarts the dev server and cancels running turns;
   web-only edits do not.
 - Tests: `packages\board-core`: `vp test run --config ../../vite.config.ts --dir .`; `apps\server`:

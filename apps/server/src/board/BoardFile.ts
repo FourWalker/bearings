@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- A board import is staged in plain async code with node:fs, then renamed into place.
 import { BoardSettings, OrchestrationV2ThreadTranscript } from "@t3tools/contracts";
 import { type Board, BoardStore } from "@t3tools/board-core";
 import * as Schema from "effect/Schema";

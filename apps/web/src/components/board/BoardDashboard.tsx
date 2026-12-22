@@ -5,7 +5,7 @@ import type {
   BoardView,
   EnvironmentId,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { PinIcon, RefreshCwIcon } from "lucide-react";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 
@@ -16,7 +16,7 @@ import { cn } from "~/lib/utils";
 import { boardEnvironment } from "~/state/board";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 
 import { type BoardIndex, type BoardPanel, type BoardTaskTab, subtreeOf } from "./board.logic";
 import { BoardBriefingCard } from "./BoardBriefingCard";
@@ -30,9 +30,10 @@ import {
   sinceChips,
 } from "./boardDashboard.logic";
 import { attentionDot, BoardDotMark, BoardStar, type BoardNoteActions } from "./BoardNotes";
+import type { MessageResolver } from "~/i18n/messages";
 
 const iso = (ms: number) => new Date(ms).toISOString();
-const when = (ms: number) => formatRelativeTimeLabel(iso(ms));
+const when = (ms: number, m: MessageResolver) => formatRelativeTimeLabel(iso(ms), m);
 
 const subscribeVisible = (notify: () => void) => {
   document.addEventListener("visibilitychange", notify);
@@ -73,6 +74,7 @@ export function BoardDashboard(props: {
   /** Opens Dev Notes on a note's id, or `new`. */
   readonly onOpenNotes: (value: string) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { board, index } = props;
   const seen = usePageVisible();
@@ -177,7 +179,7 @@ export function BoardDashboard(props: {
       title={gt`Since you were last here`}
       actions={
         <span className={cn(NOTE, PLAIN)}>
-          {data.since.first ? gt`the last 24 hours` : when(data.since.at)}
+          {data.since.first ? gt`the last 24 hours` : when(data.since.at, m)}
           {" · "}
           {gt`live board and git data, no model`}
         </span>
@@ -232,7 +234,7 @@ export function BoardDashboard(props: {
                 <>
                   {work.lastAction.text}{" "}
                   <span className={NOTE}>
-                    · {work.lastAction.workspaceLabel} · {when(work.lastAction.at)}
+                    · {work.lastAction.workspaceLabel} · {when(work.lastAction.at, m)}
                   </span>
                 </>
               )}
@@ -353,7 +355,7 @@ export function BoardDashboard(props: {
                 <div className="grid min-w-0">
                   <span className="truncate font-medium text-sm">{feature.title}</span>
                   <span className={NOTE}>
-                    {when(feature.lastActionAt)}
+                    {when(feature.lastActionAt, m)}
                     {working ? ` · ${gt`working`}` : ""}
                   </span>
                 </div>
@@ -442,7 +444,7 @@ export function BoardDashboard(props: {
               ? gt`Checking…`
               : data.branchesCheckedAt === null
                 ? gt`From the last checkpoints`
-                : gt`Checked ${{ when: when(data.branchesCheckedAt) }}`}
+                : gt`Checked ${{ when: when(data.branchesCheckedAt, m) }}`}
           </span>
           <Button
             size="xs"
@@ -550,7 +552,7 @@ export function BoardDashboard(props: {
       ) : (
         <div>
           {data.attention.map((row) => {
-            const where = [pathLine(row.path), when(row.at)].filter(Boolean).join(" · ");
+            const where = [pathLine(row.path), when(row.at, m)].filter(Boolean).join(" · ");
             const next = stepLine(row.next);
             if (row.kind === "decision")
               return attentionRow({
@@ -569,7 +571,7 @@ export function BoardDashboard(props: {
                   row.decision?.raisedFrom && row.decision.raisedFrom.id !== row.taskId
                     ? gt`raised in ${{ task: row.decision.raisedFrom.title }}`
                     : null,
-                  when(row.at),
+                  when(row.at, m),
                 ]
                   .filter(Boolean)
                   .join(" · "),
@@ -615,7 +617,7 @@ export function BoardDashboard(props: {
               text: task?.title ?? (chat.title || gt`New chat`),
               detail: [
                 task !== null && chat.title ? chat.title : null,
-                seenAt.kind === "finished" ? when(seenAt.at) : null,
+                seenAt.kind === "finished" ? when(seenAt.at, m) : null,
               ]
                 .filter(Boolean)
                 .join(" · "),
@@ -739,7 +741,7 @@ export function BoardDashboard(props: {
                   <span className={cn(NOTE, "truncate")}>
                     {task === undefined ? gt`Standalone` : <>→ {taskLink(task.id, task.title)}</>}
                     {" · "}
-                    {when(chat.updatedAt)}
+                    {when(chat.updatedAt, m)}
                   </span>
                 </div>
               </div>
@@ -790,7 +792,7 @@ export function BoardDashboard(props: {
                     <Tone tone={status.tone}>
                       {lead} · {tail}
                     </Tone>
-                    <span className={NOTE}>{when(row.at)}</span>
+                    <span className={NOTE}>{when(row.at, m)}</span>
                   </div>
                 </div>
               </div>
