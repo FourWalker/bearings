@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The test builds its board fixtures on the real filesystem.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -10,7 +11,7 @@ import { readDashboard } from "./dashboard.ts";
 import { editTask } from "./edit.ts";
 import { closeGoal, loadGoal, saveGoal } from "./goal.ts";
 import { type BoardGit, noGit } from "./io.ts";
-import { nodeIO } from "./nodeIO.ts";
+import { nodeGit, nodeIO } from "./nodeIO.ts";
 import { nextStep, tickStep } from "./plan.ts";
 import { t3OnDemandRule } from "./protocol.ts";
 import { BoardStore } from "./store.ts";
@@ -1562,6 +1563,151 @@ describe("BoardChat", () => {
     expect((await exec.goalTool({ action: "finish", goalId: "g-ship" })).text).toBe(
       "Goal g-ship is already finished.",
     );
+  });
+
+  it("coordinates a module on real worktrees: brings finished work in, then ships it once", async () => {
+    const git = (dir: string, ...args: string[]) =>
+      NodeChildProcess.execFileSync(
+        "git",
+        ["-C", dir, "-c", "user.name=T", "-c", "user.email=t@example.com", ...args],
+        { encoding: "utf8", stdio: "pipe" },
+      );
+    const write = (dir: string, file: string, text: string) =>
+      NodeFSP.writeFile(NodePath.join(dir, file), text);
+    const tree = (name: string) => `${ws}-worktrees/${name}`;
+    git(ws, "init", "-q", "-b", "main");
+    await write(ws, "shared.ts", "one\n2\n3\n4\n5\n6\nseven\n");
+    git(ws, "add", ".");
+    git(ws, "commit", "-qm", "init");
+    for (const name of ["alpha", "beta", "whole"])
+      git(ws, "worktree", "add", "-q", "-b", `t3/${name}`, tree(name));
+
+    const store = await seedBoard({ merge: { mode: "request", target: "main" } });
+    const open = async (sessionId: string, cwd: string) => {
+      const chat = new BoardChat(store, nodeGit);
+      const source = { kind: "t3-thread", threadId: sessionId, provider: "codex" } as const;
+      await chat.open({ sessionId, cwd, projectRoot: ws, source });
+      await chat.turnStart("Carry on");
+      return chat;
+    };
+    const seed = await openChat(store, "seed", ws);
+    await seed.createTask({ title: "Billing", topLevel: true });
+    await seed.createTask({ title: "Refunds", parentId: "billing" });
+    for (const title of ["Alpha", "Beta", "Gamma"])
+      await seed.createTask({ title, parentId: "refunds", createAnyway: true });
+
+    const whole = await open("t-whole", tree("whole"));
+    const coordinate = async (args: Record<string, unknown>) =>
+      (await whole.runTool("board_coordinate", args))?.text ?? "";
+    expect(await coordinate({ action: "start", taskId: "refunds" })).toContain("## Coordinator");
+
+    for (const [name, line] of [
+      ["alpha", "one"],
+      ["beta", "seven"],
+    ] as const) {
+      const chat = await open(`t-${name}`, tree(name));
+      await chat.linkTask({ taskId: name });
+      // Its thread is told who merges and ships, in place of the merge mode.
+      expect(chat.context).toContain('Integration: thread t-whole coordinates "Refunds"');
+      expect(chat.context).not.toContain("Merging:");
+      const shared = await NodeFSP.readFile(`${tree(name)}/shared.ts`, "utf8");
+      await write(tree(name), "shared.ts", shared.replace(line, name));
+      git(tree(name), "commit", "-qam", name);
+      await chat.filesChanged(["shared.ts"]);
+      await chat.recordCheck({ id: name, command: "npm test", exitCode: 0, at: 1 });
+      await chat.updateTask({ status: "done" });
+    }
+    const apart = await coordinate({ action: "status" });
+    expect(apart).toMatch(/merge in this order[^]*- alpha [^]*same files as beta[^]*- beta /);
+    expect(apart).toContain("Open, no thread has it (delegate_task):\n- gamma");
+    expect(await coordinate({ action: "ship" })).toMatch(/^Not ready[^]*alpha [^]*beta [^]*gamma /);
+
+    const merge = (name: string) =>
+      git(tree("whole"), "merge", "-q", "--no-ff", "-m", name, `t3/${name}`);
+    merge("alpha");
+    // Done in another worktree, whose files have other paths, and still known to be in this one.
+    expect(await coordinate({ action: "status" })).toContain("In: alpha");
+    merge("beta");
+    // Both changed the same file: each one's own check no longer speaks for the merged result.
+    expect(await coordinate({ action: "status" })).toMatch(
+      /not shown to hold here:\n- alpha [^]*\n- beta /,
+    );
+    for (const taskId of ["alpha", "beta"])
+      await whole.runTool("board_update", { taskId, review: { ok: true, note: "Both hold." } });
+
+    const ship = { action: "ship", leaveOut: ["gamma"] };
+    // A check another thread ran on the module says nothing about this branch.
+    const other = await open("t-other", tree("alpha"));
+    await other.linkTask({ taskId: "refunds" });
+    // After any commit this test makes.
+    const later = 4_000_000_000_000;
+    await other.recordCheck({ id: "o", command: "npm test", exitCode: 0, at: later });
+    expect(await coordinate(ship)).toBe(
+      'Not ready to ship "Refunds":\n- No check has run on this branch since its last commit: run the full checks as one single command so the result is recorded.',
+    );
+    await whole.recordCheck({ id: "w", command: "npm test", exitCode: 0, at: later });
+    expect(await coordinate({ action: "ship" })).toMatch(/^Not ready[^]*gamma /);
+    expect(await coordinate(ship)).toMatch(/^Ready to ship "Refunds"[^]*Left out: gamma/);
+    expect(await coordinate(ship)).toMatch(/^Ready to ship/);
+    await whole.turnStart("yes");
+    // The yes was for the commits shown, not for one made after it.
+    git(tree("whole"), "commit", "-q", "--allow-empty", "-m", "more", "--date", "now");
+    await whole.recordCheck({ id: "w2", command: "npm test", exitCode: 0, at: later });
+    for (const taskId of ["alpha", "beta"])
+      await whole.runTool("board_update", { taskId, review: { ok: true, note: "Both hold." } });
+    expect(await coordinate(ship)).toMatch(/^Ready to ship/);
+    await whole.turnStart("yes");
+    expect(await coordinate(ship)).toMatch(/^The person agreed[^]*open ONE merge request/);
+  });
+
+  it("keeps one coordinator per item, sends open tasks to their threads, and lets the role go", async () => {
+    const store = await seedBoard();
+    const seed = await openChat(store, "seed", ws);
+    await seed.createTask({ title: "Billing", topLevel: true });
+    await seed.createTask({ title: "Refunds", parentId: "billing" });
+    for (const title of ["Alpha", "Beta", "Gamma"])
+      await seed.createTask({ title, parentId: "refunds", createAnyway: true });
+    const alpha = await openChat(store, "t1", ws);
+    await alpha.turnStart("Build alpha");
+    await alpha.linkTask({ taskId: "alpha" });
+    await alpha.setLive(false);
+    const beta = await openChat(store, "t2", ws);
+    await beta.linkTask({ taskId: "beta" });
+    await beta.turnStart("Build beta");
+
+    const first = await openChat(store, "t3", ws);
+    await first.turnStart("Coordinate refunds");
+    // A task's id means the item that holds it.
+    const started = (await first.coordinateTool({ action: "start", taskId: "alpha" })).text;
+    expect(started).toContain('now coordinates "Refunds"');
+    expect(started).toMatch(/leave them to their threads\):\n- beta [^]*thread t2/);
+    expect(started).toMatch(/t3_thread_send\):\n- alpha [^]*thread t1 "Build alpha"/);
+    expect(started).toMatch(/delegate_task\):\n- gamma /);
+    const coordinator = async () =>
+      (await readBoardView(store, "nefx", store.clock.now()))?.tasks.find((t) => t.id === "refunds")
+        ?.coordinator;
+    expect(await coordinator()).toBe("t3");
+
+    // Not a second one, on the item or around it, while the first is at work.
+    const second = await openChat(store, "t4", ws);
+    for (const taskId of ["refunds", "billing"])
+      expect((await second.coordinateTool({ action: "start", taskId })).text).toContain(
+        'thread t3 "Coordinate refunds" already coordinates "Refunds"',
+      );
+    await first.setLive(false);
+    expect((await second.coordinateTool({ action: "start", taskId: "refunds" })).text).toContain(
+      "took over from thread t3",
+    );
+    expect((await first.coordinateTool({ action: "ship" })).text).toContain("coordinates nothing");
+
+    // Moving to another task gives the role up, and so does the person's Stop.
+    expect((await second.linkTask({ taskId: "gamma" })).text).toContain("no longer coordinates");
+    expect(await coordinator()).toBeNull();
+    await first.coordinateTool({ action: "start", taskId: "refunds" });
+    await editTask(store, "nefx", "refunds", { op: "stopCoordinating" }, { by: "t3-app" });
+    expect(await coordinator()).toBeNull();
+    await first.turnStart("Go on");
+    expect(first.rules).not.toContain("## Coordinator");
   });
 
   it("lets the board's Assistant find and read, and write only after the person's yes", async () => {

@@ -63,6 +63,14 @@ import {
   scopeTasks,
 } from "./goal.ts";
 import {
+  type Piece,
+  coordinatorLedger,
+  piecesUnder,
+  reposOf,
+  shipProblems,
+  shipSummary,
+} from "./coordinate.ts";
+import {
   nextStep,
   objectiveLine,
   planPhases,
@@ -74,6 +82,7 @@ import {
   resumeHint,
   type T3OnDemandRule,
   t3AssistantRules,
+  t3CoordinatorRules,
   t3GoalRules,
   t3GoalWorkerRules,
   t3OnDemandRule,
@@ -87,11 +96,12 @@ import {
   findBoard,
   levelOf,
   mergeOf,
+  readAll,
 } from "./store.ts";
 import { BOARD_TOOL_NAMES } from "./tools.ts";
 import { findOnBoard, namedTask, queryWords, type SearchHit, wholeWord } from "./search.ts";
 import { type DoneCheck, doneEvidence, evidenceLine, verifyDone } from "./verify.ts";
-import { checksForTask } from "./view.ts";
+import { checksForTask, liveOf } from "./view.ts";
 import {
   base,
   clip,
@@ -675,7 +685,7 @@ export class BoardChat {
     if (!taskId || !this.board) return;
     const task = await this.loadTask(taskId);
     if (!task || task.checks?.some((previous) => previous.id === check.id)) return;
-    task.checks = [check, ...(task.checks ?? [])].slice(0, 20);
+    task.checks = [{ ...check, by: this.sess?.sessionId }, ...(task.checks ?? [])].slice(0, 20);
     await this.saveTask(task);
   }
 
@@ -731,7 +741,10 @@ export class BoardChat {
    * Whether a finished task can be relied on from this workspace. Cached briefly for every chat in
    * the same folder, as it runs git: a thread's link and its first turn each ask.
    */
-  async doneCheck(t: Task): Promise<DoneCheck> {
+  async doneCheck(
+    t: Task,
+    known?: ReadonlyArray<{ readonly repo: string; readonly name: string }>,
+  ): Promise<DoneCheck> {
     const key = `${this.boardId}/${t.id}@${this.sess?.cwd ?? ""}`;
     const cached = doneChecks.get(key);
     if (cached && cached.evidenceAt === t.doneEvidence?.at && this.now() - cached.at < 60_000)
@@ -742,7 +755,8 @@ export class BoardChat {
       this.git,
       t,
       async (name, recorded) =>
-        (await (repos ??= this.repoNamesHere(t))).find((r) => r.name === name)?.repo ?? recorded,
+        (known ?? (await (repos ??= this.repoNamesHere(t)))).find((r) => r.name === name)?.repo ??
+        recorded,
     );
     if (doneChecks.size > 500) doneChecks.clear();
     doneChecks.set(key, { at: this.now(), evidenceAt: t.doneEvidence?.at, check });
@@ -928,7 +942,7 @@ export class BoardChat {
         `Ownership: "${holder.title}" is ${o.state === "soft" ? "soft-released by" : "owned by"} workspace ${o.label}${here ? " (this one)" : ""}.${!here && o.state === "owned" ? (this.hasOverride(t) ? ` This ${who} works here by a one-time override the person gave — coordinate branches with that copy.` : ` This ${who} must not change it unless the person agrees to an override.`) : ""}${here && o.state === "soft" ? " Reclaim it (board_release reclaim) before continuing here, or let another workspace take over." : ""}`,
       );
     }
-    const merging = mergeLine(this.board, [t, ...anc]);
+    const merging = this.shippingLine([t, ...anc]);
     if (merging) lines.push(merging);
     const build = buildLine(this.board, t);
     if (build) lines.push(build);
@@ -1104,6 +1118,10 @@ Before creating any task, ask the person ONE question: create a new board (ask f
     }
     if (s.taskId) {
       const t = await this.loadTask(s.taskId);
+      if (t && this.coordinates(t)) {
+        this.context = `${head}\nThis ${chat} coordinates the item below.\n\n${await this.ledgerOf(t)}\n\n${await this.resumeSummary(t)}`;
+        return;
+      }
       if (t) {
         const linked = `${head}\nThis ${chat} is linked to a task. Continue from the plan and the latest handoff below without asking the person to re-explain them.`;
         this.context = `${linked}\n\n${await this.resumeSummary(t)}`;
@@ -1216,15 +1234,18 @@ ${this.related}`
       anc.length > 0 && `Under: ${anc.map((a) => a.title).join(" › ")}`,
       await this.phaseLineOf(t, anc),
       owner && `Owner: workspace ${owner.label}${owner.state === "soft" ? " (soft-released)" : ""}`,
-      mergeLine(this.board, [t, ...anc]),
+      this.shippingLine([t, ...anc]),
       buildLine(this.board, t),
-      next
-        ? `Next action: ${next.id} – ${next.text} (step ${progress.done + 1} of ${progress.total}). The plan's checklist is authoritative if the handoff below disagrees.`
-        : plan
-          ? "Next action: every plan step is done; confirm with the person what's left."
-          : !(await this.myGoal()) &&
-            !(await this.myWork()) &&
-            "No plan yet: write one with board_plan before starting multi-step work.",
+      // A coordinator's next action is its ledger's, not a step of the item's own plan.
+      this.coordinates(t)
+        ? false
+        : next
+          ? `Next action: ${next.id} – ${next.text} (step ${progress.done + 1} of ${progress.total}). The plan's checklist is authoritative if the handoff below disagrees.`
+          : plan
+            ? "Next action: every plan step is done; confirm with the person what's left."
+            : !(await this.myGoal()) &&
+              !(await this.myWork()) &&
+              "No plan yet: write one with board_plan before starting multi-step work.",
       delegated.length > 0 &&
         `Completed delegated steps:\n${delegated.map((step) => `- ${step.id} – ${step.text} (task ${step.childId})`).join("\n")}`,
       blockers.length > 0 && `Open blockers:\n${blockers.slice(0, 5).join("\n")}`,
@@ -1289,6 +1310,10 @@ ${this.related}`
       return;
     }
     if (t) instructions = instructionsBlock(await chainsOf([t]));
+    if (t && this.coordinates(t) && this.context) {
+      this.rules = `${t3CoordinatorRules()}${extras()}`;
+      return;
+    }
     this.rules = this.context
       ? `${t3Rules({ linked: !!t, boardMode: this.boardModeOn, planning: !!t && levelOf(t) <= 2 })}${this.boardModeOn ? extras() : ""}`
       : "";
@@ -1825,6 +1850,285 @@ ${this.related}`
     return reply(`Unknown action "${action}".`);
   }
 
+  /** Whether this thread is the one that integrates and ships `item`. */
+  private coordinates(item: Task): boolean {
+    return (
+      levelOf(item) < 3 &&
+      this.sess?.taskId === item.id &&
+      item.coordinator?.sessionId === this.sess.sessionId
+    );
+  }
+
+  /** How the task's finished work ships: through its item's coordinator when it has one. */
+  private shippingLine(chain: ReadonlyArray<Task>): string {
+    const item = chain.find((x) => x.coordinator && levelOf(x) < 3);
+    if (!item?.coordinator || item.coordinator.sessionId === this.sess?.sessionId)
+      return mergeLine(this.board, chain);
+    return `Integration: thread ${item.coordinator.sessionId} coordinates "${item.title}": it merges its tasks' branches and ships them as one. Commit your work on the branch you are on, record its checks and mark the task done. Don't merge it, push to the target or open a merge request yourself.`;
+  }
+
+  /** Every task under `item` and where it stands in this checkout, finished ones first, oldest first. */
+  private async piecesOf(item: Task): Promise<Piece[]> {
+    const all = await this.listTasks();
+    const [sessions, goals, repos] = await Promise.all([
+      this.store.listSessions(this.boardId),
+      listGoals(this.store, this.boardId),
+      this.repoNamesHere(item),
+    ]);
+    const here = await Promise.all(
+      repos.map(async ({ repo, name }) => ({
+        repo,
+        name,
+        head: (await this.git.commit?.(repo, "HEAD")) ?? null,
+      })),
+    );
+    // A thread that only filed a task has done nothing on it: the task is still anyone's.
+    const threads = sessions
+      .filter((x) => !x.supersededBy && !x.autoLinked && x.sessionId !== this.sess?.sessionId)
+      .toSorted((a, b) => b.updatedAt - a.updatedAt);
+    const running = goals.filter((goal) => goal.status === "running");
+    const finishedAt = (t: Task) => t.doneEvidence?.at ?? t.doneAt ?? 0;
+    const tasks = piecesUnder(all, item.id);
+    const ordered = [
+      ...tasks.filter((t) => t.status === "done").toSorted((a, b) => finishedAt(a) - finishedAt(b)),
+      ...tasks.filter((t) => t.status !== "done"),
+    ];
+    return readAll(ordered, (t) =>
+      t.status === "done"
+        ? this.finishedPiece(t, here)
+        : this.openPiece(
+            t,
+            all,
+            threads.filter((x) => x.taskId === t.id),
+            running.find((goal) => goal.groups.some((group) => group.taskIds.includes(t.id))),
+          ),
+    );
+  }
+
+  private async finishedPiece(
+    task: Task,
+    here: ReadonlyArray<{
+      readonly repo: string;
+      readonly name: string;
+      readonly head: string | null;
+    }>,
+  ): Promise<Piece> {
+    const evidence = task.doneEvidence;
+    const review = evidence?.review;
+    const copyOf = (name: string) => here.find((r) => r.name === name);
+    // Read and found to hold at the very commit checked out here: nothing later can have undone it.
+    if (
+      review?.ok &&
+      review.repos.length > 0 &&
+      review.repos.every((r) => copyOf(r.name)?.head === r.head)
+    )
+      return { task, state: "in", text: "" };
+    const repos = reposOf(task);
+    if (!evidence || repos.length === 0)
+      return { task, state: "verify", text: "no commit recorded for it" };
+    const absent = repos.find((r) => !copyOf(r.name));
+    if (absent)
+      return {
+        task,
+        state: "elsewhere",
+        text: `${absent.name} ${absent.branch} @ ${absent.head}`,
+      };
+    const check = await this.doneCheck(task, here);
+    if (check.state === "verified") return { task, state: "in", text: "" };
+    const at = repos.map((r) => `${r.name} ${r.branch} @ ${r.head}`).join(", ");
+    const doubt =
+      review && !review.ok
+        ? `a review found it does not hold: ${review.note}`
+        : evidence.check?.exitCode === 0
+          ? ""
+          : "no passing check recorded";
+    if (repos.some((r) => r.dirty > 0) && !review) return { task, state: "uncommitted", text: at };
+    const held = await Promise.all(
+      check.state === "unverified"
+        ? repos.map((r) => this.git.contains?.(copyOf(r.name)?.repo ?? r.repo, r.head, "HEAD"))
+        : [check.state !== "not-merged"],
+    );
+    if (held.some((has) => has !== true))
+      return { task, state: "merge", text: [at, doubt].filter(Boolean).join(" · ") };
+    return { task, state: "verify", text: doubt || `its files changed since ${at}` };
+  }
+
+  private async openPiece(
+    task: Task,
+    all: ReadonlyArray<Task>,
+    threads: ReadonlyArray<Session>,
+    goal: Goal | undefined,
+  ): Promise<Piece> {
+    const named = (x: Session) =>
+      `thread ${x.sessionId}${x.title ? ` "${clip(x.title, 60)}"` : ""}`;
+    const busy = threads.find((x) => liveOf(x, this.now()) === "working");
+    if (busy) return { task, state: "working", text: named(busy) };
+    if (goal) return { task, state: "working", text: `Goal ${goal.id} is running it` };
+    const waits = [
+      ...(task.status === "paused" ? ["paused by the person"] : []),
+      ...(task.links ?? [])
+        .filter((link) => link.type === "blocked_by")
+        .filter((link) => all.some((other) => other.id === link.to && other.status !== "done"))
+        .map((link) => `blocked by ${link.to}`),
+      ...holdingDecisions(task, all)
+        .filter((decision) => decisionType(decision) === "blocker")
+        .map((decision) => `open blocker ${decision.id} "${clip(decision.title, 80)}"`),
+    ];
+    if (waits.length > 0) return { task, state: "held", text: waits.join("; ") };
+    const step = nextStep(await this.readPlan(task.id));
+    const next = step ? `next: ${step.id} – ${clip(step.text, 100)}` : "";
+    const thread = threads.find((x) => x.source?.kind === "t3-thread");
+    return thread
+      ? { task, state: "send", text: [named(thread), next].filter(Boolean).join(" · ") }
+      : { task, state: "start", text: next };
+  }
+
+  /** The repos the pieces' work is in, as checked out here; every repo of the item when unknown. */
+  private async integrationRepos(
+    item: Task,
+    pieces: ReadonlyArray<Piece>,
+  ): Promise<ReadonlyArray<RepoState>> {
+    const repos = await this.reposFor(item);
+    const used = new Set(pieces.flatMap(({ task }) => reposOf(task).map(({ name }) => name)));
+    const touched = repos.filter((r) => used.has(r.name));
+    return touched.length > 0 ? touched : repos;
+  }
+
+  private async ledgerOf(item: Task): Promise<string> {
+    const pieces = await this.piecesOf(item);
+    const [repos, parents] = await Promise.all([
+      this.integrationRepos(item, pieces),
+      this.store.ancestorsOf(this.boardId, item),
+    ]);
+    return coordinatorLedger({
+      item,
+      pieces,
+      repos,
+      merge: mergeOf(this.board, [item, ...parents]),
+    });
+  }
+
+  async coordinateTool(a: Record<string, unknown>): Promise<BoardReply> {
+    const s = this.sess;
+    if (!s || this.ignored) return reply("The board is not available in this folder.");
+    if (!this.board) return reply(await this.unassignedHelp());
+    const action = str(a.action);
+    if (action === "start") return this.startCoordinating(s, str(a.taskId) || (s.taskId ?? ""));
+
+    const item = s.taskId ? await this.loadTask(s.taskId) : null;
+    if (!item || !this.coordinates(item))
+      return reply(
+        'This thread coordinates nothing. When the person asks for it, call board_coordinate {action: "start", taskId} with a feature or module.',
+      );
+
+    if (action === "stop") {
+      delete item.coordinator;
+      await this.saveTask(item);
+      await this.rebuildContext();
+      return reply(
+        `This thread no longer coordinates "${item.title}". Its tasks ship on their own again, by the item's merge mode.`,
+      );
+    }
+
+    const all = await this.listTasks();
+    // A merge made a moment ago must count: the cached checks are from before it.
+    for (const task of piecesUnder(all, item.id)) this.forgetDoneCheck(task);
+    if (action === "status") {
+      await this.rebuildContext();
+      return reply(await this.ledgerOf(item));
+    }
+    if (action !== "ship") return reply(`Unknown action "${action}".`);
+
+    const leaveOut = (Array.isArray(a.leaveOut) ? a.leaveOut.map(String) : []).toSorted();
+    const pieces = await this.piecesOf(item);
+    const repos = await this.integrationRepos(item, pieces);
+    const chain = [item, ...(await this.store.ancestorsOf(this.boardId, item))];
+    const merge = mergeOf(this.board, chain);
+    const held = this.heldFromDone(item, all);
+    const problems = [
+      ...shipProblems({ item, pieces, leaveOut, repos, merge }),
+      ...(held ? [held] : []),
+    ];
+    if (problems.length > 0)
+      return reply(
+        `Not ready to ship "${item.title}":\n${problems.map((p) => `- ${p}`).join("\n")}`,
+      );
+
+    const from = repos.map((r) => `${r.name} ${r.branch} @ ${r.head}`).join(", ");
+    const each = repos.length > 1 ? " in each repository" : "";
+    const how = !merge
+      ? "No merge mode is set on the board: the person says which branch it goes to, and whether through a merge request."
+      : merge.mode === "request"
+        ? `It goes to ${merge.target} through one merge request${each}.`
+        : `It is merged directly into ${merge.target}.`;
+    const summary = shipSummary(pieces, leaveOut);
+    // The yes is for these commits: more work merged after it needs another.
+    const yes = await this.confirmedByPerson("board_coordinate", {
+      ship: item.id,
+      leaveOut,
+      heads: repos.map((r) => r.head),
+    });
+    if (!yes)
+      return reply(
+        `Ready to ship "${item.title}" from ${from}. ${how}\n${summary}\nNothing is pushed or merged yet. Tell the person what it holds and where it goes, and ask. ${askFirst("board_coordinate")}`,
+      );
+    const act = !merge
+      ? "Push it where the person said."
+      : merge.mode === "request"
+        ? `Push this branch, open ONE merge request${each} with what it holds as its text, and record its link with board_update {mergeRequest: "<link>"}.`
+        : `Merge this branch into ${merge.target} and push it.`;
+    return reply(
+      `The person agreed to ship "${item.title}" from ${from}. ${how} ${act}\n${summary}\nOnce it has landed${leaveOut.length > 0 ? ", keep the item open for what was left out" : ', call board_update {status: "done"}'}.`,
+      `Board: shipping ${item.title}`,
+    );
+  }
+
+  private async startCoordinating(s: Session, id: string): Promise<BoardReply> {
+    if ((await this.myGoal()) || (await this.myWork()))
+      return reply("This thread runs a Goal: coordinate from another thread, or pause it first.");
+    const asked = id ? await this.lookupTask(id) : null;
+    const item =
+      asked && levelOf(asked) === 3 && asked.parentId ? await this.loadTask(asked.parentId) : asked;
+    if (!item || levelOf(item) === 3)
+      return reply("Name the feature or module to coordinate in taskId; board_find lists them.");
+    const all = await this.listTasks();
+    if (piecesUnder(all, item.id).length === 0)
+      return reply(
+        `"${item.title}" has no tasks to bring together. Take it with board_link instead, or split it into tasks first.`,
+      );
+    // One coordinator for any task: not one here and another above or below.
+    const above = (t: Task): string[] => {
+      const up = all.find((x) => x.id === t.parentId);
+      return up ? [up.id, ...above(up)] : [];
+    };
+    const near = all.filter(
+      (t) => t.id === item.id || above(item).includes(t.id) || above(t).includes(item.id),
+    );
+    let from = "";
+    for (const t of near) {
+      const holder = t.coordinator?.sessionId;
+      if (!holder || holder === s.sessionId) continue;
+      const other = await this.store.readSession(this.boardId, holder);
+      if (t.id !== item.id || (other && liveOf(other, this.now()) === "working"))
+        return reply(
+          `Not started: thread ${holder}${other?.title ? ` "${clip(other.title, 60)}"` : ""} already coordinates "${t.title}". Carry on in that thread, or have the person stop it on the item's Coordinator card first.`,
+        );
+      from = ` It took over from thread ${holder}, which is idle.`;
+    }
+    if (s.taskId !== item.id || s.autoLinked) {
+      const linked = await this.linkTask({ taskId: item.id });
+      if (!linked.text.startsWith("Linked")) return linked;
+    }
+    const fresh = (await this.loadTask(item.id)) ?? item;
+    fresh.coordinator = { sessionId: s.sessionId, since: this.now() };
+    await this.saveTask(fresh);
+    await this.rebuildContext();
+    return reply(
+      `This thread now coordinates "${item.title}".${from}\n\n${this.context}\n\n${this.rules}`,
+      `Board: coordinating ${item.title}`,
+    );
+  }
+
   /** The thread lost its history (compaction): nothing it was told can be assumed any more. */
   forgetSeen(): void {
     this.contextSeen = "";
@@ -1981,6 +2285,9 @@ ${this.related}`
     }
     this.reported = true;
     if (a.description && !t.description) t.description = str(a.description);
+    const left = s.taskId && s.taskId !== t.id ? await this.loadTask(s.taskId) : null;
+    if (left && this.coordinates(left))
+      ownerNote = `${ownerNote} It no longer coordinates "${left.title}".`.trim();
     this.sess = await setSessionTask(
       this.store,
       this.boardId,
@@ -3164,6 +3471,8 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
         return this.findTasks(args);
       case "board_goal":
         return this.goalTool(args);
+      case "board_coordinate":
+        return this.coordinateTool(args);
       case "board_promote":
         return this.promoteTask(args);
       case "board_checkpoint":

@@ -231,20 +231,29 @@ it.effect("records a thread's turns, answers and changed files on its board task
           command: "npm run lint",
           exitCode: 2,
           at: DateTime.toEpochMillis(completedAt),
+          by: threadId,
         },
         {
           id: "check:logged",
           command: "npm test",
           exitCode: 0,
           at: DateTime.toEpochMillis(completedAt),
+          by: threadId,
         },
         {
           id: "check:pwsh",
           command: "npm test",
           exitCode: 0,
           at: DateTime.toEpochMillis(completedAt),
+          by: threadId,
         },
-        { id: "check:1", command: "vp test", exitCode: 1, at: DateTime.toEpochMillis(completedAt) },
+        {
+          id: "check:1",
+          command: "vp test",
+          exitCode: 1,
+          at: DateTime.toEpochMillis(completedAt),
+          by: threadId,
+        },
       ]);
 
       yield* reactor.handle(run("completed"));

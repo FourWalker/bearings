@@ -1,6 +1,6 @@
 # Handoff: Project Board next features
 
-State (2026-12-10). One living file: rewrite in place, never append.
+State (2026-12-23). One living file: rewrite in place, never append.
 
 **Objective.** Finish the features in [NEXT-FEATURES.md](NEXT-FEATURES.md) so the owner has a usable
 release for NEFX work. Read that brief and [PROGRESS.md](PROGRESS.md) first.
@@ -198,6 +198,16 @@ the detail; update the board task after it.
   the last fetch). `board_update mergeRequest` records the request's link on the module. Threads
   get one "Merging:" line; it says how, not when. The feature overview no longer hides ticked
   must-dos and to-dos. Model-facing text changed, no eval run. Not built: a per-repo target.
+- **Coordinator of a feature or module** (seen in the web app against a dev server with the Replay
+  provider, 2026-12-23): one thread integrates what the tasks' threads finished and ships it once
+  (`board_coordinate`, `coordinate.ts`, the Coordinator card). Only who coordinates is stored
+  (`Task.coordinator`); where each task stands is read each time from done evidence, git and live
+  threads, so work done without the coordinator is never out of step. Ship refuses while a task is
+  neither in and verified nor left out by name, or no check ran in that thread since its last
+  commit; the person's yes covers the commits shown, not later ones. It starts in a worktree of its
+  own. Other threads under the item read an "Integration:" line in place of "Merging:". Finished
+  files are compared by their path in the repo (`filesIn` in `verify.ts`): before, work finished in
+  one worktree always read as changed from another. Model-facing text changed, no eval run.
 - **Slots: which build is where** (`ca954cae9b`, `f96f7d5a58`, `9f05339494`; seen on the Dev Board
   2026-11-28, set from the CLI and from Board settings): a board has slots (`Board.slots`: name, version, repo, commit, note, date). `setSlot`
   in `edit.ts` points one at a build and marks the finished tasks whose done commits are in that
@@ -272,6 +282,8 @@ wasteful moves are measured in [TOKEN-BENCHMARK.md](TOKEN-BENCHMARK.md) (script:
   a note) leaves Tack at home; the concept's pointing hand and pen-drawn bubble are not drawn;
   `board_show` from any agent, not only Tack, sends Tack to the note in walk mode (the intent
   carries no thread id); no instant matcher for "open X", no model picker, no allowlist.
+- Coordinator: untried with a real model. A thread it messages does not wake it when it finishes
+  (a delegated child does): the person tells it to go on, or it reads the status in its next turn.
 - Voice beyond the composer microphone. The native mobile app has no board at all. Other names cannot be listed or removed in the web board.
 
 **Not verified.** Model-behaviour evals: the repo has no `.env` with API keys, and `evals/` has no
@@ -284,6 +296,8 @@ Windows; new keys were taken from `vp run i18n:generate` output and added to all
 - Goal Mode replaces Dispatch, Batch and Orchestra; a Goal points at tasks and keeps no status copy.
 - A Goal is driven only by its thread. The Goals screen therefore starts that thread and talks to
   it, and never writes the Goal file the executor is also writing.
+- A coordinator is not a Goal: a Goal does open tasks in one thread, a coordinator brings together
+  work that separate threads did. A thread that runs a Goal can't take the role.
 - Delegation uses T3's `delegate_task`, which already wakes the parent: no new wake-up was built.
 - Auto mode settles decisions as "settled by the model"; a person's decision always wins.
 - The avatar's timing lives in CSS (`steps()`, run counts, `animationend`), not in timers or

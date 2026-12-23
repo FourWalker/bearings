@@ -12,7 +12,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { ArrowLeftIcon, GitBranchIcon, MessageSquarePlusIcon, XIcon } from "lucide-react";
 
 import { BoardPinToggle } from "./BoardPinBar";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { Badge } from "~/components/ui/badge";
@@ -37,6 +37,7 @@ import {
   LINK_GROUP_ORDER,
   ancestorsOf,
   chatsForView,
+  coordinatorsOf,
   dotOf,
   externalLinksOf,
   flagsOf,
@@ -101,6 +102,8 @@ export interface BoardTaskViewProps {
   readonly serviceName: (id: string) => string;
   readonly continueTargets: ReadonlyArray<BoardContinueTarget>;
   readonly onContinue: (target: BoardContinueTarget) => void;
+  /** Opens a draft that makes its thread the item's coordinator. */
+  readonly onCoordinate: (target: BoardContinueTarget) => void;
   readonly onOpenThread: (chat: BoardChat) => void;
   readonly onClose: () => void;
   /** Re-reads the board after an edit. */
@@ -445,29 +448,41 @@ function ContinueButton(props: {
   readonly targets: ReadonlyArray<BoardContinueTarget>;
   readonly onContinue: (target: BoardContinueTarget) => void;
 }) {
+  return (
+    <TargetButton targets={props.targets} onPick={props.onContinue}>
+      <MessageSquarePlusIcon />
+      <T>Continue in new thread</T>
+    </TargetButton>
+  );
+}
+
+/** Starts something in one of the item's workspaces, asking which only when there is a choice. */
+function TargetButton({
+  variant = "default",
+  ...props
+}: {
+  readonly targets: ReadonlyArray<BoardContinueTarget>;
+  readonly onPick: (target: BoardContinueTarget) => void;
+  readonly variant?: "default" | "outline";
+  readonly children: ReactNode;
+}) {
   const gt = useGT();
   const [only, ...rest] = props.targets;
   if (only === undefined) return null;
-  const label = (
-    <>
-      <MessageSquarePlusIcon />
-      <T>Continue in new thread</T>
-    </>
-  );
   if (rest.length === 0 && !only.override)
     return (
-      <Button size="sm" onClick={() => props.onContinue(only)}>
-        {label}
+      <Button size="sm" variant={variant} onClick={() => props.onPick(only)}>
+        {props.children}
       </Button>
     );
   return (
     <Menu>
-      <MenuTrigger render={<Button size="sm" />}>{label}</MenuTrigger>
+      <MenuTrigger render={<Button size="sm" variant={variant} />}>{props.children}</MenuTrigger>
       <MenuPopup align="start">
         {props.targets.map((target) => (
           <MenuItem
             key={`${target.projectId}:${target.override ?? ""}`}
-            onClick={() => props.onContinue(target)}
+            onClick={() => props.onPick(target)}
           >
             {target.override === "once"
               ? gt`Continue once in ${{ workspace: target.label }}`
@@ -660,6 +675,7 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
             {gt`Threads (${{ count: chats.length }})`}
           </h3>
           <ContinueButton targets={props.continueTargets} onContinue={props.onContinue} />
+          <CoordinatorCard {...props} />
           {chats.length === 0 ? (
             <Muted>
               <T>No threads on this task yet.</T>
@@ -1821,6 +1837,7 @@ function SideColumn(
       ) : null}
       <BugsCard {...props} />
       <ServicesCard {...props} />
+      <CoordinatorCard {...props} />
       <MergeCard {...props} />
       <BuildCard {...props} />
       {props.detail !== null && task.level < 3 ? (
@@ -1999,6 +2016,59 @@ function BuildCard(props: BoardTaskViewProps) {
           )}
         </Muted>
       ) : null}
+    </Card>
+  );
+}
+
+/** The one thread that merges what the item's tasks finish into a single branch and ships it. */
+function CoordinatorCard(props: BoardTaskViewProps) {
+  const gt = useGT();
+  const { index, task } = props;
+  const { canEdit, edit } = useBoardEdit();
+  const coordinators = coordinatorsOf(index, task);
+  if (coordinators.length > 0)
+    return (
+      <Card title={gt`Coordinator`}>
+        {coordinators.map(({ chat, item }) => (
+          <MiniChat
+            key={chat.sessionId}
+            chat={chat}
+            attention={index.attention.get(chat.sessionId)}
+            owner={item}
+            here={task}
+            onOpenThread={props.onOpenThread}
+            onOpenTask={props.actions.onOpenTask}
+          />
+        ))}
+        {canEdit && coordinators.some(({ item }) => item.id === task.id) ? (
+          <div>
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => void edit({ op: "stopCoordinating" })}
+            >
+              <T>Stop coordinating</T>
+            </Button>
+          </div>
+        ) : null}
+      </Card>
+    );
+  if (task.level === 3 || index.kidsOf(task.id).length === 0 || props.continueTargets.length === 0)
+    return null;
+  return (
+    <Card title={gt`Coordinator`}>
+      <Muted>
+        <T>
+          One thread brings together what the tasks here finish, checks it as a whole and ships it
+          once.
+        </T>
+      </Muted>
+      <div>
+        <TargetButton variant="outline" targets={props.continueTargets} onPick={props.onCoordinate}>
+          <MessageSquarePlusIcon />
+          <T>Coordinate in new thread</T>
+        </TargetButton>
+      </div>
     </Card>
   );
 }

@@ -995,6 +995,22 @@ export const goalStartPrompt = (
     `Start a Goal on the board over ${scope.join(", ")} in ${mode} mode: call board_goal {action: "start", scope: ${JSON.stringify(scope)}, mode: "${mode}"}, then work through it until it is finished.`,
     instructions,
   );
+/** Starts a feature's or module's coordinator; the thread is already on it when this is sent. */
+export const coordinatePrompt = (task: Pick<BoardTask, "id" | "title">) =>
+  `Coordinate "${task.title}": call board_coordinate {action: "start", taskId: "${task.id}"}, bring what its tasks have finished together on this branch and check it, then tell me where every open task stands. Don't ship yet.`;
+/**
+ * The coordinators that cover `task`: its own, one above it, or those below it. There is one for
+ * any task, so while the list isn't empty the item takes no other.
+ */
+export const coordinatorsOf = (
+  index: BoardIndex,
+  task: BoardTask,
+): ReadonlyArray<{ readonly chat: BoardChat; readonly item: BoardTask }> =>
+  [...ancestorsOf(index, task), ...subtreeOf(index, task)].flatMap((item) =>
+    item.chats
+      .filter((chat) => chat.sessionId === item.coordinator)
+      .map((chat) => ({ chat, item })),
+  );
 /** Opens the Goal's thread without starting the Goal, so the person can clarify things first. */
 export const goalDiscussPrompt = (
   scope: ReadonlyArray<string>,

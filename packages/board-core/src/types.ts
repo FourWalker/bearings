@@ -150,6 +150,8 @@ export interface CheckResult {
   command: string;
   exitCode: number;
   at: number;
+  /** The thread that ran it: threads on one item can be on different branches. */
+  by?: string | undefined;
 }
 
 /** What was on record when a task was finished; a task done without it is "done, unverified". */
@@ -323,6 +325,8 @@ export interface Task {
   foundIn?: string | undefined;
   /** Slots whose build holds this task's finished work, as of when each slot was last set. */
   inSlots?: string[] | undefined;
+  /** Features and modules: the thread linked here that integrates its tasks' work and ships it. */
+  coordinator?: { sessionId: string; since: number } | undefined;
 }
 
 export interface Service {

@@ -191,6 +191,8 @@ export const BoardTask = Schema.Struct({
     ),
   ),
   mergeRequest: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Features and modules: which of its `chats` integrates its tasks and ships it, by session id. */
+  coordinator: Schema.optional(Schema.NullOr(Schema.String)),
   /** Features and modules: their flow and phases in working order; absent from older servers. */
   flow: Schema.optional(BoardFlow),
   phases: Schema.optional(Schema.Array(BoardPhase)),
@@ -753,6 +755,8 @@ export const BoardTaskEdit = Schema.Union([
   Schema.Struct({ op: Schema.Literal("setMerge"), merge: Schema.NullOr(BoardMergeMode) }),
   /** The open merge request for a feature's or module's work; "" clears it. */
   Schema.Struct({ op: Schema.Literal("setMergeRequest"), url: Schema.String }),
+  /** Takes the coordinator role from the thread that has it; the thread stays linked. */
+  Schema.Struct({ op: Schema.Literal("stopCoordinating") }),
   Schema.Struct({ op: Schema.Literal("saveInstructions"), text: Schema.String }),
   Schema.Struct({ op: Schema.Literal("setFlow"), flow: BoardFlow }),
   Schema.Struct({

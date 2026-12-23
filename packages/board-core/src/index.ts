@@ -15,5 +15,6 @@ export * from "./view.ts";
 export * from "./edit.ts";
 export * from "./verify.ts";
 export * from "./goal.ts";
+export * from "./coordinate.ts";
 export * from "./search.ts";
 export { BoardChat, repoLine, slotLines, type BoardReply, type OpenChatInput } from "./chat.ts";

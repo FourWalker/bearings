@@ -142,6 +142,8 @@ export interface BoardViewTask {
     | null;
   /** A feature's or module's own open merge request. */
   readonly mergeRequest: string | null;
+  /** Features and modules: which of its `chats` integrates its tasks and ships it, by session id. */
+  readonly coordinator: string | null;
   /** Features and modules: their flow and phases, in the order they are worked. */
   readonly flow: Flow;
   readonly phases: ReadonlyArray<Phase>;
@@ -427,6 +429,7 @@ export async function readBoardView(
         doneNote: t.status === "done" ? (t.doneNote ?? null) : null,
         merge: mergeFor(t),
         mergeRequest: t.mergeRequest ?? null,
+        coordinator: t.coordinator?.sessionId ?? null,
         flow: flowOf(t),
         phases: t.phases ?? [],
         phaseId: t.phaseId ?? null,

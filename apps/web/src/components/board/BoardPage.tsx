@@ -70,6 +70,7 @@ import {
   BOARD_HOME_VIEW,
   boardPickupTargets,
   collisionsOf,
+  coordinatePrompt,
   indexBoard,
   goalsOf,
   noticesOf,
@@ -175,12 +176,15 @@ export function BoardPage() {
   const newThread = useNewThreadHandler();
   const linkThread = useAtomCommand(boardEnvironment.linkThread, { reportFailure: false });
   // A draft thread in the task's workspace, put on the task before its first turn so that turn
-  // carries the plan and handoff. Local, not a worktree: the board places a thread by its folder.
-  const continueTask = async (task: BoardTask, target: BoardContinueTarget) => {
+  // carries the plan and handoff.
+  const draftOn = async (
+    task: BoardTask,
+    target: BoardContinueTarget,
+    draft: { readonly envMode: "local" | "worktree"; readonly prompt: string },
+  ) => {
     if (environmentId === null || board === null) return;
     await newThread(scopeProjectRef(environmentId, target.projectId), {
-      envMode: "local",
-      prompt: gt`Continue this task from its handoff.`,
+      ...draft,
       prepareNewDraft: async (threadId) => {
         const result = await linkThread({
           environmentId,
@@ -202,6 +206,11 @@ export function BoardPage() {
       },
     });
   };
+  const continueTask = (task: BoardTask, target: BoardContinueTarget) =>
+    draftOn(task, target, { envMode: "local", prompt: gt`Continue this task from its handoff.` });
+  // A worktree: finished work is merged on a branch of its own, away from the person's checkout.
+  const coordinate = (task: BoardTask, target: BoardContinueTarget) =>
+    draftOn(task, target, { envMode: "worktree", prompt: coordinatePrompt(task) });
   // Where the Assistant's thread lives: a T3 project in one of the board's workspaces.
   const assistantProjectId =
     board?.workspaces.find((workspace) => workspace.projectId !== null)?.projectId ?? null;
@@ -253,6 +262,7 @@ export function BoardPage() {
         onChanged={view.refresh}
         onOpenThread={openThread}
         onContinue={(task, target) => void continueTask(task, target)}
+        onCoordinate={(task, target) => void coordinate(task, target)}
         assistantProjectId={assistantProjectId}
       />
     );
@@ -487,6 +497,7 @@ function BoardScreen(props: {
   readonly onChanged: () => void;
   readonly onOpenThread: (chat: BoardChat) => void;
   readonly onContinue: (task: BoardTask, target: BoardContinueTarget) => void;
+  readonly onCoordinate: (task: BoardTask, target: BoardContinueTarget) => void;
   /** Where the Assistant's thread lives; null when no workspace of the board is a T3 project. */
   readonly assistantProjectId: ProjectId | null;
 }) {
@@ -684,6 +695,7 @@ function BoardScreen(props: {
         canLink && task.status !== "done" ? boardPickupTargets(index, board.workspaces, task) : []
       }
       onContinue={(target) => props.onContinue(task, target)}
+      onCoordinate={(target) => props.onCoordinate(task, target)}
       onOpenThread={props.onOpenThread}
       onClose={onClose}
       onChanged={props.onChanged}

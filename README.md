@@ -23,6 +23,7 @@ You keep using your own agent subscriptions: Claude Code, Codex, OpenCode and th
 - **Search before you create.** `board_find` ranks titles, plan steps, decisions, docs, keywords and module Knowledge, and a new task first lists similar work.
 - **Decisions.** Blocker, mandatory but skippable, optional or feature. Recommendations, a "How implemented" record, and decisions inherited from parent items.
 - **Goal Mode.** Start a Goal on a feature and let one executor work through its modules in order, or hand groups to child threads in their own worktrees. Pause, resume or end it.
+- **Coordinator.** Give a module or feature one thread that merges what its tasks finished onto one branch, sends open tasks to the threads that have them, and ships the whole once, after your yes.
 - **Tack.** A board assistant that lives on the board. Ask it what stands, let it point at a task, and get notices when a chat needs you or finishes.
 - **Done evidence and builds.** Marking a task done records the commit, files and latest check. Release slots say which build is where and which finished tasks it holds.
 - **Themes.** Plotter and Clay Post looks with a paper background, plus the standard themes.

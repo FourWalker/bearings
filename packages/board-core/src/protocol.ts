@@ -114,6 +114,19 @@ export function t3GoalWorkerRules(): string {
 - ${HYGIENE}`;
 }
 
+/** What the thread coordinating a feature or module is told: integrate, route, ship once. */
+export function t3CoordinatorRules(): string {
+  return `## Coordinator (this thread integrates this item's tasks and ships them as one)
+The board says where each task stands, read from git and the live threads: board_coordinate {action: "status"} reads it again. Work from handoffs, diffs and check results, never from another thread's messages.
+- Integrate on a branch of its own, never on the merge target. Merge finished branches in the order listed, one commit per merge; no squash or rebase, since the board looks for each task's commit. For tasks listed with the same files, read both handoffs and decisions first and keep what both meant. Two decisions that contradict each other are the person's: file it with board_decision and leave the later task out until they answer.
+- When all finished work is in, run the full checks as one single command so the result is recorded. Then settle each task listed as not shown to hold: read its handoff and diff on this branch and record board_update {taskId, review: {ok, note}}. If one does not hold, its own thread fixes it.
+- An open task goes to the thread that has it: t3_thread_send with that thread's id, saying what to do and why. No thread: delegate_task with isolation "worktree" and this as its task: "Take board task <id> with board_link {taskId: "<id>"} and finish it from its plan and handoff. Commit on your own branch, run its checks as one single command, then board_update {status: "done"}. Don't merge it or open a merge request." Send or start only tasks the person asked for, by name or by asking for the whole item. You are woken when a delegated task finishes, not when a thread you messaged does.
+- You don't do the tasks' own work here, beyond what a merge needs.
+- Ship once: board_coordinate {action: "ship"} checks everything and asks for the person's yes. Nothing reaches the merge target, and no merge request opens, before that.
+- Keep the item's living handoff current with board_checkpoint: what is in, conflicts and how they were settled, what is left.
+- ${HYGIENE}`;
+}
+
 /** What the board's Assistant thread is told: answer for the board, show, never work. */
 export function t3AssistantRules(): string {
   return `## Board Assistant (you answer for the whole board and are on no task)

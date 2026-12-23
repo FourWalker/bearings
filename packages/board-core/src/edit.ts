@@ -351,6 +351,8 @@ export type TaskEdit =
   | { readonly op: "setMerge"; readonly merge: MergeMode | null }
   /** The open merge request for a feature's or module's work; "" clears it. */
   | { readonly op: "setMergeRequest"; readonly url: string }
+  /** Takes the coordinator role from the thread that has it; the thread stays linked. */
+  | { readonly op: "stopCoordinating" }
   | { readonly op: "saveInstructions"; readonly text: string }
   | { readonly op: "setFlow"; readonly flow: Flow }
   | {
@@ -816,8 +818,14 @@ export async function setSessionTask(
   if (session.taskId && session.taskId !== task?.id) {
     const previous = await store.loadTask(boardId, session.taskId);
     // A chat that ticked a step there stays listed as having worked on it.
-    if (previous?.sessions.some((ref) => ref.sessionId === session.sessionId && !ref.ticked)) {
-      previous.sessions = previous.sessions.filter((ref) => ref.sessionId !== session.sessionId);
+    const leaves = previous?.sessions.some(
+      (ref) => ref.sessionId === session.sessionId && !ref.ticked,
+    );
+    const coordinated = previous?.coordinator?.sessionId === session.sessionId;
+    if (previous && (leaves || coordinated)) {
+      if (leaves)
+        previous.sessions = previous.sessions.filter((ref) => ref.sessionId !== session.sessionId);
+      if (coordinated) delete previous.coordinator;
       await store.saveTask(boardId, previous);
     }
   }
@@ -1395,6 +1403,10 @@ export async function editTask(
       await store.saveTask(boardId, task);
       return { message: "Saved." };
     }
+    case "stopCoordinating":
+      delete task.coordinator;
+      await store.saveTask(boardId, task);
+      return { message: "Saved." };
     case "setBuild": {
       for (const key of ["landedIn", "foundIn"] as const) {
         const version = edit[key]?.trim();

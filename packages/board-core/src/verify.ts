@@ -54,6 +54,19 @@ export function evidenceLine(evidence: DoneEvidence): string {
     .join(" ");
 }
 
+/**
+ * A finished task's files in the repo named `name`, from the repo's root: a worktree and another
+ * copy hold the same files under other folders.
+ */
+export const filesIn = (evidence: DoneEvidence, name: string): string[] =>
+  evidence.repos
+    .filter((repo) => repo.name === name)
+    .flatMap(({ repo }) =>
+      evidence.files
+        .filter((file) => file.startsWith(`${repo}/`))
+        .map((file) => file.slice(repo.length + 1)),
+    );
+
 /** How the task's files differ between the named commits and the working trees here. */
 async function sameSince(
   git: BoardGit,
@@ -62,11 +75,17 @@ async function sameSince(
   here: (repoName: string, recordedPath: string) => Promise<string>,
 ): Promise<"same" | "changed" | { readonly missing: string } | null> {
   if (!git.since || repos.length === 0) return null;
+  const placed = evidence.repos.some((repo) => filesIn(evidence, repo.name).length > 0);
   let changed = false;
   for (const repo of repos) {
     const dir = await here(repo.name, repo.repo);
-    const inRepo = evidence.files.filter((file) => file.startsWith(`${repo.repo}/`));
-    const since = await git.since(dir, repo.head, inRepo.length > 0 ? inRepo : evidence.files);
+    const files = filesIn(evidence, repo.name);
+    if (placed && files.length === 0 && git.contains) {
+      // None of its files are in this repo of the module, so only the commit has to be here.
+      if ((await git.contains(dir, repo.head, "HEAD")) !== true) return { missing: repo.name };
+      continue;
+    }
+    const since = await git.since(dir, repo.head, files.length > 0 ? files : evidence.files);
     if (since === null) return null;
     if (since === "unreachable") return { missing: repo.name };
     if (since === "changed") changed = true;

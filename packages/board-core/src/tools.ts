@@ -320,6 +320,28 @@ export const SCHEMA = {
     },
     required: ["action"],
   },
+  coordinate: {
+    type: "object",
+    properties: {
+      action: {
+        type: "string",
+        enum: ["start", "status", "ship", "stop"],
+        description:
+          "start: make this thread the item's one coordinator. status: where each task stands now. ship: check that everything is in and holds, then, after the person's yes, how to ship it. stop: give the role up.",
+      },
+      taskId: {
+        type: "string",
+        description:
+          "start: the feature or module (a task's id means its parent). Defaults to the linked task.",
+      },
+      leaveOut: {
+        type: "array",
+        items: { type: "string" },
+        description: "ship: ids of unfinished tasks the person agreed to ship without.",
+      },
+    },
+    required: ["action"],
+  },
   find: {
     type: "object",
     properties: {
@@ -666,6 +688,12 @@ export const BOARD_TOOLS: ReadonlyArray<BoardToolDefinition> = [
     description:
       "Run a Goal: finish several tasks, a module or a feature in this one thread without the per-task ceremony. Start it only when the person asks for a Goal or for several tasks to be done in a row.",
     inputSchema: SCHEMA.goal,
+  },
+  {
+    name: "board_coordinate",
+    description:
+      "Coordinate a feature or module: bring what its tasks' threads finished onto one branch, send open tasks to the thread that has them, and ship it all at once. Start it only when the person asks this thread to coordinate, integrate or reconcile one.",
+    inputSchema: SCHEMA.coordinate,
   },
   {
     name: "board_promote",

@@ -144,6 +144,7 @@ const handlers = {
   board_phases: writes("board_phases"),
   board_find: reads("board_find"),
   board_goal: writes("board_goal"),
+  board_coordinate: writes("board_coordinate"),
   board_promote: writes("board_promote"),
   board_checkpoint: writes("board_checkpoint"),
   board_read: reads("board_read"),
