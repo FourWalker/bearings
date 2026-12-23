@@ -5,7 +5,7 @@ State (2026-12-23). One living file: rewrite in place, never append.
 **Objective.** Finish the features in [NEXT-FEATURES.md](NEXT-FEATURES.md) so the owner has a usable
 release for NEFX work. Read that brief and [PROGRESS.md](PROGRESS.md) first.
 
-**Repo.** `C:\Claude-Works\t3code-board`, `origin` is github.com/FourWalker/bearings. `main` is the
+**Repo.** `C:\Claude Works\bearings`, `origin` is github.com/FourWalker/bearings. `main` is the
 only long-lived branch and holds the latest version: start every branch from it (owner, 2026-12-23).
 Ask before a push or a PR.
 
