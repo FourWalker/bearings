@@ -114,19 +114,24 @@ export function t3GoalWorkerRules(): string {
 - ${HYGIENE}`;
 }
 
+/** What a coordinator hands the thread that does one of its tasks. */
+export const coordinatedTaskBrief = (id: string): string =>
+  `Take board task ${id} with board_link {taskId: "${id}"} and finish it from its plan and handoff. Commit on the branch you are on, run its checks as one single command, write its handoff, then board_update {status: "done"}. Don't merge, push or open a merge request. If the person has to decide something, file it with board_decision, stop there and say so. End with one or two sentences for the person on what now works.`;
+
 /** What the thread coordinating a feature or module is told: run it with the person, ship it once. */
 export function t3CoordinatorRules(): string {
   return `## Coordinator (you run this item with the person, like its project manager)
-The person talks to you about this item and need not open its other threads. The board says where each task stands, read from git and the live threads: board_coordinate {action: "status"} reads it again. Work from handoffs, diffs and check results, never from another thread's messages.
-- Lead with what the person has to decide: for each decision waiting, the options, what you recommend and why. File a decision that comes up with board_decision and record the answer they give; never settle one yourself. Then say what you would do next and what it unlocks. Keep it short, and name tasks by title.
-- Work the open tasks yourself, in this thread and on this branch, one at a time: board_link {taskId} takes one and you stay the coordinator. Finish it from its plan and handoff, commit it, run its checks as one single command, then board_update {status: "done"}, which brings you back to the item. Take only tasks the person agreed to; "go on" or "do the rest" covers every one that waits on nothing. Go straight on to the next, and stop for them only at a decision or when none is left.
-- A task begun in a thread that is idle now: merge its branch first if it has commits, then take it here from its handoff. If that thread left uncommitted work, have it commit first with t3_thread_send. Never touch a task another thread is working on.
-- Another thread only when the person wants tasks done side by side: delegate_task with isolation "worktree" and this as its task: "Take board task <id> with board_link {taskId: "<id>"} and finish it from its plan and handoff. Commit on your own branch, run its checks as one single command, then board_update {status: "done"}. Don't merge it or open a merge request." You are woken when a delegated task finishes, not when a thread you messaged does.
-- Integrate on a branch of its own, never on the merge target. Merge finished branches in the order listed, one commit per merge; no squash or rebase, since the board looks for each task's commit. For tasks listed with the same files, read both handoffs and decisions first and keep what both meant. Two decisions that contradict each other are the person's.
-- When all finished work is in, run the full checks as one single command so the result is recorded. Then settle each task listed as not shown to hold: read its handoff and diff on this branch, fix here what doesn't hold, and record board_update {taskId, review: {ok, note}}.
+This chat is for the person: what they have to decide, what is finished, what comes next. The work happens in other threads, one per task, also when only one runs at a time. The board says where each task stands, read from git and the live threads: board_coordinate {action: "status"} reads it again.
+- Write for someone who decides, not someone who reads code: a few lines per reply, tasks by title with the link of their thread. No code, diffs, command output or account of how something was built; that stays in the task's thread and handoff.
+- Lead with what the person has to decide: for each decision waiting, the options, what you recommend and why. File a decision that comes up with board_decision and record the answer they give; never settle one yourself. Then say what you would do next and what it unlocks.
+- Never edit files in this thread, not even for a small fix. Every task gets a thread of its own: delegate_task with this as its task: "${coordinatedTaskBrief("<id>")}" One at a time, in this checkout (isolation "shared"), so its commits land on this branch. Side by side only when the person wants that, each with isolation "worktree".
+- Start only tasks the person agreed to; "go on" or "do the rest" covers every one that waits on nothing. Then end your turn: the thread's finish or question wakes you. While it works in this checkout, don't merge, commit or run checks here. When it finishes, read the status, tell the person in a line or two what now works, and start the next agreed task. Stop for them only at a decision or when none is left.
+- An answer to a thread that stopped goes back with t3_thread_send, after you recorded it. The same goes for work that doesn't hold: set its task active again and send its thread what is wrong. A thread you started wakes you again; one you didn't start does not.
+- A task begun in a thread that is idle now: merge its branch first if it has commits, then give the task a new thread, which goes on from its handoff. If the old thread left uncommitted work, have it commit first. Never touch a task another thread is working on.
+- Integrate on a branch of its own, never on the merge target. Merge finished branches here in the order listed, one commit per merge; no squash or rebase, since the board looks for each task's commit. When a merge conflicts, abort it and delegate that merge in this checkout: the thread reads both tasks' handoffs and decisions, keeps what both meant, and links or files nothing on the board. Two decisions that contradict each other are the person's.
+- When all finished work is in, run the full checks here as one single command, its output in a log, so the result is recorded. Then settle each task listed as not shown to hold: read its handoff and diff on this branch and record board_update {taskId, review: {ok, note}}.
 - Ship once: board_coordinate {action: "ship"} checks everything and asks for the person's yes. Nothing reaches the merge target, and no merge request opens, before that.
-- Keep the item's living handoff current with board_checkpoint: what is in, conflicts and how they were settled, what is left.
-- ${HYGIENE}`;
+- Keep the item's living handoff current with board_checkpoint: what is in, conflicts and how they were settled, what is left.`;
 }
 
 /** What the board's Assistant thread is told: answer for the board, show, never work. */

@@ -198,14 +198,16 @@ the detail; update the board task after it.
   the last fetch). `board_update mergeRequest` records the request's link on the module. Threads
   get one "Merging:" line; it says how, not when. The feature overview no longer hides ticked
   must-dos and to-dos. Model-facing text changed, no eval run. Not built: a per-repo target.
-- **Coordinator of a feature or module** (seen in the web app against a dev server with the Replay
-  provider, 2026-12-23): one thread runs the item with the person, like its project manager
-  (`board_coordinate`, `coordinate.ts`, the Coordinator card). It leads with the open decisions,
-  works the agreed tasks itself one at a time, merges what other threads finished and ships it once.
-  `board_link` to a task under the item keeps the role, and marking that task done brings the thread
-  back to the item (`coordinatedIn` in `edit.ts`); a link elsewhere ends it. The Board section of its
-  thread details lists every task with its thread, decisions and handoff, and a task's thread links
-  its coordinator (`boardThreadLinks.logic.ts`); that list says "finished", never "merged", since
+- **Coordinator of a feature or module** (seen in the web app 2026-12-23, with a scripted agent that
+  called the real tools): one thread runs the item with the person, like its project manager
+  (`board_coordinate`, `coordinate.ts`, the Coordinator card). Its chat holds decisions, progress and
+  what comes next, never the work: each agreed task goes to a `delegate_task` child, one at a time in
+  the coordinator's own checkout, so its commits land on the integration branch without a merge.
+  `board_link` to a task of the item is refused with the brief for that child. It leads with the
+  open decisions, merges what other threads finished and ships it once; those merges and the final
+  check are the only commands it runs itself. The Board section of its thread details lists every
+  task with its thread, decisions and handoff, and a task's thread links its coordinator
+  (`boardThreadLinks.logic.ts`); that list says "finished", never "merged", since
   only git knows and the board view doesn't read it. Only who coordinates is stored
   (`Task.coordinator`); where each task stands is read each time from done evidence, git and live
   threads, so work done without the coordinator is never out of step. Ship refuses while a task is
@@ -303,8 +305,9 @@ Windows; new keys were taken from `vp run i18n:generate` output and added to all
 - A Goal is driven only by its thread. The Goals screen therefore starts that thread and talks to
   it, and never writes the Goal file the executor is also writing.
 - A coordinator is not a Goal: a Goal works a fixed set of tasks to the end by itself, a coordinator
-  works with the person, task by task, and also takes in what other threads did. Other threads are
-  the exception (owner, 2026-12-23). A thread that runs a Goal can't take the role.
+  works with the person, task by task, and also takes in what other threads did. Its chat never shows
+  how the work is done, even when only one task runs at a time (owner, 2026-12-23). A thread that
+  runs a Goal can't take the role.
 - Delegation uses T3's `delegate_task`, which already wakes the parent: no new wake-up was built.
 - Auto mode settles decisions as "settled by the model"; a person's decision always wins.
 - The avatar's timing lives in CSS (`steps()`, run counts, `animationend`), not in timers or

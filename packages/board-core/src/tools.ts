@@ -692,7 +692,7 @@ export const BOARD_TOOLS: ReadonlyArray<BoardToolDefinition> = [
   {
     name: "board_coordinate",
     description:
-      "Coordinate a feature or module for the person, like its project manager: see where every task and decision stands, work its open tasks here one by one, bring what other threads finished onto one branch, and ship it all at once. Start it only when the person asks this thread to coordinate, manage, integrate or reconcile one.",
+      "Coordinate a feature or module for the person, like its project manager: see where every task and decision stands, have each open task done in a thread of its own, bring the finished work onto one branch, and ship it all at once. Start it only when the person asks this thread to coordinate, manage, integrate or reconcile one.",
     inputSchema: SCHEMA.coordinate,
   },
   {

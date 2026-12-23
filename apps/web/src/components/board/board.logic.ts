@@ -1007,13 +1007,9 @@ export const coordinatorsOf = (
   task: BoardTask,
 ): ReadonlyArray<{ readonly chat: BoardChat; readonly item: BoardTask }> =>
   [...ancestorsOf(index, task), ...subtreeOf(index, task)].flatMap((item) =>
-    item.coordinator === null || item.coordinator === undefined
-      ? []
-      : // While it works one of the item's tasks, the thread is listed on that task.
-        subtreeOf(index, item)
-          .flatMap(({ chats }) => chats)
-          .filter((chat) => chat.sessionId === item.coordinator)
-          .map((chat) => ({ chat, item })),
+    item.chats
+      .filter((chat) => chat.sessionId === item.coordinator)
+      .map((chat) => ({ chat, item })),
   );
 /** Opens the Goal's thread without starting the Goal, so the person can clarify things first. */
 export const goalDiscussPrompt = (

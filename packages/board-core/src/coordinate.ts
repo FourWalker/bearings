@@ -1,5 +1,6 @@
 /**
- * One thread per feature or module runs it with the person: decides, works its tasks, ships once.
+ * One thread per feature or module runs it with the person: decisions, order, integration, one
+ * shipment. The tasks are done in threads of their own.
  * Only who coordinates is stored; where each task stands is read from evidence, git and threads.
  * @module board-core/coordinate
  */
@@ -17,8 +18,6 @@ export type PieceState =
   | "verify"
   /** Finished with work left out of its commit. */
   | "uncommitted"
-  /** Open, and the coordinator has it in hand. */
-  | "mine"
   | "working"
   /** Open, and its thread is idle. */
   | "send"
@@ -35,6 +34,8 @@ export interface Piece {
   readonly state: PieceState;
   /** What to know before acting on it, in one line; "" when the state says it all. */
   readonly text: string;
+  /** Open, and a thread worked on it in the coordinator's own checkout. */
+  readonly here?: boolean;
 }
 
 /** The tasks with none of their own under `itemId`, finished ones included. */
@@ -121,7 +122,6 @@ const SECTIONS: ReadonlyArray<readonly [PieceState, string]> = [
     "elsewhere",
     "Finished in a repository this folder doesn't hold (it can't be brought in here; the person can have it left out):",
   ],
-  ["mine", "In hand in this thread:"],
   ["working", "Being worked on in another thread (leave it there):"],
   ["send", "Open, begun in a thread that is idle now:"],
   ["start", "Open, not begun:"],
@@ -129,15 +129,16 @@ const SECTIONS: ReadonlyArray<readonly [PieceState, string]> = [
 ];
 
 /** The one thing to do now, the most finished work first. */
-function nextLine(count: (state: PieceState) => number): string {
-  if (count("mine") > 0)
-    return 'Next: finish the task in hand: commit, run its checks, board_update {status: "done"}.';
+function nextLine(pieces: ReadonlyArray<Piece>): string {
+  const count = (state: PieceState) => pieces.filter((piece) => piece.state === state).length;
+  if (pieces.some(({ state, here }) => state === "working" && here))
+    return "Next: a thread is working in this checkout, so don't merge, commit or run checks here. End your turn; its finish wakes you.";
   if (count("merge") + count("uncommitted") > 0)
     return "Next: bring the finished work in, then check it once.";
   if (count("verify") > 0)
     return "Next: run the full checks on this branch, then record what you found on each task above with board_update {taskId, review: {ok, note}}.";
   if (count("send") + count("start") > 0)
-    return "Next: everything finished is in. Take the open tasks the person agreed to, one at a time, with board_link {taskId}; none agreed yet: propose which comes first and why. It can also ship without them (leaveOut).";
+    return "Next: everything finished is in. Give the next task the person agreed to its own thread with delegate_task; none agreed yet: propose which comes first and why. It can also ship without them (leaveOut).";
   if (count("elsewhere") > 0)
     return "Next: everything finished in this folder's repositories is in. Tell the person what is elsewhere: it ships from there, so leave it out here (leaveOut) or coordinate from a folder that holds both.";
   if (count("working") + count("held") > 0)
@@ -191,7 +192,7 @@ export function coordinatorLedger(input: {
     ...(decisions.length > ROWS_SHOWN ? [`- and ${decisions.length - ROWS_SHOWN} more`] : []),
     ...sections,
     done.length > 0 && `In: ${done.map((piece) => piece.task.id).join(", ")}`,
-    nextLine((state) => of(state).length),
+    nextLine(pieces),
   ]
     .filter(Boolean)
     .join("\n");
@@ -213,10 +214,8 @@ export function shipProblems(input: {
     if (!piece) problems.push(`leaveOut names ${id}, which is not a task under "${item.title}".`);
     else if (piece.state === "in" || piece.state === "verify")
       problems.push(`${id} can't be left out: its work is already in this branch.`);
-    else if (piece.state === "mine")
-      problems.push(
-        `${id} can't be left out while it is in hand here: finish it, or take its changes out and call board_link {taskId: "${item.id}"}.`,
-      );
+    else if (piece.state === "working" && piece.here)
+      problems.push(`${id} can't be left out while ${piece.text}: wait for it or stop it first.`);
   }
   for (const piece of pieces)
     if (piece.state !== "in" && !left.has(piece.task.id))
@@ -248,7 +247,6 @@ const STATE_WORDS: Record<Exclude<PieceState, "in">, string> = {
   merge: "finished on another branch",
   verify: "not shown to hold on this branch",
   uncommitted: "finished with uncommitted work",
-  mine: "in hand in this thread",
   working: "being worked on",
   send: "open",
   start: "open, not begun",
@@ -267,6 +265,9 @@ export function shipSummary(pieces: ReadonlyArray<Piece>, leaveOut: ReadonlyArra
       ({ task }) => `- ${task.title}${said(task) ? `: ${clip(said(task), 160)}` : ""}`,
     ),
     left.size > 0 && `Left out: ${[...left].join(", ")}`,
+    ...pieces
+      .filter(({ task, here }) => here && left.has(task.id))
+      .map(({ task }) => `${task.id} was begun on this branch: what it committed ships too.`),
   ]
     .filter(Boolean)
     .join("\n");

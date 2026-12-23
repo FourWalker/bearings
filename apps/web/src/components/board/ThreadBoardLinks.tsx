@@ -46,7 +46,6 @@ function CoordinatedTask(props: {
   const { task, standing, chat } = props.row;
   const says: Record<CoordinatedStanding, string> = {
     decide: gt`needs your decision`,
-    hand: gt`in hand`,
     working: gt`being worked on`,
     idle: gt`its thread is idle`,
     open: gt`not begun`,
@@ -63,7 +62,7 @@ function CoordinatedTask(props: {
             dot={
               standing === "decide"
                 ? "needs"
-                : standing === "hand" || standing === "working"
+                : standing === "working"
                   ? "working"
                   : standing === "idle"
                     ? "idle"
@@ -153,7 +152,7 @@ export function ThreadBoardLinks(props: {
           level: marked?.level ?? handTask?.level ?? null,
         };
   const led = index === null ? null : coordinatedBy(index, props.threadId);
-  const rows = index === null || led === null ? [] : coordinatedRows(index, led, props.threadId);
+  const rows = index === null || led === null ? [] : coordinatedRows(index, led);
   const topTask = led ?? handTask;
   const top = led === null ? inHand : { key: led.id, title: led.title, level: led.level };
   const openDecisions = led?.decisions.filter(({ status }) => status === "open").length ?? 0;

@@ -32,7 +32,7 @@ it("lists a thread's board tasks, the one in hand first, then the latest worked 
   expect(boardLinesOf(undefined)).toEqual({ lines: [], more: 0 });
 });
 
-it("lists a coordinator's tasks by what they need, also while it has one of them in hand", () => {
+it("lists a coordinator's tasks by what they need, each with the thread that does it", () => {
   const task = (id: string, patch: object = {}) =>
     ({
       id,
@@ -56,12 +56,11 @@ it("lists a coordinator's tasks by what they need, also while it has one of them
     updatedAt,
   });
   const index = indexBoard([
-    task("refunds", { parentId: null, level: 2, coordinator: "lead", chats: [] }),
+    task("refunds", { parentId: null, level: 2, coordinator: "lead", chats: [chat("lead")] }),
     task("api", { status: "done", chats: [chat("t-api")] }),
     task("mail", { chats: [chat("t-mail", "working")] }),
     task("ledger", { chats: [chat("t-ledger"), chat("t-new", "idle", 2)] }),
     task("limits", { decisions: [{ id: "D-1", status: "open", type: "mandatory" }] }),
-    task("audit", { chats: [chat("lead", "working")] }),
     task("export"),
     task("report", { links: [{ type: "blocked_by", to: "export" }] }),
     task("payouts", { parentId: null, level: 2 }),
@@ -69,14 +68,13 @@ it("lists a coordinator's tasks by what they need, also while it has one of them
   const item = coordinatedBy(index, "lead");
   expect(item?.id).toBe("refunds");
   expect(
-    coordinatedRows(index, item!, "lead").map((row) => [
+    coordinatedRows(index, item!).map((row) => [
       row.task.id,
       row.standing,
       row.chat?.threadId ?? null,
     ]),
   ).toEqual([
     ["limits", "decide", null],
-    ["audit", "hand", null],
     ["mail", "working", "t-mail"],
     ["ledger", "idle", "t-new"],
     ["export", "open", null],

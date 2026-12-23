@@ -832,9 +832,7 @@ function ThreadsTab(
                 </span>
                 {worked !== undefined ? (
                   <Badge variant="outline">
-                    {worked.step === ""
-                      ? gt`Worked on it`
-                      : gt`Worked on it · ticked ${{ step: worked.step }}`}
+                    {gt`Worked on it · ticked ${{ step: worked.step }}`}
                   </Badge>
                 ) : null}
                 <Badge
@@ -2061,8 +2059,8 @@ function CoordinatorCard(props: BoardTaskViewProps) {
     <Card title={gt`Coordinator`}>
       <Muted>
         <T>
-          One thread to talk to about everything here: it helps you decide, works the tasks, brings
-          them together and ships them once.
+          One thread to talk to about everything here: it helps you decide, has each task done in a
+          thread of its own, brings the results together and ships them once.
         </T>
       </Muted>
       <div>

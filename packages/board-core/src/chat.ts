@@ -27,7 +27,6 @@ import {
   promoteTask,
   repoNames,
   repoStates,
-  coordinatedIn,
   setSessionTask,
   setSlot,
   setTaskLink,
@@ -84,6 +83,7 @@ import {
   resumeHint,
   type T3OnDemandRule,
   t3AssistantRules,
+  coordinatedTaskBrief,
   t3CoordinatorRules,
   t3GoalRules,
   t3GoalWorkerRules,
@@ -1120,9 +1120,8 @@ Before creating any task, ask the person ONE question: create a new board (ask f
     }
     if (s.taskId) {
       const t = await this.loadTask(s.taskId);
-      const led = await this.coordinated();
-      if (t && led) {
-        this.context = `${head}\nThis ${chat} coordinates the item below.\n\n${await this.ledgerOf(led)}\n\n${led.id === t.id ? "" : "Task in hand:\n"}${await this.resumeSummary(t)}`;
+      if (t && this.coordinates(t)) {
+        this.context = `${head}\nThis ${chat} coordinates the item below.\n\n${await this.ledgerOf(t)}\n\n${await this.resumeSummary(t)}`;
         return;
       }
       if (t) {
@@ -1240,7 +1239,7 @@ ${this.related}`
       this.shippingLine([t, ...anc]),
       buildLine(this.board, t),
       // A coordinator's next action is its ledger's, not a step of the item's own plan.
-      levelOf(t) < 3 && t.coordinator?.sessionId === this.sess?.sessionId
+      this.coordinates(t)
         ? false
         : next
           ? `Next action: ${next.id} – ${next.text} (step ${progress.done + 1} of ${progress.total}). The plan's checklist is authoritative if the handoff below disagrees.`
@@ -1313,7 +1312,7 @@ ${this.related}`
       return;
     }
     if (t) instructions = instructionsBlock(await chainsOf([t]));
-    if (this.context && (await this.coordinated())) {
+    if (t && this.coordinates(t) && this.context) {
       this.rules = `${t3CoordinatorRules()}${extras()}`;
       return;
     }
@@ -1853,22 +1852,20 @@ ${this.related}`
     return reply(`Unknown action "${action}".`);
   }
 
-  /** The feature or module this thread coordinates: the item it is on, or the one above the task in hand. */
-  private async coordinated(): Promise<Task | null> {
-    const s = this.sess;
-    const t = s?.taskId ? await this.loadTask(s.taskId) : null;
-    if (!s || !t) return null;
-    return coordinatedIn([t, ...(await this.store.ancestorsOf(this.boardId, t))], s.sessionId);
+  /** Whether this thread is the one that integrates and ships `item`. */
+  private coordinates(item: Task): boolean {
+    return (
+      levelOf(item) < 3 &&
+      this.sess?.taskId === item.id &&
+      item.coordinator?.sessionId === this.sess.sessionId
+    );
   }
 
   /** How the task's finished work ships: through its item's coordinator when it has one. */
   private shippingLine(chain: ReadonlyArray<Task>): string {
     const item = chain.find((x) => x.coordinator && levelOf(x) < 3);
-    if (!item?.coordinator) return mergeLine(this.board, chain);
-    if (item.coordinator.sessionId === this.sess?.sessionId)
-      return item === chain[0]
-        ? mergeLine(this.board, chain)
-        : `Integration: commit it on this branch; it ships with "${item.title}".`;
+    if (!item?.coordinator || item.coordinator.sessionId === this.sess?.sessionId)
+      return mergeLine(this.board, chain);
     return `Integration: thread ${item.coordinator.sessionId} coordinates "${item.title}": it merges its tasks' branches and ships them as one. Commit your work on the branch you are on, record its checks and mark the task done. Don't merge it, push to the target or open a merge request yourself.`;
   }
 
@@ -1966,9 +1963,15 @@ ${this.related}`
   ): Promise<Piece> {
     const named = (x: Session) =>
       `thread ${x.sessionId}${x.title ? ` "${clip(x.title, 60)}"` : ""}`;
-    if (task.id === this.sess?.taskId) return { task, state: "mine", text: "" };
+    const here = threads.some((x) => x.cwd === this.sess?.cwd);
     const busy = threads.find((x) => liveOf(x, this.now()) === "working");
-    if (busy) return { task, state: "working", text: named(busy) };
+    if (busy)
+      return {
+        task,
+        state: "working",
+        text: `${named(busy)}${busy.cwd === this.sess?.cwd ? ", in this checkout" : ""}`,
+        here,
+      };
     if (goal) return { task, state: "working", text: `Goal ${goal.id} is running it` };
     const waits = [
       ...(task.status === "paused" ? ["paused by the person"] : []),
@@ -1985,7 +1988,7 @@ ${this.related}`
     const next = step ? `next: ${step.id} – ${clip(step.text, 100)}` : "";
     const thread = threads.find((x) => x.source?.kind === "t3-thread");
     return thread
-      ? { task, state: "send", text: [named(thread), next].filter(Boolean).join(" · ") }
+      ? { task, state: "send", text: [named(thread), next].filter(Boolean).join(" · "), here }
       : { task, state: "start", text: next };
   }
 
@@ -2023,8 +2026,8 @@ ${this.related}`
     const action = str(a.action);
     if (action === "start") return this.startCoordinating(s, str(a.taskId) || (s.taskId ?? ""));
 
-    const item = await this.coordinated();
-    if (!item)
+    const item = s.taskId ? await this.loadTask(s.taskId) : null;
+    if (!item || !this.coordinates(item))
       return reply(
         'This thread coordinates nothing. When the person asks for it, call board_coordinate {action: "start", taskId} with a feature or module.',
       );
@@ -2124,17 +2127,18 @@ ${this.related}`
       from = ` It took over from thread ${holder}, which is idle.`;
     }
     if (s.taskId !== item.id || s.autoLinked) {
+      const led = s.taskId ? await this.loadTask(s.taskId) : null;
+      // It may start on a part of the item it leads: the role moves there.
+      if (led && this.coordinates(led)) {
+        delete led.coordinator;
+        await this.saveTask(led);
+      }
       const linked = await this.linkTask({ taskId: item.id });
       if (!linked.text.startsWith("Linked")) return linked;
     }
-    // Starting one above or below the item it already led moves the role.
-    for (const { id: nearId } of near) {
-      const t = await this.loadTask(nearId);
-      if (!t || (nearId !== item.id && t.coordinator?.sessionId !== s.sessionId)) continue;
-      if (nearId === item.id) t.coordinator = { sessionId: s.sessionId, since: this.now() };
-      else delete t.coordinator;
-      await this.saveTask(t);
-    }
+    const fresh = (await this.loadTask(item.id)) ?? item;
+    fresh.coordinator = { sessionId: s.sessionId, since: this.now() };
+    await this.saveTask(fresh);
     await this.rebuildContext();
     return reply(
       `This thread now coordinates "${item.title}".${from}\n\n${this.context}\n\n${this.rules}`,
@@ -2238,6 +2242,14 @@ ${this.related}`
         parentId: null,
       };
     }
+    const led = s.taskId ? await this.loadTask(s.taskId) : null;
+    if (led && this.coordinates(led)) {
+      const above = await this.store.ancestorsOf(this.boardId, t);
+      if (above.some(({ id }) => id === led.id))
+        return reply(
+          `Not linked: this thread coordinates "${led.title}" and stays the person's chat about it. "${t.title}" gets a thread of its own: call delegate_task with this as its task:\n\n${coordinatedTaskBrief(t.id)}`,
+        );
+    }
     // Ownership: a module/feature worked on by another workspace copy is blocked unless the
     // person overrides once or takes over; a soft-released one is taken over freely.
     let ownerNote = "";
@@ -2298,7 +2310,9 @@ ${this.related}`
     }
     this.reported = true;
     if (a.description && !t.description) t.description = str(a.description);
-    const led = await this.coordinated();
+    const left = s.taskId && s.taskId !== t.id ? await this.loadTask(s.taskId) : null;
+    if (left && this.coordinates(left))
+      ownerNote = `${ownerNote} It no longer coordinates "${left.title}".`.trim();
     this.sess = await setSessionTask(
       this.store,
       this.boardId,
@@ -2306,13 +2320,9 @@ ${this.related}`
       t,
     );
     await this.rebuildContext();
-    const leads = led !== null && (await this.coordinated()) !== null;
-    if (led && led.id !== t.id)
-      ownerNote =
-        `${ownerNote} It ${leads ? "still" : "no longer"} coordinates "${led.title}".`.trim();
     const linkedLine = `Linked this ${chat} to the task.${ownerNote ? ` ${ownerNote}` : ""}`;
-    // The rest of this turn needs the rules now, not at the next turn; a coordinator has its own.
-    const text = [linkedLine, this.context, !leads && this.rules].filter(Boolean).join("\n\n");
+    // The rest of this turn needs the rules now, not at the next turn.
+    const text = `${linkedLine}\n\n${this.context}\n\n${this.rules}`;
     return reply(
       ownerNote && this.boardModeOn ? this.once("ownership", text) : text,
       `Board: linked to ${t.title}`,
@@ -2539,21 +2549,10 @@ ${this.related}`
     }
     if (a.lastAction || a.status || (Array.isArray(a.resolve) && a.resolve.length > 0))
       stampProgress(t, await this.readPlan(t.id), this.now());
-    const led = !wasDone && t.status === "done" ? await this.coordinated() : null;
-    const back = led && led.id !== t.id && t.id === this.sess?.taskId ? led : null;
-    const ref = back && t.sessions.find((r) => r.sessionId === this.sess?.sessionId);
-    // The thread goes back to its item, and stays listed on the task it finished.
-    if (ref) ref.ticked ??= { step: "", at: this.now() };
     await this.saveTask(t);
-    if (back && this.sess) {
-      this.sess = await setSessionTask(this.store, this.boardId, this.sess, back);
-    }
     await this.rebuildContext();
-    const next = back
-      ? `\n\nBack on the item this thread coordinates.\n${await this.ledgerOf(back)}`
-      : "";
     return reply(
-      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${linked}${proposed}${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}${!wasDone && t.status === "done" ? `${this.leftoversOf(t)}${await this.moveUpAtDone(t)}${this.knowledgeHint()}` : ""}${next}`,
+      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${linked}${proposed}${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}${!wasDone && t.status === "done" ? `${this.leftoversOf(t)}${await this.moveUpAtDone(t)}${this.knowledgeHint()}` : ""}`,
     );
   }
 

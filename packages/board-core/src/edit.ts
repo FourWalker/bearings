@@ -791,10 +791,6 @@ export function settleDecision(
   } else decision.status = "open";
 }
 
-/** The feature or module in `chain` that the session coordinates. */
-export const coordinatedIn = (chain: ReadonlyArray<Task>, sessionId: string): Task | null =>
-  chain.find((task) => levelOf(task) < 3 && task.coordinator?.sessionId === sessionId) ?? null;
-
 export async function setSessionTask(
   store: BoardStore,
   boardId: string,
@@ -821,23 +817,16 @@ export async function setSessionTask(
   await store.writeSession(boardId, linked);
   if (session.taskId && session.taskId !== task?.id) {
     const previous = await store.loadTask(boardId, session.taskId);
-    const chain = async (of: Task | null) =>
-      of ? [of, ...(await store.ancestorsOf(boardId, of))] : [];
-    // A coordinator keeps its role while it works a task under its item.
-    const led = coordinatedIn(await chain(previous), session.sessionId);
-    const drops = led !== null && !(await chain(task)).some(({ id }) => id === led.id);
     // A chat that ticked a step there stays listed as having worked on it.
     const leaves = previous?.sessions.some(
       (ref) => ref.sessionId === session.sessionId && !ref.ticked,
     );
-    if (previous && leaves) {
-      previous.sessions = previous.sessions.filter((ref) => ref.sessionId !== session.sessionId);
+    const coordinated = previous?.coordinator?.sessionId === session.sessionId;
+    if (previous && (leaves || coordinated)) {
+      if (leaves)
+        previous.sessions = previous.sessions.filter((ref) => ref.sessionId !== session.sessionId);
+      if (coordinated) delete previous.coordinator;
       await store.saveTask(boardId, previous);
-    }
-    if (drops) {
-      // The chain starts with `previous` itself, so this is the copy just saved when it is the one.
-      delete led.coordinator;
-      await store.saveTask(boardId, led);
     }
   }
   return linked;

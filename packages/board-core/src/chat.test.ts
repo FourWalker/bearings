@@ -1565,7 +1565,7 @@ describe("BoardChat", () => {
     );
   });
 
-  it("coordinates a module on real worktrees: brings finished work in, works a task itself, ships once", async () => {
+  it("coordinates a module on real worktrees: brings finished work in, gives open work to threads, ships once", async () => {
     const git = (dir: string, ...args: string[]) =>
       NodeChildProcess.execFileSync(
         "git",
@@ -1635,29 +1635,26 @@ describe("BoardChat", () => {
     for (const taskId of ["alpha", "beta"])
       await whole.runTool("board_update", { taskId, review: { ok: true, note: "Both hold." } });
 
-    // It takes an open task itself, stays the coordinator, and is back on the item once done.
-    const taken = (await whole.runTool("board_link", { taskId: "delta" }))?.text;
-    expect(taken).toContain('It still coordinates "Refunds".');
-    expect(taken).toMatch(/In hand in this thread:\n- delta [^]*Task in hand:\n### Task: Delta/);
-    expect(taken).toContain('commit it on this branch; it ships with "Refunds"');
-    expect(await coordinate({ action: "ship", leaveOut: ["delta", "gamma"] })).toContain(
-      "delta can't be left out while it is in hand here",
+    // It never takes a task itself: the task goes to a thread, which commits on this very branch.
+    const refused = (await whole.runTool("board_link", { taskId: "delta" }))?.text;
+    expect(refused).toMatch(/^Not linked[^]*delegate_task[^]*board_link \{taskId: "delta"\}/);
+    const child = await open("t-delta", tree("whole"));
+    await child.linkTask({ taskId: "delta" });
+    expect(await coordinate({ action: "status" })).toMatch(
+      /Coordinating: Refunds[^]*- delta [^]*thread t-delta[^]*in this checkout[^]*Next: a thread is working in this checkout/,
+    );
+    expect(await coordinate({ action: "ship", leaveOut: ["delta", "gamma"] })).toMatch(
+      /delta can't be left out while thread t-delta/,
     );
     await write(tree("whole"), "delta.ts", "delta\n");
     git(tree("whole"), "add", ".");
     git(tree("whole"), "commit", "-qm", "delta");
-    await whole.filesChanged(["delta.ts"]);
-    await whole.recordCheck({ id: "d", command: "npm test", exitCode: 0, at: 1 });
-    const finished = (await whole.runTool("board_update", { status: "done" }))?.text;
-    expect(finished).toMatch(/Back on the item[^]*3 of 4 task\(s\) in[^]*In: alpha, beta, delta/);
-    const seen = (await readBoardView(store, "nefx", store.clock.now()))?.tasks ?? [];
-    expect(seen.find((t) => t.id === "refunds")).toMatchObject({
-      coordinator: "t-whole",
-      chats: [{ sessionId: "t-whole" }],
-    });
-    expect(seen.find((t) => t.id === "delta")?.worked).toMatchObject([
-      { chat: { sessionId: "t-whole" } },
-    ]);
+    await child.filesChanged(["delta.ts"]);
+    await child.recordCheck({ id: "d", command: "npm test", exitCode: 0, at: 1 });
+    await child.updateTask({ status: "done" });
+    expect(await coordinate({ action: "status" })).toMatch(
+      /3 of 4 task\(s\) in[^]*In: alpha, beta, delta/,
+    );
 
     const ship = { action: "ship", leaveOut: ["gamma"] };
     // A check another thread ran on the module says nothing about this branch.
@@ -1732,9 +1729,9 @@ describe("BoardChat", () => {
     expect((await store.loadTask("nefx", "billing"))?.coordinator).toBeUndefined();
     expect(await coordinator()).toBe("t4");
 
-    // It keeps the role on a task of the item, not on one outside it; the person's Stop ends it too.
+    // A task of the item is refused, so the role stays; one outside it ends it, as does the person's Stop.
     await seed.createTask({ title: "Payouts", parentId: "billing", createAnyway: true });
-    expect((await second.linkTask({ taskId: "gamma" })).text).toContain("still coordinates");
+    expect((await second.linkTask({ taskId: "gamma" })).text).toMatch(/^Not linked/);
     expect(await coordinator()).toBe("t4");
     expect((await second.linkTask({ taskId: "payouts" })).text).toContain("no longer coordinates");
     expect(await coordinator()).toBeNull();
