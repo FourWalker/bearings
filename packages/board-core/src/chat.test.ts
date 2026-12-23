@@ -1565,7 +1565,7 @@ describe("BoardChat", () => {
     );
   });
 
-  it("coordinates a module on real worktrees: brings finished work in, then ships it once", async () => {
+  it("coordinates a module on real worktrees: brings finished work in, works a task itself, ships once", async () => {
     const git = (dir: string, ...args: string[]) =>
       NodeChildProcess.execFileSync(
         "git",
@@ -1593,7 +1593,7 @@ describe("BoardChat", () => {
     const seed = await openChat(store, "seed", ws);
     await seed.createTask({ title: "Billing", topLevel: true });
     await seed.createTask({ title: "Refunds", parentId: "billing" });
-    for (const title of ["Alpha", "Beta", "Gamma"])
+    for (const title of ["Alpha", "Beta", "Gamma", "Delta"])
       await seed.createTask({ title, parentId: "refunds", createAnyway: true });
 
     const whole = await open("t-whole", tree("whole"));
@@ -1619,7 +1619,7 @@ describe("BoardChat", () => {
     }
     const apart = await coordinate({ action: "status" });
     expect(apart).toMatch(/merge in this order[^]*- alpha [^]*same files as beta[^]*- beta /);
-    expect(apart).toContain("Open, no thread has it (delegate_task):\n- gamma");
+    expect(apart).toMatch(/Open, not begun:\n- delta [^]*- gamma /);
     expect(await coordinate({ action: "ship" })).toMatch(/^Not ready[^]*alpha [^]*beta [^]*gamma /);
 
     const merge = (name: string) =>
@@ -1634,6 +1634,30 @@ describe("BoardChat", () => {
     );
     for (const taskId of ["alpha", "beta"])
       await whole.runTool("board_update", { taskId, review: { ok: true, note: "Both hold." } });
+
+    // It takes an open task itself, stays the coordinator, and is back on the item once done.
+    const taken = (await whole.runTool("board_link", { taskId: "delta" }))?.text;
+    expect(taken).toContain('It still coordinates "Refunds".');
+    expect(taken).toMatch(/In hand in this thread:\n- delta [^]*Task in hand:\n### Task: Delta/);
+    expect(taken).toContain('commit it on this branch; it ships with "Refunds"');
+    expect(await coordinate({ action: "ship", leaveOut: ["delta", "gamma"] })).toContain(
+      "delta can't be left out while it is in hand here",
+    );
+    await write(tree("whole"), "delta.ts", "delta\n");
+    git(tree("whole"), "add", ".");
+    git(tree("whole"), "commit", "-qm", "delta");
+    await whole.filesChanged(["delta.ts"]);
+    await whole.recordCheck({ id: "d", command: "npm test", exitCode: 0, at: 1 });
+    const finished = (await whole.runTool("board_update", { status: "done" }))?.text;
+    expect(finished).toMatch(/Back on the item[^]*3 of 4 task\(s\) in[^]*In: alpha, beta, delta/);
+    const seen = (await readBoardView(store, "nefx", store.clock.now()))?.tasks ?? [];
+    expect(seen.find((t) => t.id === "refunds")).toMatchObject({
+      coordinator: "t-whole",
+      chats: [{ sessionId: "t-whole" }],
+    });
+    expect(seen.find((t) => t.id === "delta")?.worked).toMatchObject([
+      { chat: { sessionId: "t-whole" } },
+    ]);
 
     const ship = { action: "ship", leaveOut: ["gamma"] };
     // A check another thread ran on the module says nothing about this branch.
@@ -1660,7 +1684,7 @@ describe("BoardChat", () => {
     expect(await coordinate(ship)).toMatch(/^The person agreed[^]*open ONE merge request/);
   });
 
-  it("keeps one coordinator per item, sends open tasks to their threads, and lets the role go", async () => {
+  it("keeps one coordinator per item, shows it what waits, and lets the role go", async () => {
     const store = await seedBoard();
     const seed = await openChat(store, "seed", ws);
     await seed.createTask({ title: "Billing", topLevel: true });
@@ -1674,15 +1698,17 @@ describe("BoardChat", () => {
     const beta = await openChat(store, "t2", ws);
     await beta.linkTask({ taskId: "beta" });
     await beta.turnStart("Build beta");
+    await seed.updateTask({ taskId: "gamma", add: [{ kind: "decision", text: "Partial too?" }] });
 
     const first = await openChat(store, "t3", ws);
     await first.turnStart("Coordinate refunds");
     // A task's id means the item that holds it.
     const started = (await first.coordinateTool({ action: "start", taskId: "alpha" })).text;
     expect(started).toContain('now coordinates "Refunds"');
-    expect(started).toMatch(/leave them to their threads\):\n- beta [^]*thread t2/);
-    expect(started).toMatch(/t3_thread_send\):\n- alpha [^]*thread t1 "Build alpha"/);
-    expect(started).toMatch(/delegate_task\):\n- gamma /);
+    expect(started).toMatch(/person to decide:\n- D-\w+ \(mandatory\) on gamma: Partial too\?/);
+    expect(started).toMatch(/another thread \(leave it there\):\n- beta [^]*thread t2/);
+    expect(started).toMatch(/idle now:\n- alpha [^]*thread t1 "Build alpha"/);
+    expect(started).toMatch(/not begun:\n- gamma /);
     const coordinator = async () =>
       (await readBoardView(store, "nefx", store.clock.now()))?.tasks.find((t) => t.id === "refunds")
         ?.coordinator;
@@ -1700,8 +1726,17 @@ describe("BoardChat", () => {
     );
     expect((await first.coordinateTool({ action: "ship" })).text).toContain("coordinates nothing");
 
-    // Moving to another task gives the role up, and so does the person's Stop.
-    expect((await second.linkTask({ taskId: "gamma" })).text).toContain("no longer coordinates");
+    // Leading the feature, then its module, leaves one role: the last one started.
+    for (const taskId of ["billing", "refunds"])
+      await second.runTool("board_coordinate", { action: "start", taskId });
+    expect((await store.loadTask("nefx", "billing"))?.coordinator).toBeUndefined();
+    expect(await coordinator()).toBe("t4");
+
+    // It keeps the role on a task of the item, not on one outside it; the person's Stop ends it too.
+    await seed.createTask({ title: "Payouts", parentId: "billing", createAnyway: true });
+    expect((await second.linkTask({ taskId: "gamma" })).text).toContain("still coordinates");
+    expect(await coordinator()).toBe("t4");
+    expect((await second.linkTask({ taskId: "payouts" })).text).toContain("no longer coordinates");
     expect(await coordinator()).toBeNull();
     await first.coordinateTool({ action: "start", taskId: "refunds" });
     await editTask(store, "nefx", "refunds", { op: "stopCoordinating" }, { by: "t3-app" });

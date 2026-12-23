@@ -1,10 +1,11 @@
 /**
- * One thread per feature or module brings its tasks' finished work together and ships it once.
+ * One thread per feature or module runs it with the person: decides, works its tasks, ships once.
  * Only who coordinates is stored; where each task stands is read from evidence, git and threads.
  * @module board-core/coordinate
  */
 import { clip } from "./text.ts";
-import type { DoneEvidence, MergeMode, RepoState, Task } from "./types.ts";
+import { decisionType } from "./store.ts";
+import type { Decision, DecisionType, DoneEvidence, MergeMode, RepoState, Task } from "./types.ts";
 import { filesIn } from "./verify.ts";
 
 export type PieceState =
@@ -16,6 +17,8 @@ export type PieceState =
   | "verify"
   /** Finished with work left out of its commit. */
   | "uncommitted"
+  /** Open, and the coordinator has it in hand. */
+  | "mine"
   | "working"
   /** Open, and its thread is idle. */
   | "send"
@@ -81,6 +84,27 @@ export function overlapLine(piece: Piece, pieces: ReadonlyArray<Piece>): string 
     .join("; ");
 }
 
+export interface WaitingDecision {
+  readonly on: Task;
+  readonly decision: Decision;
+}
+
+const URGENCY: ReadonlyArray<DecisionType> = ["blocker", "mandatory", "optional"];
+
+/** The open decisions on the item and everything under it, those that hold work up first. */
+export function waitingDecisions(all: ReadonlyArray<Task>, item: Task): WaitingDecision[] {
+  const under = (on: Task): Task[] => [
+    on,
+    ...all.filter((task) => task.parentId === on.id && task.id !== item.id).flatMap(under),
+  ];
+  const open = under(item).flatMap((on) =>
+    (on.decisions ?? [])
+      .filter(({ status }) => status === "open")
+      .map((decision) => ({ on, decision })),
+  );
+  return URGENCY.flatMap((type) => open.filter(({ decision }) => decisionType(decision) === type));
+}
+
 const ROWS_SHOWN = 12;
 
 const SECTIONS: ReadonlyArray<readonly [PieceState, string]> = [
@@ -97,20 +121,23 @@ const SECTIONS: ReadonlyArray<readonly [PieceState, string]> = [
     "elsewhere",
     "Finished in a repository this folder doesn't hold (it can't be brought in here; the person can have it left out):",
   ],
-  ["working", "Being worked on (leave them to their threads):"],
-  ["send", "Open, its thread is idle (t3_thread_send):"],
-  ["start", "Open, no thread has it (delegate_task):"],
+  ["mine", "In hand in this thread:"],
+  ["working", "Being worked on in another thread (leave it there):"],
+  ["send", "Open, begun in a thread that is idle now:"],
+  ["start", "Open, not begun:"],
   ["held", "Waiting (not yours to start):"],
 ];
 
 /** The one thing to do now, the most finished work first. */
 function nextLine(count: (state: PieceState) => number): string {
+  if (count("mine") > 0)
+    return 'Next: finish the task in hand: commit, run its checks, board_update {status: "done"}.';
   if (count("merge") + count("uncommitted") > 0)
     return "Next: bring the finished work in, then check it once.";
   if (count("verify") > 0)
     return "Next: run the full checks on this branch, then record what you found on each task above with board_update {taskId, review: {ok, note}}.";
   if (count("send") + count("start") > 0)
-    return "Next: everything finished is in. Send or start the open tasks the person asked for, or ship without them (leaveOut).";
+    return "Next: everything finished is in. Take the open tasks the person agreed to, one at a time, with board_link {taskId}; none agreed yet: propose which comes first and why. It can also ship without them (leaveOut).";
   if (count("elsewhere") > 0)
     return "Next: everything finished in this folder's repositories is in. Tell the person what is elsewhere: it ships from there, so leave it out here (leaveOut) or coordinate from a folder that holds both.";
   if (count("working") + count("held") > 0)
@@ -134,8 +161,9 @@ export function coordinatorLedger(input: {
   readonly pieces: ReadonlyArray<Piece>;
   readonly repos: ReadonlyArray<RepoState>;
   readonly merge: MergeMode | null;
+  readonly decisions: ReadonlyArray<WaitingDecision>;
 }): string {
-  const { item, pieces } = input;
+  const { item, pieces, decisions } = input;
   const of = (state: PieceState) => pieces.filter((piece) => piece.state === state);
   const sections = SECTIONS.flatMap(([state, title]) => {
     const rows = of(state);
@@ -153,6 +181,14 @@ export function coordinatorLedger(input: {
   return [
     `### Coordinating: ${item.title} (id ${item.id}), ${done.length} of ${pieces.length} task(s) in`,
     ...branchLines(input.repos, input.merge),
+    ...(decisions.length > 0 ? ["Waiting for the person to decide:"] : []),
+    ...decisions
+      .slice(0, ROWS_SHOWN)
+      .map(
+        ({ on, decision }) =>
+          `- ${decision.id} (${decisionType(decision)}) on ${on.id}: ${clip(decision.title, 160)}`,
+      ),
+    ...(decisions.length > ROWS_SHOWN ? [`- and ${decisions.length - ROWS_SHOWN} more`] : []),
     ...sections,
     done.length > 0 && `In: ${done.map((piece) => piece.task.id).join(", ")}`,
     nextLine((state) => of(state).length),
@@ -177,6 +213,10 @@ export function shipProblems(input: {
     if (!piece) problems.push(`leaveOut names ${id}, which is not a task under "${item.title}".`);
     else if (piece.state === "in" || piece.state === "verify")
       problems.push(`${id} can't be left out: its work is already in this branch.`);
+    else if (piece.state === "mine")
+      problems.push(
+        `${id} can't be left out while it is in hand here: finish it, or take its changes out and call board_link {taskId: "${item.id}"}.`,
+      );
   }
   for (const piece of pieces)
     if (piece.state !== "in" && !left.has(piece.task.id))
@@ -208,9 +248,10 @@ const STATE_WORDS: Record<Exclude<PieceState, "in">, string> = {
   merge: "finished on another branch",
   verify: "not shown to hold on this branch",
   uncommitted: "finished with uncommitted work",
+  mine: "in hand in this thread",
   working: "being worked on",
   send: "open",
-  start: "open, with no thread",
+  start: "open, not begun",
   held: "waiting",
   elsewhere: "finished in another repository",
 };

@@ -997,7 +997,7 @@ export const goalStartPrompt = (
   );
 /** Starts a feature's or module's coordinator; the thread is already on it when this is sent. */
 export const coordinatePrompt = (task: Pick<BoardTask, "id" | "title">) =>
-  `Coordinate "${task.title}": call board_coordinate {action: "start", taskId: "${task.id}"}, bring what its tasks have finished together on this branch and check it, then tell me where every open task stands. Don't ship yet.`;
+  `Coordinate "${task.title}": call board_coordinate {action: "start", taskId: "${task.id}"}, bring what its tasks have finished together on this branch and check it, then tell me where it stands, what I need to decide and what you would do next. Don't start or ship anything yet.`;
 /**
  * The coordinators that cover `task`: its own, one above it, or those below it. There is one for
  * any task, so while the list isn't empty the item takes no other.
@@ -1007,9 +1007,13 @@ export const coordinatorsOf = (
   task: BoardTask,
 ): ReadonlyArray<{ readonly chat: BoardChat; readonly item: BoardTask }> =>
   [...ancestorsOf(index, task), ...subtreeOf(index, task)].flatMap((item) =>
-    item.chats
-      .filter((chat) => chat.sessionId === item.coordinator)
-      .map((chat) => ({ chat, item })),
+    item.coordinator === null || item.coordinator === undefined
+      ? []
+      : // While it works one of the item's tasks, the thread is listed on that task.
+        subtreeOf(index, item)
+          .flatMap(({ chats }) => chats)
+          .filter((chat) => chat.sessionId === item.coordinator)
+          .map((chat) => ({ chat, item })),
   );
 /** Opens the Goal's thread without starting the Goal, so the person can clarify things first. */
 export const goalDiscussPrompt = (

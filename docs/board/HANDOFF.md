@@ -199,8 +199,14 @@ the detail; update the board task after it.
   get one "Merging:" line; it says how, not when. The feature overview no longer hides ticked
   must-dos and to-dos. Model-facing text changed, no eval run. Not built: a per-repo target.
 - **Coordinator of a feature or module** (seen in the web app against a dev server with the Replay
-  provider, 2026-12-23): one thread integrates what the tasks' threads finished and ships it once
-  (`board_coordinate`, `coordinate.ts`, the Coordinator card). Only who coordinates is stored
+  provider, 2026-12-23): one thread runs the item with the person, like its project manager
+  (`board_coordinate`, `coordinate.ts`, the Coordinator card). It leads with the open decisions,
+  works the agreed tasks itself one at a time, merges what other threads finished and ships it once.
+  `board_link` to a task under the item keeps the role, and marking that task done brings the thread
+  back to the item (`coordinatedIn` in `edit.ts`); a link elsewhere ends it. The Board section of its
+  thread details lists every task with its thread, decisions and handoff, and a task's thread links
+  its coordinator (`boardThreadLinks.logic.ts`); that list says "finished", never "merged", since
+  only git knows and the board view doesn't read it. Only who coordinates is stored
   (`Task.coordinator`); where each task stands is read each time from done evidence, git and live
   threads, so work done without the coordinator is never out of step. Ship refuses while a task is
   neither in and verified nor left out by name, or no check ran in that thread since its last
@@ -296,8 +302,9 @@ Windows; new keys were taken from `vp run i18n:generate` output and added to all
 - Goal Mode replaces Dispatch, Batch and Orchestra; a Goal points at tasks and keeps no status copy.
 - A Goal is driven only by its thread. The Goals screen therefore starts that thread and talks to
   it, and never writes the Goal file the executor is also writing.
-- A coordinator is not a Goal: a Goal does open tasks in one thread, a coordinator brings together
-  work that separate threads did. A thread that runs a Goal can't take the role.
+- A coordinator is not a Goal: a Goal works a fixed set of tasks to the end by itself, a coordinator
+  works with the person, task by task, and also takes in what other threads did. Other threads are
+  the exception (owner, 2026-12-23). A thread that runs a Goal can't take the role.
 - Delegation uses T3's `delegate_task`, which already wakes the parent: no new wake-up was built.
 - Auto mode settles decisions as "settled by the model"; a person's decision always wins.
 - The avatar's timing lives in CSS (`steps()`, run counts, `animationend`), not in timers or

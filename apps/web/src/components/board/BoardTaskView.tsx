@@ -832,7 +832,9 @@ function ThreadsTab(
                 </span>
                 {worked !== undefined ? (
                   <Badge variant="outline">
-                    {gt`Worked on it · ticked ${{ step: worked.step }}`}
+                    {worked.step === ""
+                      ? gt`Worked on it`
+                      : gt`Worked on it · ticked ${{ step: worked.step }}`}
                   </Badge>
                 ) : null}
                 <Badge
@@ -2020,7 +2022,7 @@ function BuildCard(props: BoardTaskViewProps) {
   );
 }
 
-/** The one thread that merges what the item's tasks finish into a single branch and ships it. */
+/** The one thread that runs the item with the person, and ships its tasks as one. */
 function CoordinatorCard(props: BoardTaskViewProps) {
   const gt = useGT();
   const { index, task } = props;
@@ -2059,8 +2061,8 @@ function CoordinatorCard(props: BoardTaskViewProps) {
     <Card title={gt`Coordinator`}>
       <Muted>
         <T>
-          One thread brings together what the tasks here finish, checks it as a whole and ships it
-          once.
+          One thread to talk to about everything here: it helps you decide, works the tasks, brings
+          them together and ships them once.
         </T>
       </Muted>
       <div>
