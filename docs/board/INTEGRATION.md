@@ -149,8 +149,8 @@ board's face. See [RECONCILIATION.md](RECONCILIATION.md) for what changes and wh
     `environment/ServerEnvironment.ts`: serve and advertise them (done)
   - `packages/client-runtime/src/state/presentation.ts`: `projectBoardSupportedAtom` (done)
   - `apps/web`: sidebar Board entry, `/board` utility path, i18n catalogs (done)
-- Upstream is `upstream` (`https://github.com/pingdotgg/t3code`). Rebase `board/integration` on
-  `upstream/main` regularly.
+- Upstream is `upstream` (`https://github.com/pingdotgg/t3code`). Merge it into `main`, never rebase;
+  [HANDOFF.md](HANDOFF.md) has the steps.
 
 ## Dev notes (Windows)
 

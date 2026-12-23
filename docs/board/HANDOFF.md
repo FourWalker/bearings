@@ -5,9 +5,9 @@ State (2026-12-23). One living file: rewrite in place, never append.
 **Objective.** Finish the features in [NEXT-FEATURES.md](NEXT-FEATURES.md) so the owner has a usable
 release for NEFX work. Read that brief and [PROGRESS.md](PROGRESS.md) first.
 
-**Repo.** `C:\Claude-Works\t3code-board`, branch `board/continue-integration`, pushed to `origin`
-(github.com/FourWalker/t3code-board) on the owner's say-so for this run. Ask again before the next
-push or any PR.
+**Repo.** `C:\Claude-Works\t3code-board`, `origin` is github.com/FourWalker/bearings. `main` is the
+only long-lived branch and holds the latest version: start every branch from it (owner, 2026-12-23).
+Ask before a push or a PR.
 
 **Board.** This fork has its own board since 2026-11-24: id `t3-board` ("Bearings"), 8 features, 37
 items, brought up to date on 2026-11-25 (Focus Mode and Bearings identity added);, bugs under Board core › Storage and ids, the release-slots proposal as recommendation R1.
@@ -357,8 +357,8 @@ Pin bar's swell and peek never looked at live.
 - Dev on the Dev Board copy: `T3_BOARD_HOME=<clone>/.t3/claude-board node_modules/.bin/vp.cmd run dev
   --home-dir <clone>/.t3`. Without `T3_BOARD_HOME` the dev server reads the real boards in
   `~/.claude-board` (used for the NEFX Goal run; `C:\nfx` is a project in the dev T3 home).
-- Upstream: `upstream` is pingdotgg/t3code, merged in full up to `ce5940ef3e` (2026-12-22) on
-  `sync/upstream-2026-12-22`. Merge it with `git merge <pinned sha>` (never rebase); `git rerere` is
+- Upstream: `upstream` is pingdotgg/t3code, merged in full up to `ce5940ef3e` (2026-12-22).
+  Merge it with `git merge <pinned sha>` (never rebase); `git rerere` is
   on, so resolutions repeat themselves. Size a merge first with
   `git merge-tree --write-tree --name-only HEAD <sha>`, which writes no files. Never hand-merge
   `pnpm-lock.yaml`: take upstream's and let `vp i` add the fork's packages. Where upstream rewrote a
