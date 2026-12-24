@@ -325,10 +325,10 @@ it.effect("records a thread's turns, answers and changed files on its board task
       );
       expect((yield* session())?.status).toBe("idle");
 
-      // A helper that ends late repeats its older run; the newest answer stays.
-      yield* Effect.promise(() => chat.turnComplete("Ready to ship.", false));
+      // A helper that ends late repeats its older run: the wait is over, the newest answer stays.
+      yield* Effect.promise(() => chat.turnComplete("Ready to ship.", true));
       yield* reactor.handle(second("completed"));
-      expect((yield* session())?.lastAnswer).toBe("Ready to ship.");
+      expect(yield* session()).toMatchObject({ status: "idle", lastAnswer: "Ready to ship." });
 
       // Unlinking the board issue in T3 unlinks the task; linking it again relinks it.
       issues = [];
