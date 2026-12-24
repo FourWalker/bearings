@@ -7,6 +7,7 @@ import * as NodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 
 import { BoardChat } from "./chat.ts";
+import { agreesToShip } from "./coordinate.ts";
 import { readDashboard } from "./dashboard.ts";
 import { addDecision, editTask, settleDecision } from "./edit.ts";
 import { closeGoal, loadGoal, saveGoal } from "./goal.ts";
@@ -1748,13 +1749,71 @@ describe("BoardChat", () => {
     expect(await coordinate(ship)).toMatch(/^Ready to ship/);
     await whole.turnStart("yes");
     // The yes was for the commits shown, not for one made after it.
-    git(tree("whole"), "commit", "-q", "--allow-empty", "-m", "more", "--date", "now");
-    await whole.recordCheck({ id: "w2", command: "npm test", exitCode: 0, at: later });
-    for (const taskId of ["alpha", "beta"])
-      await whole.runTool("board_update", { taskId, review: { ok: true, note: "Both hold." } });
+    await write(tree("whole"), "shared.ts", "changed again\n");
+    git(tree("whole"), "commit", "-qam", "more");
+    // Files changed since the reviews: the full check that passed on them is enough.
+    expect(await coordinate({ action: "status" })).toContain("In: alpha, beta, delta");
     expect(await coordinate(ship)).toMatch(/^Ready to ship/);
-    await whole.turnStart("yes");
-    expect(await coordinate(ship)).toMatch(/^The person agreed[^]*open ONE merge request/);
+
+    // Built in its own worktree by a thread that ticked every step and stopped there.
+    git(ws, "worktree", "add", "-q", "-b", "t3/gamma", tree("gamma"));
+    const gamma = await open("t-gamma", tree("gamma"));
+    await gamma.linkTask({ taskId: "gamma" });
+    await gamma.savePlan({ markdown: "## Phase A — Build\n- [ ] A1 Build it" });
+    await write(tree("gamma"), "gamma.ts", "gamma\n");
+    await gamma.filesChanged([NodePath.join(tree("gamma"), "gamma.ts")]);
+    expect(
+      (await gamma.runTool("board_handoff", { step: "A1", markdown: "Built." }))?.text,
+    ).toMatch(/No unticked steps left. If the task is complete, commit it and mark it done/);
+    await gamma.setLive(false);
+    expect(await coordinate({ action: "status" })).toMatch(
+      /Every step ticked, not marked done[^]*- gamma [^]*thread t-gamma[^]*t3\/gamma @ \w+, 1 uncommitted[^]*Next: settle the tasks that are built/,
+    );
+    git(tree("gamma"), "add", ".");
+    git(tree("gamma"), "commit", "-qm", "gamma");
+    await gamma.recordCheck({ id: "g", command: "npm test", exitCode: 0, at: 1 });
+    // The coordinator marks it done: the board records where the work is, not this checkout.
+    const settled = await whole.runTool("board_update", { taskId: "gamma", status: "done" });
+    expect(settled?.text).toMatch(/Done evidence: \S+ t3\/gamma @ \w+, 1 file\(s\)/);
+    expect(settled?.text).not.toContain("outside the board's folders");
+    expect(await coordinate({ action: "status" })).toMatch(/not in this branch[^]*- gamma /);
+    merge("gamma");
+    const all = { action: "ship" };
+
+    // Someone else's work landed on the target meanwhile: it was never checked with this.
+    await write(ws, "other.ts", "other\n");
+    git(ws, "add", ".");
+    git(ws, "commit", "-qm", "other");
+    expect(await coordinate(all)).toMatch(/^Not ready[^]*main has commits that are not in this/);
+    git(tree("whole"), "merge", "-q", "--no-edit", "main");
+    expect(await coordinate(all)).toMatch(/^Ready to ship/);
+
+    // After a question of theirs, a bare yes may answer something else; an order to ship can't.
+    await whole.turnStart("What does gamma do for customers?");
+    await whole.turnStart("ok");
+    expect(await coordinate(all)).toMatch(/^Ready to ship/);
+    await whole.turnStart("And beta?");
+    await whole.turnStart("Great. Ship it, and push.");
+    expect(await coordinate(all)).toMatch(/^The person agreed[^]*open ONE merge request/);
+  });
+
+  it.each<[wrote: string, asked: boolean, later: boolean]>([
+    ["yes", true, false],
+    ["Yes, merge it into main and push.", true, true],
+    ["ship it", true, true],
+    ["Looks good, ship it!", true, true],
+    ["Perfect. Can you also file the follow-up? Merge it.", true, true],
+    ["sounds good", true, false],
+    ["Ship now (recommended)", true, true],
+    ["ship it?", false, false],
+    ["Don't merge yet", false, false],
+    ["ok but wait for Ana", false, false],
+    ["Ship it tomorrow", false, false],
+    ["The ship button is broken", false, false],
+    ["Go through the list again", false, false],
+    ["What would you ship first?", false, false],
+  ])("takes %j as the person's yes to a shipment: %s, later: %s", (text, asked, later) => {
+    expect([agreesToShip(text), agreesToShip(text, true)]).toEqual([asked, later]);
   });
 
   it("keeps one coordinator per item, shows it what waits, and lets the role go", async () => {

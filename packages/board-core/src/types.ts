@@ -145,6 +145,13 @@ export interface TaskSessionRef {
   ticked?: { step: string; at: number } | undefined;
 }
 
+export interface PendingWrite {
+  readonly key: string;
+  readonly agreed?: boolean | undefined;
+  /** The person wrote about something else since it was asked. */
+  readonly stale?: boolean | undefined;
+}
+
 export interface CheckResult {
   id: string;
   command: string;
@@ -408,7 +415,7 @@ export interface Session {
   /** The board's Assistant: answers for the whole board and is never on a task. */
   assistant?: boolean | undefined;
   /** Writes refused for want of the person's yes; `agreed` once they said yes after the refusal. */
-  pendingWrites?: ReadonlyArray<{ key: string; agreed?: boolean | undefined }> | undefined;
+  pendingWrites?: ReadonlyArray<PendingWrite> | undefined;
   /** Set with `goalId` on a Goal's worker: the group it was given. */
   goalGroup?: string | undefined;
   /** Linked by creating the item, not at the person's ask: moves to the next item it creates, until work starts. */

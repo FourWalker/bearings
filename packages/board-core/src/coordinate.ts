@@ -6,7 +6,15 @@
  */
 import { clip } from "./text.ts";
 import { decisionType } from "./store.ts";
-import type { Decision, DecisionType, DoneEvidence, MergeMode, RepoState, Task } from "./types.ts";
+import type {
+  CheckResult,
+  Decision,
+  DecisionType,
+  DoneEvidence,
+  MergeMode,
+  RepoState,
+  Task,
+} from "./types.ts";
 import { filesIn } from "./verify.ts";
 
 export type PieceState =
@@ -18,6 +26,8 @@ export type PieceState =
   | "verify"
   /** Finished with work left out of its commit. */
   | "uncommitted"
+  /** Every plan step ticked, and nobody marked it done. */
+  | "built"
   | "working"
   /** Open, and its thread is idle. */
   | "send"
@@ -114,6 +124,10 @@ const SECTIONS: ReadonlyArray<readonly [PieceState, string]> = [
     "Finished with uncommitted work (its thread commits it, then sets the task active and done again):",
   ],
   [
+    "built",
+    'Every step ticked, not marked done (uncommitted: its thread commits it first. Then, if its handoff says it is complete, board_update {taskId, status: "done"}: the board records its own branch and commit, and it is listed to merge):',
+  ],
+  [
     "merge",
     "Finished, not in this branch (merge in this order; changes already here under another commit, as after a squash merge, need a review instead):",
   ],
@@ -129,14 +143,18 @@ const SECTIONS: ReadonlyArray<readonly [PieceState, string]> = [
 ];
 
 /** The one thing to do now, the most finished work first. */
-function nextLine(pieces: ReadonlyArray<Piece>): string {
+function nextLine(pieces: ReadonlyArray<Piece>, repos: ReadonlyArray<RepoState>): string {
   const count = (state: PieceState) => pieces.filter((piece) => piece.state === state).length;
   if (pieces.some(({ state, here }) => state === "working" && here))
     return "Next: a thread is working in this checkout, so don't merge, commit or run checks here. End your turn; its finish wakes you.";
+  if (repos.some(({ dirty }) => dirty > 0))
+    return "Next: this checkout has uncommitted changes and no thread is working in it. Find whose they are (a task's thread that stopped halfway?) and have that thread finish or commit them before anything else happens here. Never discard them.";
+  if (count("built") > 0)
+    return "Next: settle the tasks that are built but not marked done, then bring the finished work in and check it once.";
   if (count("merge") + count("uncommitted") > 0)
     return "Next: bring the finished work in, then check it once.";
   if (count("verify") > 0)
-    return "Next: run the full checks on this branch, then record what you found on each task above with board_update {taskId, review: {ok, note}}.";
+    return "Next: run the full checks on this branch. A pass settles the tasks whose files only changed since; for one still listed after it, record what you found with board_update {taskId, review: {ok, note}}.";
   if (count("send") + count("start") > 0)
     return "Next: everything finished is in. Give the next task the person agreed to its own thread with delegate_task; none agreed yet: propose which comes first and why. It can also ship without them (leaveOut).";
   if (count("elsewhere") > 0)
@@ -147,13 +165,20 @@ function nextLine(pieces: ReadonlyArray<Piece>): string {
 }
 
 /** Where the work comes together: the repos as checked out here, against the merge target. */
-function branchLines(repos: ReadonlyArray<RepoState>, merge: MergeMode | null): string[] {
+function branchLines(
+  repos: ReadonlyArray<RepoState>,
+  merge: MergeMode | null,
+  behind: ReadonlyArray<string>,
+): string[] {
   if (repos.length === 0) return ["No git repository here: there is no branch to integrate on."];
-  return repos.map((repo) =>
-    merge && repo.branch === merge.target
-      ? `${repo.name} is on ${repo.branch}, the target itself: check out a branch of its own before merging anything here.`
-      : `Integration branch: ${repo.name} · ${repo.branch} @ ${repo.head}${repo.dirty ? ` · ${repo.dirty} uncommitted` : ""}${repo.target && typeof repo.aheadOfTarget === "number" ? ` · ${repo.aheadOfTarget} commit(s) not in ${repo.target}` : ""}`,
-  );
+  return [
+    ...repos.map((repo) =>
+      merge && repo.branch === merge.target
+        ? `${repo.name} is on ${repo.branch}, the target itself: check out a branch of its own before merging anything here.`
+        : `Integration branch: ${repo.name} · ${repo.branch} @ ${repo.head}${repo.dirty ? ` · ${repo.dirty} uncommitted` : ""}${repo.target && typeof repo.aheadOfTarget === "number" ? ` · ${repo.aheadOfTarget} commit(s) not in ${repo.target}` : ""}`,
+    ),
+    ...behind.map((line) => `${line} Merge it in here before the final checks.`),
+  ];
 }
 
 /** The coordinated item as its coordinator reads it. */
@@ -162,6 +187,8 @@ export function coordinatorLedger(input: {
   readonly pieces: ReadonlyArray<Piece>;
   readonly repos: ReadonlyArray<RepoState>;
   readonly merge: MergeMode | null;
+  /** One line for each repo whose merge target has moved on without this branch. */
+  readonly behind: ReadonlyArray<string>;
   readonly decisions: ReadonlyArray<WaitingDecision>;
 }): string {
   const { item, pieces, decisions } = input;
@@ -181,8 +208,12 @@ export function coordinatorLedger(input: {
   const done = of("in");
   return [
     `### Coordinating: ${item.title} (id ${item.id}), ${done.length} of ${pieces.length} task(s) in`,
-    ...branchLines(input.repos, input.merge),
-    ...(decisions.length > 0 ? ["Waiting for the person to decide:"] : []),
+    ...branchLines(input.repos, input.merge, input.behind),
+    ...(decisions.length > 0
+      ? [
+          `Waiting for the person to decide${decisions.some(({ decision }) => decisionType(decision) === "optional") ? " (optional: built as recommended, theirs to change)" : ""}:`,
+        ]
+      : []),
     ...decisions
       .slice(0, ROWS_SHOWN)
       .map(
@@ -192,10 +223,35 @@ export function coordinatorLedger(input: {
     ...(decisions.length > ROWS_SHOWN ? [`- and ${decisions.length - ROWS_SHOWN} more`] : []),
     ...sections,
     done.length > 0 && `In: ${done.map((piece) => piece.task.id).join(", ")}`,
-    nextLine(pieces),
+    nextLine(pieces, input.repos),
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+const SHIP_VERB = "(?:ship|merge|push|land|release)";
+const SHIP_ORDER = new RegExp(
+  `^(?:(?:ok(?:ay)?|yes|yep|great|good|perfect|cool|nice|alright|right|now|then|and|so|please|just|let'?s|you (?:can|may)|go ahead and|looks? (?:good|great|fine),?(?: to me)?)[\\s,:–-]*)*${SHIP_VERB}(?=$|\\s*[.!,;)]|\\s+(?:it|this|that|them|all|everything|now|to|into|and|please|with)\\b)`,
+  "i",
+);
+const SHORT_YES =
+  /^(?:(?:yes|yep|yeah|yup|y|ok|okay|sure|confirm(?:ed)?|approved?|proceed|go ahead|do it|please do|absolutely|definitely|of course|go for it|lgtm)\b|(?:go|let'?s go|sounds good|looks good|👍)(?=$|\s*[.!,]))/iu;
+const NOT_YET =
+  /\b(?:not (?:yet|now|ready|ship|merge|push|until)|(?:don'?t|do not|never|before (?:you|we|i)|without|instead of|stop)\s+(?:\w+\s+)?(?:ship|merg|push|land|releas)\w*|wait|hold (?:on|off|it)|later|tomorrow|until|unless|but first|first,)\b/i;
+
+/**
+ * Whether the person's own words agree to a shipment they were asked about, in whatever words.
+ * `stale`: they wrote about something else since, so a bare "yes" may answer that instead.
+ */
+export function agreesToShip(text: string, stale = false): boolean {
+  if (NOT_YET.test(text)) return false;
+  const said = text
+    .split(/(?<=[.!?;])\s+|\n+|,\s+(?:and|then|so)\s+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence && !sentence.endsWith("?"));
+  return (
+    said.some((sentence) => SHIP_ORDER.test(sentence)) || (!stale && SHORT_YES.test(said[0] ?? ""))
+  );
 }
 
 /** Why the item can't ship from this branch yet, one line each; empty when it can. */
@@ -205,6 +261,7 @@ export function shipProblems(input: {
   readonly leaveOut: ReadonlyArray<string>;
   readonly repos: ReadonlyArray<RepoState>;
   readonly merge: MergeMode | null;
+  readonly behind: ReadonlyArray<string>;
 }): string[] {
   const { item, pieces, repos, merge } = input;
   const problems: string[] = [];
@@ -232,9 +289,14 @@ export function shipProblems(input: {
         `${repo.name} is on ${repo.branch}, the target itself: ship from a branch of its own.`,
       );
   }
-  const check = item.checks?.find(({ by }) => by === item.coordinator?.sessionId);
-  const committed = Math.max(0, ...repos.map((repo) => repo.lastCommitAt));
-  if (!check || check.at < committed)
+  problems.push(
+    ...input.behind.map(
+      (line) =>
+        `${line} What would land was never checked together with it: merge it in here, then run the full checks again.`,
+    ),
+  );
+  const check = lastCheckHere(item, repos);
+  if (!check)
     problems.push(
       "No check has run on this branch since its last commit: run the full checks as one single command so the result is recorded.",
     );
@@ -243,10 +305,21 @@ export function shipProblems(input: {
   return problems;
 }
 
+/** The coordinator's latest check, unless a commit made here since outdates it. */
+export function lastCheckHere(
+  item: Task,
+  repos: ReadonlyArray<Pick<RepoState, "lastCommitAt">>,
+): CheckResult | null {
+  const check = item.checks?.find(({ by }) => by === item.coordinator?.sessionId);
+  const committed = Math.max(0, ...repos.map((repo) => repo.lastCommitAt));
+  return check && check.at >= committed ? check : null;
+}
+
 const STATE_WORDS: Record<Exclude<PieceState, "in">, string> = {
   merge: "finished on another branch",
   verify: "not shown to hold on this branch",
   uncommitted: "finished with uncommitted work",
+  built: "every step ticked, not marked done",
   working: "being worked on",
   send: "open",
   start: "open, not begun",
@@ -258,7 +331,8 @@ const STATE_WORDS: Record<Exclude<PieceState, "in">, string> = {
 export function shipSummary(pieces: ReadonlyArray<Piece>, leaveOut: ReadonlyArray<string>): string {
   const left = new Set(leaveOut);
   const shipped = pieces.filter((piece) => !left.has(piece.task.id));
-  const said = (task: Task) => task.doneNote || task.lastAction?.text || task.description;
+  // Its last action speaks of commits and branches; this is read by the person who says yes.
+  const said = (task: Task) => task.doneNote || task.description || (task.lastAction?.text ?? "");
   return [
     "It holds:",
     ...shipped.map(
