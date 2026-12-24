@@ -194,6 +194,11 @@ export const nodeGit: BoardGit = {
   },
   commit: (dir, ref) =>
     git(dir, ["rev-parse", "--short", "--verify", "--quiet", `${ref}^{commit}`]),
+  committed: async (dir, from) => {
+    const range = [`${from}..HEAD`, "--first-parent", "--no-merges"];
+    const out = await git(dir, ["log", "--name-only", "--format=", "-z", ...range, "--"]);
+    return out === null ? null : [...new Set(out.split(/[\0\n]+/).filter(Boolean))];
+  },
   contains: async (dir, commit, ref) =>
     (await gitOk(dir, ["cat-file", "-e", `${commit}^{commit}`]))
       ? gitOk(dir, ["merge-base", "--is-ancestor", commit, ref])

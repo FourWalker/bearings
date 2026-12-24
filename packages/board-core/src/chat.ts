@@ -112,7 +112,8 @@ import {
 } from "./seenContext.ts";
 import { BOARD_TOOL_NAMES } from "./tools.ts";
 import { findOnBoard, namedTask, queryWords, type SearchHit, wholeWord } from "./search.ts";
-import { type DoneCheck, doneEvidence, evidenceLine, verifyDone } from "./verify.ts";
+import { checkoutsOf, doneRecord } from "./doneRecord.ts";
+import { type DoneCheck, evidenceLine, verifyDone } from "./verify.ts";
 import { checksForTask, liveOf } from "./view.ts";
 import {
   base,
@@ -294,27 +295,6 @@ export const mergeLine = (board: Board | null, chain: ReadonlyArray<Task>): stri
   const request = chain.find((t) => t.mergeRequest && levelOf(t) !== 3)?.mergeRequest;
   return `Merging: finished work ${merge.mode === "request" ? `reaches ${merge.target} through a merge request, never merged straight in` : `is merged directly into ${merge.target}`} (${merge.from ? `set on "${merge.from.title}"` : "the board's mode"}). This says how, not when: push, open the request or merge only when the person asks in that turn.${request ? ` Open merge request: ${request}` : ""}`;
 };
-
-interface Checkout {
-  readonly cwd: string;
-  readonly repo: { readonly repo: string; readonly name: string } | null;
-}
-
-/** The task's files under the repos named: other checkouts of a repo hold them under other paths. */
-const filesAsIn = (
-  t: Task,
-  repos: ReadonlyArray<{ readonly repo: string; readonly name: string }>,
-  worked: ReadonlyArray<Checkout>,
-): string[] => [
-  ...new Set(
-    (t.files ?? []).map((file) => {
-      if (repos.some(({ repo }) => isInside(file, repo))) return file;
-      const from = worked.find(({ repo }) => repo && isInside(file, repo.repo))?.repo;
-      const to = from && repos.find(({ name }) => name === from.name);
-      return from && to ? `${to.repo}${file.slice(from.repo.length)}` : file;
-    }),
-  ),
-];
 
 interface PendingCheckpoint {
   readonly boardId: string;
@@ -2564,7 +2544,13 @@ ${this.related}`
     this.sess = await setSessionTask(
       this.store,
       this.boardId,
-      { ...s, pickupNote, autoLinked: undefined, heartbeatAt: this.now() },
+      {
+        ...s,
+        pickupNote,
+        autoLinked: undefined,
+        heartbeatAt: this.now(),
+        workFrom: await this.workFrom(t),
+      },
       t,
     );
     await this.rebuildContext();
@@ -2620,34 +2606,6 @@ ${this.related}`
       workspaceLabel: this.sess?.workspaceLabel ?? "",
       at: this.now(),
     };
-  }
-
-  /** The folders the task's threads worked in, the latest first, with the repo each one is in. */
-  private async checkoutsOf(t: Task): Promise<ReadonlyArray<Checkout>> {
-    const refs = new Set(t.sessions.map(({ sessionId }) => sessionId));
-    const threads = (await this.store.listSessions(this.boardId))
-      .filter((x) => x.taskId === t.id || refs.has(x.sessionId))
-      .toSorted((a, b) => b.updatedAt - a.updatedAt);
-    const folders = [...new Set(threads.map(({ cwd }) => cwd))];
-    return Promise.all(
-      folders.map(async (cwd) => ({
-        cwd,
-        repo: (await this.git.repo?.(cwd).catch(() => null)) ?? null,
-      })),
-    );
-  }
-
-  /**
-   * The repos a task is finished in. Another thread marking it done (its coordinator) stands on
-   * its own branch, which says nothing about the work: the checkout it was done in does.
-   */
-  private async doneRepos(t: Task, worked: ReadonlyArray<Checkout>): Promise<RepoState[]> {
-    const mine = await this.reposFor(t);
-    if (this.sess?.taskId === t.id) return mine;
-    const left = worked.find(({ repo }) => repo && mine.some(({ name }) => name === repo.name));
-    if (!left?.repo || mine.some(({ repo }) => repo === left.repo?.repo)) return mine;
-    const state = await this.git.state(left.cwd).catch(() => null);
-    return state ? mine.map((repo) => (repo.name === state.name ? state : repo)) : mine;
   }
 
   /** Why `t` can't be marked done yet, or null: open blocker and mandatory decisions hold it. */
@@ -2721,13 +2679,15 @@ ${this.related}`
     if (a.status === "active" || a.status === "paused" || a.status === "done") t.status = a.status;
     let evidence = "";
     if (!wasDone && t.status === "done") {
-      const worked = await this.checkoutsOf(t);
-      const repos = await this.doneRepos(t, worked);
-      t.doneEvidence = doneEvidence(
-        { ...t, files: filesAsIn(t, repos, worked) },
-        repos,
-        this.now(),
-      );
+      t.doneEvidence = await doneRecord({
+        store: this.store,
+        git: this.git,
+        boardId: this.boardId,
+        task: t,
+        mine: await this.reposFor(t),
+        own: this.sess?.taskId === t.id,
+        at: this.now(),
+      });
       leftStates.clear();
       evidence = evidenceLine(t.doneEvidence);
     } else if (wasDone && t.status !== "done") delete t.doneEvidence;
@@ -2935,7 +2895,7 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
   /** Files a finished task touched outside every folder of the board: leftovers later work can't find. */
   private async leftoversOf(t: Task): Promise<string> {
     // The checkouts of the task's threads (worktrees) are the board's folder under other paths.
-    const copies = (await this.checkoutsOf(t)).map(({ cwd }) => cwd);
+    const copies = (await checkoutsOf(this.store, this.git, this.boardId, t)).map(({ cwd }) => cwd);
     const own = this.sess ? [this.sess.cwd] : [];
     const roots = [...(this.board?.roots ?? []).map((root) => root.path), ...copies, ...own];
     const outside = (t.files ?? []).filter((file) => !roots.some((root) => isInside(file, root)));
@@ -3326,6 +3286,20 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
     return reply(
       `${replaces ? "Rewrote" : "Saved"} knowledge "${title}" on ${LEVEL_NAME[levelOf(owner)]} "${owner.title}" (${entry.id}); threads under it start with it.`,
     );
+  }
+
+  /** Where the thread begins on `t`: what it commits from here on is the task's work. */
+  private async workFrom(t: Task): Promise<Session["workFrom"]> {
+    if (this.sess?.workFrom?.taskId === t.id) return this.sess.workFrom;
+    if (levelOf(t) < 3 || !this.git.commit) return undefined;
+    const { commit } = this.git;
+    const heads = await Promise.all(
+      (await this.repoNamesHere(t)).map(async ({ repo }) => ({
+        repo,
+        head: (await commit(repo, "HEAD")) ?? "",
+      })),
+    );
+    return { taskId: t.id, heads: heads.filter(({ head }) => head) };
   }
 
   async linkTasks(a: Record<string, unknown>): Promise<BoardReply> {

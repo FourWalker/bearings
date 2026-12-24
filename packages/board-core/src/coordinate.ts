@@ -336,13 +336,14 @@ const STATE_WORDS: Record<Exclude<PieceState, "in">, string> = {
 export function shipSummary(pieces: ReadonlyArray<Piece>, leaveOut: ReadonlyArray<string>): string {
   const left = new Set(leaveOut);
   const shipped = pieces.filter((piece) => !left.has(piece.task.id));
-  // Its last action speaks of commits and branches; this is read by the person who says yes.
-  const said = (task: Task) => task.doneNote || task.description || (task.lastAction?.text ?? "");
+  const said = (task: Task) =>
+    task.doneNote ||
+    [clip(task.description, 160), clip(task.lastAction?.text ?? "", 160)]
+      .filter(Boolean)
+      .join(" Last action: ");
   return [
     "It holds:",
-    ...shipped.map(
-      ({ task }) => `- ${task.title}${said(task) ? `: ${clip(said(task), 160)}` : ""}`,
-    ),
+    ...shipped.map(({ task }) => `- ${task.title}${said(task) ? `: ${said(task)}` : ""}`),
     left.size > 0 && `Left out: ${[...left].join(", ")}`,
     ...pieces
       .filter(({ task, here }) => here && left.has(task.id))

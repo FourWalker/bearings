@@ -1761,7 +1761,6 @@ describe("BoardChat", () => {
     await gamma.linkTask({ taskId: "gamma" });
     await gamma.savePlan({ markdown: "## Phase A — Build\n- [ ] A1 Build it" });
     await write(tree("gamma"), "gamma.ts", "gamma\n");
-    await gamma.filesChanged([NodePath.join(tree("gamma"), "gamma.ts")]);
     expect(
       (await gamma.runTool("board_handoff", { step: "A1", markdown: "Built." }))?.text,
     ).toMatch(/No unticked steps left. If the task is complete, commit it and mark it done/);
@@ -1776,6 +1775,13 @@ describe("BoardChat", () => {
     const settled = await whole.runTool("board_update", { taskId: "gamma", status: "done" });
     expect(settled?.text).toMatch(/Done evidence: \S+ t3\/gamma @ \w+, 1 file\(s\)/);
     expect(settled?.text).not.toContain("outside the board's folders");
+    // So does the person on the board, whose own folder is the main checkout.
+    for (const status of ["active", "done"] as const)
+      await editTask(store, "nefx", "gamma", { op: "update", status }, { by: "t3-app" }, nodeGit);
+    const { doneEvidence } = (await store.loadTask("nefx", "gamma")) ?? {};
+    expect(doneEvidence?.repos.map(({ branch }) => branch)).toEqual(["t3/gamma"]);
+    // Written through a shell, which reports no files: the commit names them.
+    expect(doneEvidence?.files.map((file) => NodePath.basename(file))).toEqual(["gamma.ts"]);
     expect(await coordinate({ action: "status" })).toMatch(/not in this branch[^]*- gamma /);
     merge("gamma");
     const all = { action: "ship" };

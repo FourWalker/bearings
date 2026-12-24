@@ -53,7 +53,7 @@ export function CoordinatorStanding(props: {
               <li key={decision.id}>
                 <button
                   type="button"
-                  className="line-clamp-2 text-start underline decoration-border underline-offset-2 hover:decoration-foreground"
+                  className="line-clamp-3 text-start underline decoration-border underline-offset-2 hover:decoration-foreground"
                   onClick={() => props.onDecide(on)}
                 >
                   {gt`Decide: ${{ title: decision.title }}`}

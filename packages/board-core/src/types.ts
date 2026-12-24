@@ -410,6 +410,13 @@ export interface Session {
   suggestedName?: string | undefined;
   boardModeOff?: boolean | undefined;
   pickupNote?: string | undefined;
+  /** The commits checked out when the thread took its task. */
+  workFrom?:
+    | {
+        readonly taskId: string;
+        readonly heads: ReadonlyArray<{ readonly repo: string; readonly head: string }>;
+      }
+    | undefined;
   /** The Goal this chat is the executor of. */
   goalId?: string | undefined;
   /** The board's Assistant: answers for the whole board and is never on a task. */
