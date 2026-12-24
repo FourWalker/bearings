@@ -59,8 +59,15 @@ it.effect("keeps notes beside the boards, never in one, and a second client sees
     });
     expect(saved).toMatchObject({ id: created.id, title: "Backoff hypothesis", link });
     expect(saved).not.toHaveProperty("body");
-    yield* notes.pin({ boardId: "pay", featureId: null, noteId: created.id });
-    yield* notes.pin({ boardId: "pay", featureId: "retry-policy", noteId: created.id });
+    // Each connected window has its own service: pins made at once in two of them both stay.
+    const otherWindow = yield* DevNotes.make(home, nodeIO);
+    yield* Effect.all(
+      [
+        notes.pin({ boardId: "pay", featureId: null, noteId: created.id }),
+        otherWindow.pin({ boardId: "pay", featureId: "retry-policy", noteId: created.id }),
+      ],
+      { concurrency: "unbounded" },
+    );
 
     // Nothing under the board's folder or in the registry changed; the note is in notebook/.
     expect(yield* Effect.promise(() => snapshot(store.projectDir("pay")))).toEqual(boardBefore);

@@ -15,6 +15,7 @@ import {
   withActivity,
 } from "./activity.ts";
 import { type BoardClock, type BoardIO, systemClock } from "./io.ts";
+import { mergeRecords } from "./merge.ts";
 import { isInside, norm, safeFileName } from "./text.ts";
 import type {
   Board,
@@ -73,9 +74,25 @@ export function findBoard(reg: Registry, cwd: string): { board: Board; root: Roo
   return best;
 }
 
-// One append at a time per record file, whichever store in the process makes it: the server runs
-// several stores over one board home.
-const activityQueues = new Map<string, Promise<void>>();
+// One write at a time per file, in the order asked for, whichever store in the process makes it:
+// the server runs several stores over one board home.
+const writing = new Map<string, Promise<void>>();
+
+function inTurn<A>(path: string, write: () => Promise<A>): Promise<A> {
+  const result = (writing.get(path) ?? Promise.resolve()).then(write);
+  const settled = result.then(
+    () => {},
+    () => {},
+  );
+  writing.set(path, settled);
+  void settled.then(() => {
+    if (writing.get(path) === settled) writing.delete(path);
+  });
+  return result;
+}
+
+// The text each loaded record was read from, to tell on saving whether someone else saved it since.
+const readFrom = new WeakMap<object, string>();
 
 // A board's listings are read many at a time: one by one, each read waits behind every other file
 // call in the process, and a board has hundreds. Bounded, so a cold listing can't flood them.
@@ -95,8 +112,10 @@ export async function readAll<A, B>(
   return out;
 }
 
-const isTask = (value: unknown): value is Task =>
-  typeof value === "object" && value !== null && typeof (value as Task).id === "string";
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isTask = (value: unknown): value is Task => isRecord(value) && typeof value.id === "string";
 
 export class BoardStore {
   readonly home: string;
@@ -116,7 +135,64 @@ export class BoardStore {
     }
   }
   writeJson(path: string, v: unknown): Promise<void> {
-    return this.io.write(path, JSON.stringify(v, null, 2));
+    const text = JSON.stringify(v, null, 2);
+    return inTurn(path, () => this.io.write(path, text));
+  }
+  /** `readJson` for a record that `saveRecord` may write back. */
+  private async loadRecord<V extends object>(path: string): Promise<V | null> {
+    try {
+      const text = await this.io.read(path);
+      const value = JSON.parse(text) as V | null;
+      if (value !== null) readFrom.set(value, text);
+      return value;
+    } catch {
+      return null;
+    }
+  }
+  /**
+   * Writes a loaded record back, with what others saved to the file since it was loaded; `record`
+   * takes those changes too. Returns what the file held before.
+   */
+  private saveRecord(path: string, record: object): ReturnType<BoardStore["readForUpdate"]> {
+    return inTurn(path, async () => {
+      const held = await this.readForUpdate(path);
+      const base = readFrom.get(record);
+      if (
+        typeof held === "object" &&
+        base !== undefined &&
+        held.text !== base &&
+        isRecord(held.value)
+      ) {
+        const target = record as Record<string, unknown>;
+        const merged = mergeRecords(
+          JSON.parse(base) as Record<string, unknown>,
+          target,
+          held.value,
+        );
+        for (const key of Object.keys(target)) if (!(key in merged)) delete target[key];
+        // Copied, so the caller's record never shares a value with the one returned as "before".
+        Object.assign(target, structuredClone(merged));
+      }
+      const text = JSON.stringify(record, null, 2);
+      await this.io.write(path, text);
+      readFrom.set(record, text);
+      return held;
+    });
+  }
+  /** Changes a text file in one step, so another writer's change to it is never written over. */
+  updateText(
+    path: string,
+    change: (text: string) => string,
+  ): Promise<{ readonly before: string; readonly after: string }> {
+    return inTurn(path, async () => {
+      const before = await this.readText(path);
+      const after = change(before);
+      if (after !== before) await this.io.write(path, after);
+      return { before, after };
+    });
+  }
+  writeText(path: string, text: string): Promise<void> {
+    return inTurn(path, () => this.io.write(path, text));
   }
   async readText(path: string): Promise<string> {
     try {
@@ -129,11 +205,11 @@ export class BoardStore {
     return `${this.home}/boards.json`;
   }
   async loadRegistry(): Promise<Registry> {
-    const r = await this.readJson<Registry | null>(this.registryPath, null);
+    const r = await this.loadRecord<Registry>(this.registryPath);
     return r && Array.isArray(r.boards) ? r : { version: 1, boards: [] };
   }
-  saveRegistry(reg: Registry): Promise<void> {
-    return this.writeJson(this.registryPath, reg);
+  async saveRegistry(reg: Registry): Promise<void> {
+    await this.saveRecord(this.registryPath, reg);
   }
   projectDir(boardId: string): string {
     return `${this.home}/projects/${pathSegment(boardId)}`;
@@ -160,14 +236,12 @@ export class BoardStore {
       : `${this.home}/unassigned/${safeFileName(sessionId)}.json`;
   }
   loadTask(boardId: string, id: string): Promise<Task | null> {
-    return this.readJson<Task | null>(`${this.taskDir(boardId, id)}/task.json`, null);
+    return this.loadRecord<Task>(`${this.taskDir(boardId, id)}/task.json`);
   }
   /** `touch: false` keeps `updatedAt`, for bookkeeping that isn't work on the task. */
   async saveTask(boardId: string, t: Task, touch = true): Promise<void> {
     if (touch) t.updatedAt = this.clock.now();
-    const path = `${this.taskDir(boardId, t.id)}/task.json`;
-    const before = await this.readForUpdate(path);
-    await this.writeJson(path, t);
+    const before = await this.saveRecord(`${this.taskDir(boardId, t.id)}/task.json`, t);
     // The activity record is a by-product: failing to write it never fails the save. A copy that
     // was there and could not be read says nothing about what changed, so nothing is recorded.
     const known = before === "missing" || (before !== "unreadable" && isTask(before.value));
@@ -185,7 +259,7 @@ export class BoardStore {
    */
   private async readForUpdate(
     path: string,
-  ): Promise<{ readonly value: unknown } | "missing" | "unreadable"> {
+  ): Promise<{ readonly text: string; readonly value: unknown } | "missing" | "unreadable"> {
     let text: string;
     try {
       text = await this.io.read(path);
@@ -193,9 +267,9 @@ export class BoardStore {
       return (await this.io.exists(path).catch(() => true)) ? "unreadable" : "missing";
     }
     try {
-      return { value: JSON.parse(text) as unknown };
+      return { text, value: JSON.parse(text) as unknown };
     } catch {
-      return { value: undefined };
+      return { text, value: undefined };
     }
   }
   activityPath(boardId: string): string {
@@ -213,17 +287,13 @@ export class BoardStore {
       added.push(...blockersClearedBy(t, await this.listTasks(boardId), now));
     if (!added.length) return;
     const path = this.activityPath(boardId);
-    const write = (activityQueues.get(path) ?? Promise.resolve()).then(async () => {
+    await inTurn(path, async () => {
       const held = await this.readForUpdate(path);
       if (held === "unreadable") return;
       const record = held !== "missing" && Array.isArray(held.value) ? held.value : [];
-      await this.writeJson(path, withActivity(record.filter(isActivity), added));
+      const next = withActivity(record.filter(isActivity), added);
+      await this.io.write(path, JSON.stringify(next, null, 2));
     });
-    activityQueues.set(
-      path,
-      write.catch(() => {}),
-    );
-    await write;
   }
   /**
    * The time "since you were last here" counts from (null before a second visit); `stamp` records
@@ -232,6 +302,15 @@ export class BoardStore {
    */
   async noteVisit(boardId: string, now: number, stamp = true): Promise<number | null> {
     const path = `${this.home}/visits.json`;
+    const visit = () => this.visit(path, boardId, now, stamp);
+    return stamp ? inTurn(path, visit) : visit();
+  }
+  private async visit(
+    path: string,
+    boardId: string,
+    now: number,
+    stamp: boolean,
+  ): Promise<number | null> {
     const held = await this.readForUpdate(path);
     const value = held === "missing" || held === "unreadable" ? null : held.value;
     const visits =
@@ -243,7 +322,9 @@ export class BoardStore {
     if (!stamp || held === "unreadable") return visitMark(visit, now);
     const next = visitAt(visit, now);
     if (next.changed)
-      await this.writeJson(path, { ...visits, [boardId]: next.visit }).catch(() => {});
+      await this.io
+        .write(path, JSON.stringify({ ...visits, [boardId]: next.visit }, null, 2))
+        .catch(() => {});
     return next.visit.since;
   }
   async listTasks(boardId: string): Promise<Task[]> {
