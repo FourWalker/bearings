@@ -410,15 +410,13 @@ export class BoardChat {
   }
   async save(patch: Partial<Session>): Promise<void> {
     if (!this.sess || this.ignored) return;
-    if (
-      this.reported &&
-      this.board &&
-      patch.taskId === undefined &&
-      patch.linkDeclined === undefined
-    ) {
+    // The person can relink the thread or stop its Goal from the app, which saves the record alone.
+    if (this.reported && this.board) {
       const saved = await this.store.readSession(this.board.id, this.sess.sessionId);
-      if (saved)
+      if (saved && patch.taskId === undefined && patch.linkDeclined === undefined)
         this.sess = { ...this.sess, taskId: saved.taskId, linkDeclined: saved.linkDeclined };
+      if (saved && !("goalId" in patch))
+        this.sess = { ...this.sess, goalId: saved.goalId, goalGroup: saved.goalGroup };
     }
     this.sess = { ...this.sess, ...patch, updatedAt: this.now(), heartbeatAt: this.now() };
     if (this.reported) await this.store.writeSession(this.board?.id ?? null, this.sess);
