@@ -1,14 +1,18 @@
-import { WS_METHODS } from "@t3tools/contracts";
+import { type BoardView, type BoardViewInput, WS_METHODS } from "@t3tools/contracts";
 import type { Atom } from "effect/reactivity";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
 import {
   createAtomCommandScheduler,
+  createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { request } from "../rpc/client.ts";
 
 /**
  * Project Board fork: the boards on an environment's machine, and one board's tasks and chats.
@@ -39,9 +43,23 @@ export function createBoardEnvironmentAtoms<R, E>(
       tag: WS_METHODS.boardUnassigned,
       refreshIntervalMs: 10_000,
     }),
-    view: createEnvironmentRpcQueryAtomFamily(runtime, {
+    /** A whole board is large, so a poll sends the revision it holds and gets null if it stands. */
+    view: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:board:view",
-      tag: WS_METHODS.boardView,
+      execute: Effect.fn("BoardAtoms.readView")(function* (
+        input: BoardViewInput,
+        _emit: unknown,
+        previous: Option.Option<BoardView>,
+      ) {
+        const held = Option.getOrUndefined(previous);
+        const known = held?.revision;
+        const answer = yield* request(WS_METHODS.boardView, {
+          ...input,
+          ...(known === undefined ? {} : { known }),
+        });
+        if (answer !== null) return answer;
+        return held ?? (yield* Effect.die("The server sent no board to a client without one."));
+      }),
       refreshIntervalMs: 10_000,
     }),
     /** One task's plan, handoff and decisions, read while its task view is open. */

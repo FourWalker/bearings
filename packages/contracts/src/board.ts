@@ -251,6 +251,8 @@ export const BoardGoal = Schema.Struct({
 export type BoardGoal = typeof BoardGoal.Type;
 
 export const BoardView = Schema.Struct({
+  /** Names this content: a client sends it back as `known` to skip a view it already has. */
+  revision: Schema.optional(Schema.String),
   hasArchivedThreads: Schema.optional(Schema.Boolean),
   id: Schema.String,
   name: Schema.String,
@@ -980,6 +982,13 @@ export type BoardIntentAck = typeof BoardIntentAck.Type;
 
 export const BoardViewInput = Schema.Struct({ boardId: Schema.String });
 export type BoardViewInput = typeof BoardViewInput.Type;
+
+export const BoardViewReadInput = Schema.Struct({
+  boardId: Schema.String,
+  /** The revision the client holds. The answer is null while the board still has it. */
+  known: Schema.optional(Schema.String),
+});
+export type BoardViewReadInput = typeof BoardViewReadInput.Type;
 
 export class BoardReadError extends Schema.TaggedError<BoardReadError>()(
   "BoardReadError",

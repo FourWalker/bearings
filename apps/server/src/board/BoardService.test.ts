@@ -118,6 +118,11 @@ it.effect("shows a T3 thread's own status and title, and drops threads this serv
       expect(yield* boards.unassigned).toMatchObject([
         { threadId: "thread:no-board", live: "idle" },
       ]);
+      // A client that holds this revision is not sent the board again until something changes.
+      const known = view.revision;
+      expect(yield* boards.viewSince({ boardId: "nefx", known })).toBeNull();
+      yield* boards.createTask({ boardId: "nefx", title: "Ledger", kind: "feature" });
+      expect((yield* boards.viewSince({ boardId: "nefx", known }))?.tasks).toHaveLength(1);
       const missing = yield* Effect.flip(boards.view({ boardId: "nope" }));
       expect(missing.reason).toBe("not-found");
     }).pipe(Effect.provide(layer));
