@@ -321,6 +321,7 @@ import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as BoardIntents from "./board/BoardIntents.ts";
 import * as BoardBriefing from "./board/BoardBriefing.ts";
+import * as BoardCodeCheck from "./board/BoardCodeCheck.ts";
 import * as DevNotes from "./devNotes/DevNotes.ts";
 import * as BoardService from "./board/BoardService.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
@@ -3409,6 +3410,7 @@ const layerWsRpc = (
         const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
         const boards = yield* BoardService.BoardService;
         const briefings = yield* BoardBriefing.BoardBriefing;
+        const codeChecks = yield* BoardCodeCheck.BoardCodeCheck;
         const devNotes = yield* DevNotes.DevNotes;
         const boardIntents = yield* BoardIntents.BoardIntents;
         const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
@@ -3670,6 +3672,9 @@ const layerWsRpc = (
           [WS_METHODS.boardDashboard]: (input) => boards.dashboard(input),
           [WS_METHODS.boardBriefing]: (input) => briefings.read(input),
           [WS_METHODS.boardRefreshBriefing]: (input) => briefings.refresh(input),
+          [WS_METHODS.boardCodeCheck]: (input) => codeChecks.read(input),
+          [WS_METHODS.boardRunCodeCheck]: (input) => codeChecks.run(input),
+          [WS_METHODS.boardSettleCodeFinding]: (input) => codeChecks.settle(input),
           [WS_METHODS.devNotesList]: () => devNotes.list(),
           [WS_METHODS.devNotesRead]: (input) => devNotes.read(input),
           [WS_METHODS.devNotesCreate]: (input) => devNotes.create(input),
@@ -5253,6 +5258,7 @@ export const layer = Layer.unwrap(
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
     const boardIntentsService = yield* BoardIntents.BoardIntents;
     const boardBriefingService = yield* BoardBriefing.BoardBriefing;
+    const boardCodeCheckService = yield* BoardCodeCheck.BoardCodeCheck;
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
@@ -5300,6 +5306,7 @@ export const layer = Layer.unwrap(
                 Layer.mergeAll(
                   BoardService.layer,
                   Layer.succeed(BoardBriefing.BoardBriefing, boardBriefingService),
+                  Layer.succeed(BoardCodeCheck.BoardCodeCheck, boardCodeCheckService),
                   DevNotes.layer,
                 ),
               ),

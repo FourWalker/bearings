@@ -209,7 +209,8 @@ export class BoardStore {
   private async noteActivity(boardId: string, before: Task | null, t: Task): Promise<void> {
     const now = this.clock.now();
     const added = activityOf(before, t, now);
-    if (added.some((entry) => entry.kind === "finished"))
+    // A task closed as not needed is not finished, but it blocks nothing any more either.
+    if (t.status === "done" && before?.status !== "done")
       added.push(...blockersClearedBy(t, await this.listTasks(boardId), now));
     if (!added.length) return;
     const path = this.activityPath(boardId);
