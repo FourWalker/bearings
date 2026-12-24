@@ -183,6 +183,11 @@ export async function readPushed(
     }
   if (!target) return null;
   const tip = prefix + target;
+  // A board can name a release branch while the team pushes to the default one: both have landed.
+  const tips = [
+    tip,
+    ...(main && main !== target && (await exists(prefix + main)) ? [prefix + main] : []),
+  ];
   const since = `--since-as-filter=${Math.floor(options.since / 1000)}`;
 
   // A sync merge brings in another project's commits: they are read by nobody here as work done.
@@ -197,7 +202,7 @@ export async function readPushed(
       since,
       `-n${COMMITS}`,
       FORMAT,
-      tip,
+      ...tips,
       "--",
     ])) ?? "",
   );
@@ -220,7 +225,7 @@ export async function readPushed(
     "--name-status",
     "-M",
     FORMAT,
-    tip,
+    ...tips,
     ...without,
     "--",
   ]);
@@ -228,18 +233,24 @@ export async function readPushed(
   const read = parseLog(out);
   const commits = withMerges(read, target);
 
-  const refs = (
+  const waiting = (
     (await line(dir, [
       "for-each-ref",
       "--sort=-committerdate",
       `--count=${BRANCHES * 2}`,
-      `--no-merged=${tip}`,
+      ...tips.map((ref) => `--no-merged=${ref}`),
       "--format=%(refname)",
       prefix,
     ])) ?? ""
   )
     .split("\n")
-    .filter((ref) => ref && !ref.endsWith("/HEAD"))
+    .filter((ref) => ref && !ref.endsWith("/HEAD"));
+  // A branch deleted on the remote stays here until someone prunes, and was most likely squashed in.
+  const there =
+    remote && waiting.length > 0 ? await line(dir, ["ls-remote", "--heads", "origin"]) : null;
+  const heads = there && new Set(there.split("\n").map((row) => row.split("refs/heads/")[1]));
+  const refs = waiting
+    .filter((ref) => !heads || heads.has(ref.slice(prefix.length)))
     .slice(0, BRANCHES);
   const branches = await Promise.all(
     refs.map(async (ref) => ({
@@ -258,6 +269,7 @@ export async function readPushed(
           "--right-only",
           FORMAT,
           `${tip}...${ref}`,
+          ...tips.slice(1).map((other) => `^${other}`),
           ...without,
           "--",
         ])) ?? "",
