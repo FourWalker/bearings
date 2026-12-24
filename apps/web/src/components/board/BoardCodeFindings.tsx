@@ -29,11 +29,15 @@ export function useCodeCheck(environmentId: EnvironmentId, boardId: string, seen
     boardEnvironment.codeCheck({ environmentId, input: { boardId, seen } }),
   );
   const check = useHeld<BoardCodeCheck>(query.data);
+  const open = check?.findings.filter((finding) => finding.settled === null) ?? [];
   return {
     check,
     error: check === null ? query.error : null,
     refresh: query.refresh,
-    open: check?.findings.filter((finding) => finding.settled === null) ?? [],
+    open,
+    likely: open.filter((finding) => finding.sure !== "unsure"),
+    /** Near misses among them: told apart, and never counted as found. */
+    unsure: open.filter((finding) => finding.sure === "unsure"),
   };
 }
 
@@ -123,6 +127,7 @@ export function BoardCodeFindings(props: {
 
   const busy = asking || check.running;
   const answered = check.findings.filter((finding) => finding.settled !== null);
+  const { likely, unsure } = props.code;
   const clear = open.filter((finding) => finding.sure === "sure");
   const stale = check.repos.filter(
     (repo) => check.at !== null && repo.fetchedAt !== null && repo.fetchedAt < check.at - 3_600_000,
@@ -171,13 +176,13 @@ export function BoardCodeFindings(props: {
     const unsure = finding.sure === "unsure";
     switch (finding.verdict) {
       case "done":
-        return unsure ? gt`May be finished, worth a look` : gt`Finished in the code`;
+        return unsure ? gt`May be finished` : gt`Finished in the code`;
       case "partly":
-        return unsure ? gt`May be partly done, worth a look` : gt`Partly done in the code`;
+        return unsure ? gt`May be partly done` : gt`Partly done in the code`;
       case "dropped":
-        return unsure ? gt`May no longer be needed, worth a look` : gt`No longer needed`;
+        return unsure ? gt`May no longer be needed` : gt`No longer needed`;
       case "reopened":
-        return unsure ? gt`May have been undone, worth a look` : gt`Was finished, then undone`;
+        return unsure ? gt`May have been undone` : gt`Was finished, then undone`;
       case "untracked":
         return finding.parent === null
           ? gt`Not on the board`
@@ -218,11 +223,48 @@ export function BoardCodeFindings(props: {
     );
   };
 
+  const row = (finding: BoardCodeFinding) => (
+    <div key={finding.id} className={cn(ROW, "flex-wrap")} data-board-finding={finding.verdict}>
+      <div className="grid min-w-0 flex-1 basis-72 gap-0.5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          {name(finding, "font-medium text-sm")}
+          <span className={cn(NOTE, finding.sure !== "unsure" && "font-medium")}>
+            {verdict(finding)}
+          </span>
+        </div>
+        <p dir="auto" className="text-sm">
+          {finding.why}
+        </p>
+        <Commits finding={finding} />
+      </div>
+      {canSettle ? (
+        <div className="flex gap-1.5">
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={saving.has(finding.id)}
+            onClick={() => void answer([finding], "accept")}
+          >
+            {agree(finding)}
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost-muted"
+            disabled={saving.has(finding.id)}
+            onClick={() => void answer([finding], "dismiss")}
+          >
+            {gt`Dismiss`}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+
   return (
     <div id={props.id} className="scroll-mt-4">
       <Card
         title={gt`Pushed without the board`}
-        actions={open.length > 0 ? <CountBadge count={open.length} /> : undefined}
+        actions={likely.length > 0 ? <CountBadge count={likely.length} /> : undefined}
       >
         {open.length > 0 ? (
           <>
@@ -239,56 +281,19 @@ export function BoardCodeFindings(props: {
                 </Button>
               ) : null}
             </div>
-            <Rows
-              rows={open}
-              render={(finding) => (
-                <div
-                  key={finding.id}
-                  className={cn(ROW, "flex-wrap")}
-                  data-board-finding={finding.verdict}
-                >
-                  <div className="grid min-w-0 flex-1 basis-72 gap-0.5">
-                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                      {name(finding, "font-medium text-sm")}
-                      <span className={cn(NOTE, finding.sure !== "unsure" && "font-medium")}>
-                        {verdict(finding)}
-                      </span>
-                    </div>
-                    <p dir="auto" className="text-sm">
-                      {finding.why}
-                    </p>
-                    <Commits finding={finding} />
-                  </div>
-                  {canSettle ? (
-                    <div className="flex gap-1.5">
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        disabled={saving.has(finding.id)}
-                        onClick={() => void answer([finding], "accept")}
-                      >
-                        {agree(finding)}
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="ghost-muted"
-                        disabled={saving.has(finding.id)}
-                        onClick={() => void answer([finding], "dismiss")}
-                      >
-                        {gt`Dismiss`}
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
-              )}
-            />
+            {likely.length > 0 ? <Rows rows={likely} render={row} /> : null}
+            {unsure.length > 0 ? (
+              <Folded title={gt`Worth a look`} count={unsure.length}>
+                <Rows rows={unsure} render={row} />
+              </Folded>
+            ) : null}
             {check.more > 0 ? (
               <p className={NOTE}>
                 {gt`${{ count: check.more }} more pieces of work are not on the board. They show up here as you answer these.`}
               </p>
             ) : null}
           </>
-        ) : (
+        ) : check.at === null && !busy ? null : (
           <Muted>
             {check.at === null
               ? gt`The code your team pushed is being compared with the board for the first time.`

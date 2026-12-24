@@ -147,7 +147,7 @@ describe("catchUpOf", () => {
   it("does not count work closed as not needed as done", () => {
     const dropped = leaf("a", { ...done(NOW - HOUR), dropped: "The bank has its own." });
     expect(read([task("retries"), dropped]).done).toEqual([]);
-    const row = featureGroups(indexBoard([task("retries"), dropped, leaf("b")]), NOW).quiet[0];
+    const row = featureGroups(indexBoard([task("retries"), dropped, leaf("b")]), NOW).moving[0];
     expect(row?.standing).toMatchObject({ done: 0, total: 1 });
   });
 

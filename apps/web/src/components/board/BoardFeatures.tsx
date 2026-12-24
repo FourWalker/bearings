@@ -14,7 +14,7 @@ import { BoardDotMark, type BoardNoteActions, BoardStar } from "./BoardNotes";
 import { type FeatureRow, featureGroups, type Standing, standingOf } from "./catchUp.logic";
 
 /** Where a feature, module or task stands, in a few words. */
-export function useStandingText() {
+function useStandingText() {
   const gt = useGT();
   const ago = useAgo();
   return (standing: Standing): string => {
@@ -53,7 +53,7 @@ const DOTS = {
   dropped: "offline",
 } as const;
 
-export function StandingBar(props: { readonly standing: Standing }) {
+function StandingBar(props: { readonly standing: Standing }) {
   const gt = useGT();
   const { done, total } = props.standing;
   if (total === 0) return null;

@@ -110,8 +110,8 @@ export function BoardCatchUp(props: {
     { key: "needs", count: catchUp.needs.length, label: gt`need you` },
     { key: "moving", count: catchUp.moving.length, label: gt`moving` },
     { key: "done", count: catchUp.doneCount, label: gt({ context: "finished tasks" })`done` },
-    ...(code.open.length > 0
-      ? [{ key: "code", count: code.open.length, label: gt`found in the code` }]
+    ...(code.likely.length > 0
+      ? [{ key: "code", count: code.likely.length, label: gt`found in the code` }]
       : []),
   ];
 

@@ -17,7 +17,7 @@ import { currentRow, phaseRows } from "./boardPhase.logic";
  */
 const DAY_MS = 86_400_000;
 /** Work untouched for longer than this has gone quiet. */
-export const QUIET_AFTER_MS = 3 * DAY_MS;
+const QUIET_AFTER_MS = 3 * DAY_MS;
 
 export interface NeedRow {
   readonly key: string;
