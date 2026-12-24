@@ -59,6 +59,8 @@ export interface CodeClaim {
   readonly title: string;
   readonly why: string;
   readonly evidence: ReadonlyArray<CodeEvidence>;
+  /** A commit names the task; otherwise only their words match. */
+  readonly named: boolean;
   /** Plan steps the commits cover, for "partly". */
   readonly steps: ReadonlyArray<string>;
   /** The branch the work is on while it is not merged. */
@@ -79,7 +81,7 @@ const STOP = new Set(
 );
 /** Words of doing, not of what is done: they say nothing about which task a commit is. */
 const LIGHT = new Set(
-  "add adds added allow better bug build change changes chore clean cleanup create default do docs ensure feat feature fix fixes get handle implement improve issue keep let lets make makes minor misc move new now part refactor rename rework set show shows start stop support task test tests tidy tweak update use uses using work works".split(
+  "add adds added allow better bug build change changes chore clean cleanup create default do docs ensure feat feature fix fixes get handle implement improve issue keep let lets make makes minor misc move new now refactor rename rework set show shows start stop support task test tests tidy tweak update use uses using work works".split(
     " ",
   ),
 );
@@ -124,6 +126,7 @@ export function commitType(subject: string): {
 
 /** Commits of these types change no behaviour, so on their own they finish nothing. */
 const SIDE_TYPES = new Set(["docs", "doc", "test", "tests", "chore", "style", "ci", "build"]);
+const PROSE_FILE = /\.(?:md|mdx|markdown|txt|rst|adoc|pdf)$|(?:^|\/)docs?\//i;
 const HOUSEKEEPING =
   /^(?:merge\b|bump\b|release\b|version\b|v?\d+\.\d+|wip\b|typo|format|lint|revert\b|update (?:deps|dependencies|changelog|readme))/i;
 const UNFINISHED =
@@ -131,7 +134,9 @@ const UNFINISHED =
 
 const isSide = (commit: PushedCommit) => {
   const { type } = commitType(commit.subject);
-  return type !== null && SIDE_TYPES.has(type);
+  if (type !== null && SIDE_TYPES.has(type)) return true;
+  // A plan or a design under the feature's own name is not the feature.
+  return commit.files.length > 0 && commit.files.every(({ path }) => PROSE_FILE.test(path));
 };
 /** Merges, version bumps and the like: nobody files a task for them. */
 export const isHousekeeping = (subject: string) => HOUSEKEEPING.test(commitType(subject).text);
@@ -437,7 +442,7 @@ export function claimsOf(
     sure: CodeSureness,
     why: string,
     reads: ReadonlyArray<Reading>,
-    more: Partial<Pick<CodeClaim, "steps" | "branch">> = {},
+    more: Partial<Pick<CodeClaim, "named" | "steps" | "branch">> = {},
   ) =>
     out.push({
       verdict,
@@ -446,6 +451,7 @@ export function claimsOf(
       title: task.title,
       why,
       evidence: reads.map(({ repo, commit }) => ({ repo, commit })),
+      named: more.named ?? false,
       steps: more.steps ?? [],
       branch: more.branch ?? null,
       parentId: null,
@@ -540,7 +546,7 @@ export function claimsOf(
           "likely",
           `${said}, a first part of this task by its own words.`,
           reads,
-          { steps: [...covered] },
+          { named, steps: [...covered] },
         );
       else if (hold)
         claim(
@@ -549,7 +555,7 @@ export function claimsOf(
           named || covered.size > 0 ? "likely" : "unsure",
           `${said}, ${how}. The board still has ${hold}.`,
           reads,
-          { steps: [...covered] },
+          { named, steps: [...covered] },
         );
       else {
         const shared = fits.every((f) => f.shared);
@@ -560,6 +566,7 @@ export function claimsOf(
           sure ? "likely" : "unsure",
           `${said}, ${how}${shared ? "; it fits another task as well" : ""}.`,
           reads,
+          { named },
         );
       }
       continue;
@@ -587,7 +594,10 @@ export function claimsOf(
         "likely",
         `${people(reads)} pushed ${quote(reads[0]!.commit)} on the branch ${inBranch[0].read.branch}. It is not merged into ${inBranch[0].read.repo.target} yet.`,
         reads,
-        { branch: inBranch[0].read.branch },
+        {
+          named: inBranch.some(({ link }) => link.level === "named"),
+          branch: inBranch[0].read.branch,
+        },
       );
       continue;
     }
@@ -711,6 +721,7 @@ export function claimsOf(
         title,
         why: `${people(reads)} pushed ${quote(lead.commit)}${andMore(reads.map((r) => ({ repo: r.repo, commit: r.commit })))}. No task on the board covers it.`,
         evidence: reads.map(({ repo, commit }) => ({ repo, commit })),
+        named: false,
         steps: [],
         branch: null,
         parentId: homeOf(reads),

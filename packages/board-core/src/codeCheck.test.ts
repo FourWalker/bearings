@@ -14,7 +14,7 @@ import {
   settleCodeFinding,
 } from "./codeCheck.ts";
 import { NO_READER } from "./codeRead.ts";
-import { createTask, editTask } from "./edit.ts";
+import { createTask, editBoard, editTask } from "./edit.ts";
 import { nodeCodeGit, nodeGit, nodeIO } from "./nodeIO.ts";
 import { BoardStore } from "./store.ts";
 import { norm } from "./text.ts";
@@ -117,6 +117,8 @@ it("finds what a developer pushed without the board, and leaves near misses open
   await team.push("feat: long press to reorder the cart on iOS", { "src/cart.ts": "1" });
   await team.push("feat: store a card token with the customer", { "src/card.ts": "1" });
   await team.push("docs: how saved cards work", { "docs/cards.md": "1" });
+  await team.add("Gift cards at checkout");
+  await team.push("Gift cards at checkout: the plan", { "design/gift-cards.md": "1" });
 
   const check = await team.check();
   expect(brief(check)).toEqual([
@@ -251,6 +253,26 @@ it("work pushed to a branch is partly done, and work no task covers can be added
     "Apply coupon codes at checkout",
     "Checkout",
   ]);
+});
+
+it("reads the default branch beside the board's own, and forgets deleted branches", async () => {
+  const team = await teamAt();
+  team.git("dana", "push", "-q", "origin", "main:beta");
+  await editBoard(team.store, "shop", {
+    op: "setMerge",
+    merge: { mode: "direct", target: "beta" },
+  });
+  const coupon = await team.add("Apply coupon codes at checkout");
+  const wrap = await team.add("Offer gift wrapping");
+  await team.push("feat: apply coupon codes at checkout", { "src/coupon.ts": "1" });
+  team.git("dana", "checkout", "-q", "-b", "feat/wrap");
+  await team.push("feat: offer gift wrapping", { "src/wrap.ts": "1" });
+  expect(brief(await team.check())).toEqual([
+    ["done", "likely", coupon.id],
+    ["partly", "likely", wrap.id],
+  ]);
+  team.git("dana", "push", "-q", "origin", "--delete", "feat/wrap");
+  expect(brief(await team.check())).toEqual([["done", "likely", coupon.id]]);
 });
 
 it("a model settles what words can't, and is asked once", async () => {
