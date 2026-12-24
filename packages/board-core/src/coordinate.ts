@@ -12,6 +12,7 @@ import type {
   DecisionType,
   DoneEvidence,
   MergeMode,
+  PendingWrite,
   RepoState,
   Task,
 } from "./types.ts";
@@ -228,6 +229,10 @@ export function coordinatorLedger(input: {
     .filter(Boolean)
     .join("\n");
 }
+
+/** The coordinator's shipment, among the writes that wait for the person's yes. */
+export const isShipment = ({ key }: Pick<PendingWrite, "key">): boolean =>
+  key.startsWith("board_coordinate:");
 
 const SHIP_VERB = "(?:ship|merge|push|land|release)";
 const SHIP_ORDER = new RegExp(

@@ -996,8 +996,8 @@ export const goalStartPrompt = (
     instructions,
   );
 /** Starts a feature's or module's coordinator; the thread is already on it when this is sent. */
-export const coordinatePrompt = (task: Pick<BoardTask, "id" | "title">) =>
-  `Coordinate "${task.title}": call board_coordinate {action: "start", taskId: "${task.id}"}, bring what its tasks have finished together on this branch and check it, then tell me where it stands, what I need to decide and what you would do next. Don't start or ship anything yet.`;
+export const coordinatePrompt = (task: Pick<BoardTask, "title">) =>
+  `Coordinate "${task.title}" for me. Bring together and check what its tasks have finished, then tell me where it stands, what I need to decide and what you would do next. Don't start or ship anything yet.`;
 /**
  * The coordinators that cover `task`: its own, one above it, or those below it. There is one for
  * any task, so while the list isn't empty the item takes no other.

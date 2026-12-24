@@ -21,6 +21,7 @@ import {
   type CoordinatedStanding,
   coordinatorAbove,
 } from "./boardThreadLinks.logic";
+import { CoordinatorStanding } from "./CoordinatorStanding";
 
 const COORDINATED_SHOWN = 8;
 
@@ -47,6 +48,7 @@ function CoordinatedTask(props: {
   const says: Record<CoordinatedStanding, string> = {
     decide: gt`needs your decision`,
     working: gt`being worked on`,
+    built: gt`built, not marked done`,
     idle: gt`its thread is idle`,
     open: gt`not begun`,
     waiting: gt`waiting`,
@@ -64,7 +66,7 @@ function CoordinatedTask(props: {
                 ? "needs"
                 : standing === "working"
                   ? "working"
-                  : standing === "idle"
+                  : standing === "idle" || standing === "built"
                     ? "idle"
                     : "offline"
             }
@@ -79,18 +81,14 @@ function CoordinatedTask(props: {
         >
           {task.title}
         </button>
-        <div className="flex min-w-0 flex-wrap gap-x-2 text-2xs text-muted-foreground">
-          <span>{says[standing]}</span>
-          {standing === "decide" ? (
-            <TextLink onClick={() => props.onOpen(task.id, "decisions")}>{gt`Decide`}</TextLink>
-          ) : null}
-          {chat !== null ? (
-            <TextLink onClick={() => props.onOpenThread(chat)}>{gt`Thread`}</TextLink>
-          ) : null}
-          {standing === "open" ? null : (
-            <TextLink onClick={() => props.onOpen(task.id, "handoff")}>{gt`Handoff`}</TextLink>
-          )}
-        </div>
+        {standing === "done" ? null : (
+          <div className="flex min-w-0 flex-wrap gap-x-2 text-2xs text-muted-foreground">
+            <span>{says[standing]}</span>
+            {chat !== null ? (
+              <TextLink onClick={() => props.onOpenThread(chat)}>{gt`Thread`}</TextLink>
+            ) : null}
+          </div>
+        )}
       </div>
     </li>
   );
@@ -155,7 +153,6 @@ export function ThreadBoardLinks(props: {
   const rows = index === null || led === null ? [] : coordinatedRows(index, led);
   const topTask = led ?? handTask;
   const top = led === null ? inHand : { key: led.id, title: led.title, level: led.level };
-  const openDecisions = led?.decisions.filter(({ status }) => status === "open").length ?? 0;
   const coordinator =
     index === null || led !== null || handTask === null ? null : coordinatorAbove(index, handTask);
   const others = lines
@@ -212,16 +209,13 @@ export function ThreadBoardLinks(props: {
               {topTask?.status === "paused" ? <span>· {gt`paused`}</span> : null}
               {topTask?.status === "done" ? <span>· {gt`done`}</span> : null}
             </div>
-            {led !== null ? (
-              <div className="flex flex-wrap gap-x-2 text-2xs text-muted-foreground">
-                <span>
-                  {gt`${{ done: rows.filter(({ standing }) => standing === "done").length }} of ${{ total: rows.length }} finished`}
-                </span>
-                <TextLink onClick={() => open(led.id, "decisions")}>
-                  {openDecisions > 0 ? gt`Decisions (${{ count: openDecisions }})` : gt`Decisions`}
-                </TextLink>
-                <TextLink onClick={() => open(led.id, "handoff")}>{gt`Handoff`}</TextLink>
-              </div>
+            {index !== null && led !== null ? (
+              <CoordinatorStanding
+                index={index}
+                item={led}
+                inThread
+                onDecide={(task) => open(task.id, "decisions")}
+              />
             ) : null}
             {coordinator !== null ? (
               <div className="flex text-2xs">

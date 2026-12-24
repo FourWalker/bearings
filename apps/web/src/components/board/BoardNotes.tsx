@@ -13,6 +13,7 @@ import {
   type BoardDot,
   type BoardGoalStanding,
   type BoardIndex,
+  type BoardTaskTab,
   ancestorsOf,
   starStateOf,
   chatStatusOf,
@@ -51,7 +52,7 @@ const colourIndexOf = (id: string) => hash(id) % NOTE_COLOURS.length;
 const iso = (ms: number) => new Date(ms).toISOString();
 
 export interface BoardNoteActions {
-  readonly onOpenTask: (task: BoardTask) => void;
+  readonly onOpenTask: (task: BoardTask, tab?: BoardTaskTab) => void;
   /** Opens the thread a chat (by board session id) is, when this server holds it. */
   readonly onOpenChat: (sessionId: string) => void;
   readonly canOpenChat: (sessionId: string) => boolean;

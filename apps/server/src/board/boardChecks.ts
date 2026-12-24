@@ -108,6 +108,8 @@ export function checksOf(item: CommandItem): ReadonlyArray<RanCheck> {
   const script = withoutHereDocuments(powershell?.[2] ?? item.input);
   if (script === null) return [];
   const statements = script
+    // A quoted string over several lines, such as a commit message, is one word of its statement.
+    .replace(/"(?:[^"\\]|\\.)*"/gs, (text) => text.replace(/[\r\n;]+/g, " "))
     .split(/[\r\n;]+/)
     .map((statement) => statement.trim())
     .filter(Boolean);
@@ -128,8 +130,11 @@ export function checksOf(item: CommandItem): ReadonlyArray<RanCheck> {
     const kept = KEPT.exec(statements[index + 1] ?? "")?.[1];
     const passedOn =
       kept !== undefined && statements[last]?.toLowerCase() === `exit $${kept.toLowerCase()}`;
-    const exitCode =
-      printed.get(index + 1) ?? (index === last || passedOn ? exitCodeOf(item) : undefined);
+    // `[ $rc = 0 ] && git commit …` at the end succeeds only when the check did.
+    const guard = /^\[\[?\s+"?\$\{?(\w+)\}?"?\s+(?:==?|-eq)\s+"?0"?\s+\]\]?\s*&&(?!.*\|\|)/;
+    const required = kept !== undefined && guard.exec(statements[last] ?? "")?.[1] === kept;
+    const whole = index === last || passedOn || required ? exitCodeOf(item) : undefined;
+    const exitCode = printed.get(index + 1) ?? (required && whole !== 0 ? undefined : whole);
     // 126 and 127 mean the command never started.
     if (exitCode !== undefined && exitCode !== 126 && exitCode !== 127)
       ran.push({ command, exitCode });

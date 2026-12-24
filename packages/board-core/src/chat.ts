@@ -67,6 +67,7 @@ import {
   type Piece,
   agreesToShip,
   coordinatorLedger,
+  isShipment,
   lastCheckHere,
   piecesUnder,
   reposOf,
@@ -256,7 +257,6 @@ const PERSON_YES =
   /^\s*(yes|yep|yeah|y|ok|okay|sure|confirm(ed)?|approve(d)?|proceed|go ahead|do it|please do|(create|save|keep|move|add) it)\b/i;
 /** Refused writes remembered at once, each waiting for its own yes. */
 const PENDING_WRITES = 5;
-const isShipment = ({ key }: Pick<PendingWrite, "key">) => key.startsWith("board_coordinate:");
 /** How a refused write tells the agent to get the person's yes, so its retry can succeed. */
 const askFirst = (tool: string) =>
   `The person's own yes is needed: a chat reply or a question-card answer that opens with yes, ok, proceed or "save it" given after this refusal (an earlier yes does not count). Then call ${tool} again with exactly the same arguments.`;

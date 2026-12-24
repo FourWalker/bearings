@@ -16,6 +16,7 @@ import { KNOWLEDGE_KIND, moveUpRefusal, moveUpTarget } from "./edit.ts";
 import { goalOpen, listGoals } from "./goal.ts";
 import { branchDropped, hiddenBranchesOf } from "./branch.ts";
 import { activePhases, flowOf } from "./phase.ts";
+import { isShipment } from "./coordinate.ts";
 import { evidenceLine } from "./verify.ts";
 import { type BoardStore, decisionType, mergeOf } from "./store.ts";
 import { norm } from "./text.ts";
@@ -144,6 +145,8 @@ export interface BoardViewTask {
   readonly mergeRequest: string | null;
   /** Features and modules: which of its `chats` integrates its tasks and ships it, by session id. */
   readonly coordinator: string | null;
+  /** Its coordinator checked everything and waits for the person's yes to ship. */
+  readonly shipAsked: boolean;
   /** Features and modules: their flow and phases, in the order they are worked. */
   readonly flow: Flow;
   readonly phases: ReadonlyArray<Phase>;
@@ -360,6 +363,11 @@ export async function readBoardView(
       updatedAt: goal.updatedAt,
     });
   }
+  const asksToShip = new Set(
+    sessions
+      .filter((s) => s.pendingWrites?.some((write) => isShipment(write) && !write.agreed))
+      .map((s) => s.sessionId),
+  );
   const tasks = await Promise.all(
     all.map(async (t: Task): Promise<BoardViewTask> => {
       const plan = await store.readText(store.planPath(boardId, t.id));
@@ -430,6 +438,7 @@ export async function readBoardView(
         merge: mergeFor(t),
         mergeRequest: t.mergeRequest ?? null,
         coordinator: t.coordinator?.sessionId ?? null,
+        shipAsked: asksToShip.has(t.coordinator?.sessionId ?? ""),
         flow: flowOf(t),
         phases: t.phases ?? [],
         phaseId: t.phaseId ?? null,

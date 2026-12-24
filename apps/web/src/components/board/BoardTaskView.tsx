@@ -78,6 +78,7 @@ import {
 } from "./BoardTaskEditors";
 import { BoardTaskTack } from "./BoardTaskTack";
 import { Card, Muted } from "./BoardCard";
+import { CoordinatorStanding } from "./CoordinatorStanding";
 import { BranchesCard, BranchesTab } from "./BoardBranches";
 import { FlowCard, PhaseChip, PhaseSections, PhasesCard, WhereCard } from "./BoardPhases";
 import { homePhaseOf, isPhased, resumeOf } from "./boardPhase.logic";
@@ -674,8 +675,8 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
           <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
             {gt`Threads (${{ count: chats.length }})`}
           </h3>
-          <ContinueButton targets={props.continueTargets} onContinue={props.onContinue} />
           <CoordinatorCard {...props} />
+          <ContinueButton targets={props.continueTargets} onContinue={props.onContinue} />
           {chats.length === 0 ? (
             <Muted>
               <T>No threads on this task yet.</T>
@@ -1775,6 +1776,7 @@ function SideColumn(
   const flags = flagsOf(index, task);
   return (
     <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
+      <CoordinatorCard {...props} />
       <Card title={gt`Last action`}>
         {last === null ? (
           <Muted>
@@ -1837,7 +1839,6 @@ function SideColumn(
       ) : null}
       <BugsCard {...props} />
       <ServicesCard {...props} />
-      <CoordinatorCard {...props} />
       <MergeCard {...props} />
       <BuildCard {...props} />
       {props.detail !== null && task.level < 3 ? (
@@ -2030,15 +2031,22 @@ function CoordinatorCard(props: BoardTaskViewProps) {
     return (
       <Card title={gt`Coordinator`}>
         {coordinators.map(({ chat, item }) => (
-          <MiniChat
-            key={chat.sessionId}
-            chat={chat}
-            attention={index.attention.get(chat.sessionId)}
-            owner={item}
-            here={task}
-            onOpenThread={props.onOpenThread}
-            onOpenTask={props.actions.onOpenTask}
-          />
+          <div key={chat.sessionId} className="grid gap-2">
+            <CoordinatorStanding
+              index={index}
+              item={item}
+              onDecide={(on) => props.actions.onOpenTask(on, "decisions")}
+              onShip={() => props.onOpenThread(chat)}
+            />
+            <MiniChat
+              chat={chat}
+              attention={index.attention.get(chat.sessionId)}
+              owner={item}
+              here={task}
+              onOpenThread={props.onOpenThread}
+              onOpenTask={props.actions.onOpenTask}
+            />
+          </div>
         ))}
         {canEdit && coordinators.some(({ item }) => item.id === task.id) ? (
           <div>
