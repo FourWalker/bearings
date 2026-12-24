@@ -132,7 +132,7 @@ function Feature(props: {
               {task.description}
             </p>
           ) : null}
-          <Collapsible className="group">
+          <Collapsible className="group/feature">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="flex items-center gap-1.5 text-xs">
                 <BoardDotMark dot={DOTS[standing.state]} />
@@ -146,7 +146,7 @@ function Feature(props: {
               <StandingBar standing={standing} />
               {modules.length > 0 ? (
                 <CollapsibleTrigger className="flex items-center gap-1 rounded-sm text-muted-foreground text-xs outline-none ring-ring hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset">
-                  <ChevronRightIcon className="size-3.5 group-data-open:rotate-90 rtl:-scale-x-100" />
+                  <ChevronRightIcon className="size-3.5 group-data-open/feature:rotate-90 rtl:-scale-x-100" />
                   {gt`What is in it`}
                 </CollapsibleTrigger>
               ) : null}

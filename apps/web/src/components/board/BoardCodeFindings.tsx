@@ -49,9 +49,9 @@ function Commits(props: { readonly finding: BoardCodeFinding }) {
   if (newest === undefined) return null;
   const hidden = commitCount - commits.length;
   return (
-    <Collapsible className="group">
+    <Collapsible className="group/commits">
       <CollapsibleTrigger className="flex items-center gap-1 rounded-sm text-start text-muted-foreground text-xs outline-none ring-ring hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset">
-        <ChevronRightIcon className="size-3 shrink-0 group-data-open:rotate-90 rtl:-scale-x-100" />
+        <ChevronRightIcon className="size-3 shrink-0 group-data-open/commits:rotate-90 rtl:-scale-x-100" />
         {[
           gt`${plural({ count: commitCount }, { one: part`${{ count: commitCount }} commit`, other: part`${{ count: commitCount }} commits` })}`,
           newest.repo,

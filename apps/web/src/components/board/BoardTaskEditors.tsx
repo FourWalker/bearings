@@ -56,10 +56,10 @@ export function BoardEditProvider(props: {
   const gt = useGT();
   const canEdit = useAtomValue(boardEnvironment.editTask.permissionAtom(props.environmentId));
   const run = useAtomCommand(boardEnvironment.editTask, { reportFailure: false });
-  const edit = async (change: BoardTaskEdit, taskId = props.taskId) => {
+  const edit = async (change: BoardTaskEdit, taskId?: string) => {
     const result = await run({
       environmentId: props.environmentId,
-      input: { boardId: props.boardId, taskId, edit: change },
+      input: { boardId: props.boardId, taskId: taskId ?? props.taskId, edit: change },
     });
     if (result._tag === "Failure") {
       toastManager.add({
