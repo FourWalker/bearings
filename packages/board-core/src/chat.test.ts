@@ -1642,7 +1642,8 @@ describe("BoardChat", () => {
     );
   });
 
-  it("coordinates a module on real worktrees: brings finished work in, gives open work to threads, ships once", async () => {
+  /** Refunds, a module of the tasks named, coordinated from its own worktree of a real repo. */
+  const coordinatedModule = async (titles: ReadonlyArray<string>) => {
     const git = (dir: string, ...args: string[]) =>
       NodeChildProcess.execFileSync(
         "git",
@@ -1652,12 +1653,13 @@ describe("BoardChat", () => {
     const write = (dir: string, file: string, text: string) =>
       NodeFSP.writeFile(NodePath.join(dir, file), text);
     const tree = (name: string) => `${ws}-worktrees/${name}`;
+    const addTree = (name: string) =>
+      git(ws, "worktree", "add", "-q", "-b", `t3/${name}`, tree(name));
     git(ws, "init", "-q", "-b", "main");
     await write(ws, "shared.ts", "one\n2\n3\n4\n5\n6\nseven\n");
     git(ws, "add", ".");
     git(ws, "commit", "-qm", "init");
-    for (const name of ["alpha", "beta", "whole"])
-      git(ws, "worktree", "add", "-q", "-b", `t3/${name}`, tree(name));
+    addTree("whole");
 
     const store = await seedBoard({ merge: { mode: "request", target: "main" } });
     const open = async (sessionId: string, cwd: string) => {
@@ -1670,14 +1672,26 @@ describe("BoardChat", () => {
     const seed = await openChat(store, "seed", ws);
     await seed.createTask({ title: "Billing", topLevel: true });
     await seed.createTask({ title: "Refunds", parentId: "billing" });
-    for (const title of ["Alpha", "Beta", "Gamma", "Delta"])
+    for (const title of titles)
       await seed.createTask({ title, parentId: "refunds", createAnyway: true });
 
     const whole = await open("t-whole", tree("whole"));
     const coordinate = async (args: Record<string, unknown>) =>
       (await whole.runTool("board_coordinate", args))?.text ?? "";
     expect(await coordinate({ action: "start", taskId: "refunds" })).toContain("## Coordinator");
+    const merge = (name: string) =>
+      git(tree("whole"), "merge", "-q", "--no-ff", "-m", name, `t3/${name}`);
+    return { git, write, tree, addTree, store, open, whole, coordinate, merge };
+  };
 
+  it("coordinates a module on real worktrees: brings finished work in, gives open work to threads, ships once", async () => {
+    const { git, write, tree, addTree, open, whole, coordinate, merge } = await coordinatedModule([
+      "Alpha",
+      "Beta",
+      "Gamma",
+      "Delta",
+    ]);
+    for (const name of ["alpha", "beta"]) addTree(name);
     for (const [name, line] of [
       ["alpha", "one"],
       ["beta", "seven"],
@@ -1699,8 +1713,6 @@ describe("BoardChat", () => {
     expect(apart).toMatch(/Open, not begun:\n- delta [^]*- gamma /);
     expect(await coordinate({ action: "ship" })).toMatch(/^Not ready[^]*alpha [^]*beta [^]*gamma /);
 
-    const merge = (name: string) =>
-      git(tree("whole"), "merge", "-q", "--no-ff", "-m", name, `t3/${name}`);
     merge("alpha");
     // Done in another worktree, whose files have other paths, and still known to be in this one.
     expect(await coordinate({ action: "status" })).toContain("In: alpha");
@@ -1754,9 +1766,13 @@ describe("BoardChat", () => {
     // Files changed since the reviews: the full check that passed on them is enough.
     expect(await coordinate({ action: "status" })).toContain("In: alpha, beta, delta");
     expect(await coordinate(ship)).toMatch(/^Ready to ship/);
+  });
 
+  it("settles a task its thread left built, takes in a main that moved, then ships on a clear yes", async () => {
+    const { git, write, tree, addTree, store, open, whole, coordinate, merge } =
+      await coordinatedModule(["Gamma"]);
     // Built in its own worktree by a thread that ticked every step and stopped there.
-    git(ws, "worktree", "add", "-q", "-b", "t3/gamma", tree("gamma"));
+    addTree("gamma");
     const gamma = await open("t-gamma", tree("gamma"));
     await gamma.linkTask({ taskId: "gamma" });
     await gamma.savePlan({ markdown: "## Phase A — Build\n- [ ] A1 Build it" });
@@ -1792,13 +1808,10 @@ describe("BoardChat", () => {
     git(ws, "commit", "-qm", "other");
     expect(await coordinate(all)).toMatch(/^Not ready[^]*main has commits that are not in this/);
     git(tree("whole"), "merge", "-q", "--no-edit", "main");
+    // After any commit this test makes.
+    await whole.recordCheck({ id: "w", command: "npm test", exitCode: 0, at: 4_000_000_000_000 });
     expect(await coordinate(all)).toMatch(/^Ready to ship/);
     await whole.setLive(false);
-    for (const id of ["t-alpha", "t-beta", "t-delta", "t-other"])
-      await store.writeSession("nefx", {
-        ...(await store.readSession("nefx", id))!,
-        status: "idle",
-      });
     const board = await readBoardView(store, "nefx", store.clock.now());
     expect(board?.tasks.find(({ id }) => id === "refunds")?.coordinating).toBe("ship");
 
