@@ -115,7 +115,13 @@ it.effect("records a thread's turns, answers and changed files on its board task
 
     yield* Effect.gen(function* () {
       const reactor = yield* BoardReactor.BoardReactor;
-      const chat = yield* (yield* BoardChats.BoardChats).forThread(threadId);
+      const chats = yield* BoardChats.BoardChats;
+      // A turn's context and its events open the thread at the same moment: one chat, not two.
+      const [chat, same] = yield* Effect.all(
+        [chats.forThread(threadId), chats.forThread(threadId)],
+        { concurrency: 2 },
+      );
+      expect(same).toBe(chat);
       yield* Effect.promise(() => chat.linkTask({ newTaskTitle: "Refunds" }));
       const session = () => Effect.promise(() => store.readSession("nefx", threadId));
       const task = () => Effect.promise(() => store.loadTask("nefx", "refunds"));

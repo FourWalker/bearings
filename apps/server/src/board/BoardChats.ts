@@ -11,6 +11,7 @@ import {
   type OrchestrationV2ThreadShell,
   type ThreadId,
 } from "@t3tools/contracts";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -45,7 +46,11 @@ export const make = Effect.fn("BoardChats.make")(function* (store: BoardStore) {
   const projects = yield* ProjectService.ProjectService;
   const open = new Map<ThreadId, { readonly cwd: string; readonly chat: BoardChat }>();
 
-  const forThread = Effect.fn("BoardChats.forThread")(function* (threadId: ThreadId) {
+  // A turn's start reaches the board from its context, its events and its tools at once: without
+  // the lock each opens its own copy, and the last one saved undoes what the others recorded.
+  const locks = yield* KeyedLock.make<ThreadId>();
+
+  const openThread = Effect.fn("BoardChats.forThread")(function* (threadId: ThreadId) {
     const shell = yield* threads
       .getThreadShell(threadId)
       .pipe(Effect.mapError(() => failure("The thread could not be read.")));
@@ -87,6 +92,8 @@ export const make = Effect.fn("BoardChats.make")(function* (store: BoardStore) {
     open.set(threadId, { cwd, chat });
     return chat;
   });
+
+  const forThread = (threadId: ThreadId) => locks.withLock(threadId, openThread(threadId));
 
   // Suspended so each tick reads the chats open then.
   const heartbeat = Effect.suspend(() =>
