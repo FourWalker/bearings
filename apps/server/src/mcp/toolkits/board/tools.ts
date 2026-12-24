@@ -94,7 +94,7 @@ const BoardBriefingTool = Tool.make("board_briefing", {
   ...shared,
   dependencies: [...shared.dependencies, BoardBriefing.BoardBriefing],
   description:
-    "Write a new briefing for this board now, with one model call, and return it: what happened since the person was last here. Use it only when the person asks to catch up, or to refresh or redo the briefing; the Catch up view shows it, and it is written on its own when they come back after a few hours.",
+    "Write and return a new briefing for this board with one model call: what happened since the person was here. Use it only when they ask to catch up or redo it; the app also writes it when they return.",
 })
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
