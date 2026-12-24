@@ -10183,6 +10183,8 @@
   "0f5b6a7c975014bf": "Keep all",
   "af010472d24e2e7c": "Ready to ship: say yes in this chat",
   "fd5d431c9030aef0": "Ready to ship: say yes in its thread",
+  "79136883bdec0b3b": "The last message waits for your answer",
+  "1a0ee5e9422b4575": "Its thread waits for your answer",
   "be0efc4d3af4e297": ["Decide: ", ["title"]],
   "23302323c95359f0": "Nothing needed from you",
   "9e023f16720976f8": [["count"], " being worked on"],

@@ -2036,7 +2036,7 @@ function CoordinatorCard(props: BoardTaskViewProps) {
               index={index}
               item={item}
               onDecide={(on) => props.actions.onOpenTask(on, "decisions")}
-              onShip={() => props.onOpenThread(chat)}
+              onAnswer={() => props.onOpenThread(chat)}
             />
             <MiniChat
               chat={chat}

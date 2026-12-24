@@ -85,14 +85,15 @@ it("lists a coordinator's tasks by what they need, each with the thread that doe
     ["report", "waiting", null],
     ["api", "done", "t-api"],
   ]);
-  const rows = coordinatedRows(index, item!);
-  const needs = (shipAsked: boolean, shown = rows) => {
-    const { ship, decisions } = coordinatorNeeds(index, { ...item!, shipAsked }, shown);
-    return [ship, ...decisions.map(({ on, decision }) => `${on.id} ${decision.id}`)];
+  const needs = (coordinating: BoardTask["coordinating"], on = item!) => {
+    const { inChat, decisions } = coordinatorNeeds(index, { ...on, coordinating });
+    return [inChat, ...decisions.map((open) => `${open.on.id} ${open.decision.id}`)];
   };
-  // Asked to ship before more work began: that yes is no longer the one to ask for.
-  expect(needs(true)).toEqual([false, "limits D-1"]);
-  expect(needs(true, rows.slice(2))).toEqual([true, "limits D-1"]);
+  expect(needs("working")).toEqual([null, "limits D-1"]);
+  expect(needs("ship")).toEqual(["ship", "limits D-1"]);
+  // Its question is the decision listed, unless there is none.
+  expect(needs("answer")).toEqual([null, "limits D-1"]);
+  expect(needs("answer", index.byId.get("payouts")!)).toEqual(["answer"]);
   expect(coordinatedBy(index, "t-mail")).toBeNull();
   expect(coordinatorAbove(index, index.byId.get("mail")!)?.threadId).toBe("lead");
   expect(coordinatorAbove(index, index.byId.get("payouts")!)).toBeNull();

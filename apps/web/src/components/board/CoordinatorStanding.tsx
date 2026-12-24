@@ -13,38 +13,43 @@ export function CoordinatorStanding(props: {
   readonly item: BoardTask;
   readonly inThread?: boolean;
   readonly onDecide: (task: BoardTask) => void;
-  readonly onShip?: (() => void) | undefined;
+  readonly onAnswer?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const rows = coordinatedRows(props.index, props.item);
-  const needs = coordinatorNeeds(props.index, props.item, rows);
+  const needs = coordinatorNeeds(props.index, props.item);
   const count = (standing: (typeof rows)[number]["standing"]) =>
     rows.filter((row) => row.standing === standing).length;
   const working = count("working");
   const built = count("built");
-  const ship = props.inThread
-    ? gt`Ready to ship: say yes in this chat`
-    : gt`Ready to ship: say yes in its thread`;
+  const asks =
+    needs.inChat === "ship"
+      ? props.inThread
+        ? gt`Ready to ship: say yes in this chat`
+        : gt`Ready to ship: say yes in its thread`
+      : props.inThread
+        ? gt`The last message waits for your answer`
+        : gt`Its thread waits for your answer`;
   return (
     <div data-coordinator-standing className="grid gap-1.5 text-xs">
-      {needs.ship || needs.decisions.length > 0 ? (
+      {needs.inChat !== null || needs.decisions.length > 0 ? (
         <div
           data-coordinator-needs
           className="grid gap-1 rounded-md border border-warning/50 bg-warning/10 px-2 py-1.5"
         >
           <span className="font-medium">{gt`Needs you`}</span>
           <ul className="grid gap-1">
-            {needs.ship ? (
+            {needs.inChat !== null ? (
               <li>
-                {props.onShip === undefined ? (
-                  ship
+                {props.onAnswer === undefined ? (
+                  asks
                 ) : (
                   <button
                     type="button"
                     className="text-start underline decoration-border underline-offset-2 hover:decoration-foreground"
-                    onClick={props.onShip}
+                    onClick={props.onAnswer}
                   >
-                    {ship}
+                    {asks}
                   </button>
                 )}
               </li>
@@ -65,7 +70,7 @@ export function CoordinatorStanding(props: {
       ) : null}
       <p className="text-2xs text-muted-foreground">
         {[
-          !needs.ship && needs.decisions.length === 0 && props.item.status !== "done"
+          needs.inChat === null && needs.decisions.length === 0 && props.item.status !== "done"
             ? gt`Nothing needed from you`
             : null,
           working > 0 ? gt`${{ count: working }} being worked on` : null,

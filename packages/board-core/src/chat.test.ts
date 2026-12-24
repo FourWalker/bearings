@@ -1793,6 +1793,14 @@ describe("BoardChat", () => {
     expect(await coordinate(all)).toMatch(/^Not ready[^]*main has commits that are not in this/);
     git(tree("whole"), "merge", "-q", "--no-edit", "main");
     expect(await coordinate(all)).toMatch(/^Ready to ship/);
+    await whole.setLive(false);
+    for (const id of ["t-alpha", "t-beta", "t-delta", "t-other"])
+      await store.writeSession("nefx", {
+        ...(await store.readSession("nefx", id))!,
+        status: "idle",
+      });
+    const board = await readBoardView(store, "nefx", store.clock.now());
+    expect(board?.tasks.find(({ id }) => id === "refunds")?.coordinating).toBe("ship");
 
     // After a question of theirs, a bare yes may answer something else; an order to ship can't.
     await whole.turnStart("What does gamma do for customers?");
@@ -1863,6 +1871,14 @@ describe("BoardChat", () => {
       "took over from thread t3",
     );
     expect((await first.coordinateTool({ action: "ship" })).text).toContain("coordinates nothing");
+
+    // Nothing runs once every thread is idle: the next word is the person's.
+    const state = async () =>
+      (await readBoardView(store, "nefx", store.clock.now()))?.tasks.find((t) => t.id === "refunds")
+        ?.coordinating;
+    expect(await state()).toBe("working");
+    for (const chat of [first, second, beta]) await chat.setLive(false);
+    expect(await state()).toBe("answer");
 
     // Leading the feature, then its module, leaves one role: the last one started.
     for (const taskId of ["billing", "refunds"])

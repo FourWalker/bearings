@@ -73,26 +73,22 @@ export const coordinatorAbove = (index: BoardIndex, task: BoardTask): BoardChat 
   null;
 
 export interface CoordinatorNeeds {
-  /** Everything is in and checked: it ships once the person says yes. */
-  readonly ship: boolean;
+  /** Its yes to ship, or an answer in the coordinator's chat; null while work goes on without it. */
+  readonly inChat: "ship" | "answer" | null;
   readonly decisions: ReadonlyArray<{ readonly on: BoardTask; readonly decision: BoardDecision }>;
 }
 
 /** What `item`'s coordinator can't go on without: the person's yes and the decisions that hold work. */
-export function coordinatorNeeds(
-  index: BoardIndex,
-  item: BoardTask,
-  rows: ReadonlyArray<CoordinatedRow>,
-): CoordinatorNeeds {
-  return {
-    // Asked before more work began, the yes would be for a shipment that is no longer the one.
-    ship: item.shipAsked === true && rows.every(({ standing }) => standing !== "working"),
-    decisions: subtreeOf(index, item).flatMap((on) =>
-      on.decisions
-        .filter((decision) => decision.status === "open" && holdsDone(decision))
-        .map((decision) => ({ on, decision })),
-    ),
-  };
+export function coordinatorNeeds(index: BoardIndex, item: BoardTask): CoordinatorNeeds {
+  const decisions = subtreeOf(index, item).flatMap((on) =>
+    on.decisions
+      .filter((decision) => decision.status === "open" && holdsDone(decision))
+      .map((decision) => ({ on, decision })),
+  );
+  const { coordinating } = item;
+  // Its message asks for the decisions listed: they say more than "answer it".
+  const inChat = coordinating === "answer" && decisions.length > 0 ? null : coordinating;
+  return { inChat: inChat === "ship" || inChat === "answer" ? inChat : null, decisions };
 }
 
 /** The tasks a coordinator answers for: every one under `item` that isn't split further. */
