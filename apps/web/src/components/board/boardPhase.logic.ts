@@ -79,24 +79,3 @@ export function phaseOf(
   const phase = parent.phases?.[at];
   return phase === undefined ? null : { phase, n: at + 1, parent };
 }
-
-/** The feature-level phase of `task` or its nearest ancestor that has one. */
-export function homePhaseOf(index: BoardIndex, task: BoardTask): ReturnType<typeof phaseOf> {
-  for (let at: BoardTask | undefined = task; at;) {
-    const found = phaseOf(index, at);
-    if (found !== null && found.parent.level === 1) return found;
-    at = at.parentId === null ? undefined : index.byId.get(at.parentId);
-  }
-  return null;
-}
-
-/** The unfinished item under `task` worked on last: where to pick the work up. */
-export function resumeOf(index: BoardIndex, task: BoardTask): BoardTask | null {
-  const below = (id: string): BoardTask[] =>
-    index.kidsOf(id).flatMap((kid) => [kid, ...below(kid.id)]);
-  return (
-    below(task.id)
-      .filter((t) => t.status !== "done" && t.lastAction !== null)
-      .toSorted((a, b) => b.lastActionAt - a.lastActionAt)[0] ?? null
-  );
-}

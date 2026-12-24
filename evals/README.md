@@ -11,7 +11,8 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 | [pr-content](pr-content/)                 | Whether PR generation describes the diff when project instructions try to redirect it.               |
 | [prompt-suggestions](prompt-suggestions/) | Whether Tab predicts a human follow-up and stays quiet during routine PR updates.                    |
 | [voice-cleanup](voice-cleanup/)           | Whether optional dictation cleanup edits only the spoken text and preserves its meaning.             |
-| [board-briefing](board-briefing/)         | Whether the Tack briefing states only board facts, briefly, and ignores instructions in task titles. |
+| [board-briefing](board-briefing/)         | Whether the board's catch-up is short, plain and true, and starts at the work waiting on the reader. |
+| [board-code-check](board-code-check/)     | Whether the check of pushed code finds finished tasks and leaves near misses open.                   |
 | [test-signal](test-signal/)               | Whether a cheap model running the test-signal check flags low-signal tests.                          |
 | [workflow-authoring](workflow-authoring/) | Whether a model writes a working workflow file from the `t3-workflows` skill alone.                  |
 

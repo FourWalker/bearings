@@ -1,6 +1,6 @@
 # Handoff: Project Board next features
 
-State (2026-12-23). One living file: rewrite in place, never append.
+State (2026-12-25). One living file: rewrite in place, never append.
 
 **Objective.** Finish the features in [NEXT-FEATURES.md](NEXT-FEATURES.md) so the owner has a usable
 release for NEFX work. Read that brief and [PROGRESS.md](PROGRESS.md) first.
@@ -22,6 +22,14 @@ the detail; update the board task after it.
 - Search: other names, file paths, level, roll-up, superseded, first-turn line (`3e28b3d`).
 - Goal delegation to child threads, several at once in worktrees (`89c5a64`, `cad1e25`).
 - `board_show`, an agent shows a task in the person's window (`17d8909`); `t3 board` CLI (`f3c7bf7`).
+- **Catch up is the board's opening view** (it replaced the Dashboard, which the owner avoided: too
+  much on it they did not need to understand). It answers four questions and nothing else: what
+  waits on me, what moves, what got done, what happened while I was away. Rules that keep it so:
+  each item sits in one list only (`catchUp.logic.ts`), no git words, no counts of turns or tokens.
+  The summary is written by a model once per visit after three hours away, from the board alone; a
+  visit counts only while someone is at the page (`usePersonPresent`). "Pushed without the board"
+  shows what the code check found; nothing changes until the person agrees. Features lists every
+  feature by how alive it is. The level, service, register and Goals views sit under More.
 - Board Assistant thread (`814e96d`), Tack, a chat floating over the board (`4b650c5`).
 - **Tack's pixel avatar** (`9f4ee0f`): `TackAvatar.tsx` + `tackAvatar.logic.ts`. Nine clips (sleep
   with blanket and pillow, idle, wake, listen, think, write, alert, done, oops), each one image strip
@@ -222,6 +230,17 @@ the detail; update the board task after it.
   own. Other threads under the item read an "Integration:" line in place of "Merging:". Finished
   files are compared by their path in the repo (`filesIn` in `verify.ts`): before, work finished in
   one worktree always read as changed from another. Model-facing text changed, no eval run.
+- **Board check against pushed code** (2026-12-25, run in a real server with a small Claude model on
+  this repo's own history; no screen yet): finds tasks that are done, partly done, dropped or
+  reverted in code pushed without the board, and pushed work no task covers. `codeMatch.ts` matches
+  words, `codeRead.ts` asks the briefing's model about every match a commit does not state outright,
+  `codeCheck.ts` stores findings in `projects/<board>/code-check.json`. Nothing changes a task until
+  the person accepts; accept and dismiss can be undone. RPCs `board.codeCheck`, `board.runCodeCheck`,
+  `board.settleCodeFinding`; CLI `t3 board pushed` (words only, no model). A seen read rechecks after
+  30 minutes; with the daily briefing off that recheck asks no model. A commit that says `Closes task:
+  <task id>` or `Drops task: <task id>` is taken at its word. Closing as not needed is status done
+  plus `Task.dropped`: it clears blockers and is never called built. A small model called one-word near
+  misses done until each match was read against the change, so keep that step: `evals/board-code-check`.
 - **Slots: which build is where** (`ca954cae9b`, `f96f7d5a58`, `9f05339494`; seen on the Dev Board
   2026-11-28, set from the CLI and from Board settings): a board has slots (`Board.slots`: name, version, repo, commit, note, date). `setSlot`
   in `edit.ts` points one at a build and marks the finished tasks whose done commits are in that
@@ -303,8 +322,8 @@ wasteful moves are measured in [TOKEN-BENCHMARK.md](TOKEN-BENCHMARK.md) (script:
   (a delegated child does): the person tells it to go on, or it reads the status in its next turn.
 - Voice beyond the composer microphone. The native mobile app has no board at all. Other names cannot be listed or removed in the web board.
 
-**Not verified.** Model-behaviour evals: the repo has no `.env` with API keys, and `evals/` has no
-board cases, so none ran. Parallel Goal groups live. `WorktreeMcpService.test.ts` has one failing Windows
+**Not verified.** Model-behaviour evals: the repo has no `.env` with API keys, and the Codex
+ones need a login, so only `board-code-check` ran (it uses the signed-in `claude` command). Parallel Goal groups live. `WorktreeMcpService.test.ts` has one failing Windows
 path test, not confirmed as pre-existing. `node scripts/i18n-check.ts` cannot run `gt generate` on
 Windows; new keys were taken from `vp run i18n:generate` output and added to all ten catalogs by hand.
 

@@ -2676,6 +2676,7 @@ ${this.related}`
       if (held) return reply(held);
     }
     if (a.status === "active" || a.status === "paused" || a.status === "done") t.status = a.status;
+    if (t.status !== "done") delete t.dropped;
     let evidence = "";
     if (!wasDone && t.status === "done") {
       t.doneEvidence = await doneRecord({

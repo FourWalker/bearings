@@ -55,27 +55,40 @@ export function createBoardEnvironmentAtoms<R, E>(
       label: "environment-data:board:branch-status",
       tag: WS_METHODS.boardBranchStatus,
     }),
-    /** The same read, run by hand: the Dashboard's "Check now" asks it for each feature. */
-    checkBranches: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:board:check-branches",
-      tag: WS_METHODS.boardBranchStatus,
-    }),
-    /** The Dashboard's sections, read while it is open; it polls, so a cleared blocker shows unasked. */
+    /** The person's last visit and the board's sections, read while Catch up is open; it polls. */
     dashboard: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:board:dashboard",
       tag: WS_METHODS.boardDashboard,
       refreshIntervalMs: 10_000,
     }),
-    /** The Tack briefing, read apart from the Dashboard so it never holds the Dashboard up. */
+    /** The written catch-up, a read of its own so it never holds the live lists up. */
     briefing: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:board:briefing",
       tag: WS_METHODS.boardBriefing,
       refreshIntervalMs: 10_000,
     }),
-    /** Writes a new briefing now; the same run as Tack's board_briefing tool. */
+    /** Writes a new one now; the same run as Tack's board_briefing tool. */
     refreshBriefing: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:board:refresh-briefing",
       tag: WS_METHODS.boardRefreshBriefing,
+    }),
+    /** What the pushed code says about the board; it polls, so a background check shows unasked. */
+    codeCheck: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:board:code-check",
+      tag: WS_METHODS.boardCodeCheck,
+      refreshIntervalMs: 10_000,
+    }),
+    /** Checks the board against the pushed code now. */
+    runCodeCheck: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:board:run-code-check",
+      tag: WS_METHODS.boardRunCodeCheck,
+    }),
+    /** Accepts, dismisses or takes back a finding; it changes tasks, so it queues with other edits. */
+    settleCodeFinding: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:board:settle-code-finding",
+      tag: WS_METHODS.boardSettleCodeFinding,
+      scheduler: editScheduler,
+      concurrency: serialPerBoard,
     }),
     /** Dev Notes titles, links and pins; another device's edits show within a minute. */
     devNotes: createEnvironmentRpcQueryAtomFamily(runtime, {

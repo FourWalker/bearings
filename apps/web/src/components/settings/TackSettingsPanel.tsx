@@ -104,11 +104,11 @@ function BriefingModelRow(props: {
   });
   return (
     <SettingsRow
-      title={gt`Daily board briefing`}
+      title={gt`Board catch-up summary`}
       description={
         own === null
-          ? gt`The model that writes Tack's briefing on the Dashboard. Follows the text generation model; a small, cheap model is enough.`
-          : gt`The model that writes Tack's briefing on the Dashboard, on every device.`
+          ? gt`The model that writes what happened on the board while you were away. Follows the text generation model; a small, cheap model is enough.`
+          : gt`The model that writes what happened on the board while you were away, on every device.`
       }
       resetAction={
         own === null ? null : (

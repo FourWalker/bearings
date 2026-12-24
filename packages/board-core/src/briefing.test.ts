@@ -101,36 +101,42 @@ async function seed() {
 }
 
 describe("readBriefingSnapshot", () => {
-  it("says where work stands, what holds the phase open, what is blocked and what changed", async () => {
+  it("says what moved on each feature, what waits on the person, and what each number means", async () => {
     await seed();
     const snap = await snapshot(null);
-    expect(snap?.text).toContain(
-      "Continue: Jitter fix (Retry policy › Ledger); phase 2 of 2, Consumers; last done: Seeded jitter per consumer; next: A2 – Reseed per consumer",
+    const text = snap?.text ?? "";
+    expect(text).toContain(
+      "[1] Retry policy\nStands at: phase 2 of 2, Consumers; 0 of 3 tasks done",
     );
-    expect(snap?.text).toContain(
-      "- Retry policy; phase 2 of 2, Consumers: 0 of 3 done; holds the phase open: Broker access, Retry check, Jitter fix",
+    expect(text).toContain("waits on the developer, work is stopped: Retry ceiling: 5 or 8?");
+    expect(text).toMatch(
+      /\[\d+\] in progress: Jitter fix\. Last: Seeded jitter per consumer Next: Reseed per consumer/,
     );
-    expect(snap?.text).toContain("- Blocking decision on Retry policy: Retry ceiling: 5 or 8?");
-    expect(snap?.text).toContain("- Retry check: waits on Broker access");
-    expect(snap?.text).toContain("Phase closed on Retry policy:");
-    expect(snap?.text).toContain("Decision asked on Retry policy: Retry ceiling: 5 or 8?");
+    const jitter = /\[(\d+)\] in progress: Jitter fix/.exec(text)?.[1];
+    expect(snap?.refs[Number(jitter) - 1]).toBe("jitter-fix");
   });
 
-  it("counts changes from the last briefing, only those still true, and is not a visit", async () => {
+  it("holds only what moved after the last look that is still true, and is not a visit", async () => {
     await seed();
     const last = clock;
     await edit("broker-access", { op: "update", status: "done" });
     const snap = await snapshot(last);
     expect(snap?.since).toBe(last);
-    expect(snap?.text).toContain("- Finished: Broker access");
-    expect(snap?.text).toContain("- No longer blocked: Retry check (Broker access finished)");
-    expect(snap?.text).not.toContain("Phase closed");
-    expect(snap?.text).not.toContain("Retry check: waits on");
+    expect(snap?.text).toContain("finished: Broker access");
+    expect(snap?.text).toContain("can start now: Retry check, because Broker access finished");
+    expect(snap?.text).not.toContain("in progress: Jitter fix");
     expect(snap?.changes).toBe(2);
 
-    // Reopened since: no longer true, so not a change.
+    // Reopened since: the finish and what it cleared are no longer true.
     await edit("broker-access", { op: "update", status: "active" });
-    expect((await snapshot(last))?.changes).toBe(0);
+    const reopened = await snapshot(last);
+    expect(reopened?.text).not.toMatch(/finished|can start now/);
+
+    // Nothing moved: what still waits on the person is said all the same.
+    const quiet = await snapshot(clock);
+    expect(quiet?.changes).toBe(0);
+    expect(quiet?.text).toContain("nothing moved");
+    expect(quiet?.text).toContain("Waiting on the developer from before:");
 
     // The person's own "since you were last here" never moved: a first look is still a first look.
     expect((await readDashboard(store, "pay", (clock += 1000), true))?.since.first).toBe(true);
@@ -184,8 +190,8 @@ describe("readBriefingSnapshot", () => {
         ],
       });
     const text = (await snapshot(null))?.text ?? "";
-    expect(text.match(/: waits on /g)).toHaveLength(BRIEFING_LIMITS.blocked);
-    expect(text).toContain(`(+${150 - BRIEFING_LIMITS.attention + 0} more)`);
+    expect(text.match(/waits on the developer/g)).toHaveLength(BRIEFING_LIMITS.rows);
+    expect(text).toMatch(/\(\+\d+ more\)/);
     expect(text.length).toBeLessThan(4_000);
     expect(await readBriefingSnapshot(store, "nope", clock, null)).toBeNull();
   });

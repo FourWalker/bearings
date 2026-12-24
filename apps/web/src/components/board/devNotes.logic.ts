@@ -30,7 +30,7 @@ export function pinnedNoteId(
 }
 
 /**
- * What a notes card lists: on the Dashboard every note, on a feature page the notes linked under
+ * What a notes card lists: on Catch up every note, on a feature page the notes linked under
  * that feature. The pinned note shows in full, the rest as a list.
  */
 export function notesCardOf(

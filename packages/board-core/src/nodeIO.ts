@@ -15,6 +15,8 @@ import type { BoardGit, BoardIO } from "./io.ts";
 import { base, norm, parent } from "./text.ts";
 import type { RepoState } from "./types.ts";
 
+export { commitUrl, nodeCodeGit } from "./codeGit.ts";
+
 async function replaceFile(temp: string, destination: string): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     try {

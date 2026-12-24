@@ -2,7 +2,7 @@ import type { BoardTask } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { indexBoard } from "./board.logic";
-import { homePhaseOf, phaseOf, phaseRows, resumeOf, unphasedKids } from "./boardPhase.logic";
+import { phaseOf, phaseRows, unphasedKids } from "./boardPhase.logic";
 
 const task = (id: string, patch: Partial<BoardTask> = {}): BoardTask => ({
   id,
@@ -78,14 +78,12 @@ describe("phaseRows", () => {
     expect(unphasedKids(index, feature).map((t) => t.id)).toEqual(["loose"]);
   });
 
-  it("names an item's phase, its feature-level phase and where to resume", () => {
+  it("names an item's phase under a parent in Phases flow", () => {
     const check = index.byId.get("check");
     const dlq = index.byId.get("dlq");
     if (!check || !dlq) throw new Error("fixture");
     expect(phaseOf(index, check)).toBeNull();
     expect(phaseOf(index, dlq)?.n).toBe(3);
-    expect(homePhaseOf(index, check)?.phase.name).toBe("Consumers");
-    expect(resumeOf(index, feature)?.id).toBe("check");
     // Standard flow: no phases are read, though the records are kept.
     const standard = { ...feature, flow: "standard" as const };
     expect(phaseRows(indexBoard([standard]), standard)).toEqual([]);

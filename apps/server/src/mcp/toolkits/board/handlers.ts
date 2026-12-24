@@ -47,7 +47,7 @@ const invalid = (message: string) =>
 const show = Effect.fn("BoardHandlers.show")(function* (params: {
   readonly action: "open" | "back" | "draft";
   readonly taskId?: string;
-  readonly view?: "tree" | "1" | "2" | "3" | "svc" | "register";
+  readonly view?: "features" | "tree" | "1" | "2" | "3" | "svc" | "register";
   readonly filter?: "active" | "paused" | "done" | "all";
   readonly threadId?: string;
   readonly text?: string;
@@ -99,7 +99,7 @@ const show = Effect.fn("BoardHandlers.show")(function* (params: {
   };
 });
 
-/** The same run as the Dashboard's Refresh briefing: one per board at a time. */
+/** The same run as Update on the Catch up view: one per board at a time. */
 const briefing = Effect.fn("BoardHandlers.briefing")(function* () {
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const caller = yield* McpInvocationContext.requireThreadScope(scope, "The board tools");
@@ -119,7 +119,7 @@ const briefing = Effect.fn("BoardHandlers.briefing")(function* () {
   const failed = written.failed
     ? ` The new run failed (${written.failed.detail}); this is the previous briefing.`
     : "";
-  return { text: `${written.text}${failed} The Dashboard shows it.` };
+  return { text: `${written.text}${failed} The Catch up view shows it.` };
 });
 
 const writes = (name: string) => McpToolAccess.actsAsCaller(run(name));

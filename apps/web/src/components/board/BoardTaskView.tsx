@@ -50,13 +50,7 @@ import {
   subtreeOf,
   tagsOf,
 } from "./board.logic";
-import {
-  attentionDot,
-  BoardDotMark,
-  BoardModuleNote,
-  type BoardNoteActions,
-  BoardStar,
-} from "./BoardNotes";
+import { attentionDot, BoardDotMark, type BoardNoteActions, BoardStar } from "./BoardNotes";
 import {
   AddRow,
   BoardEditProvider,
@@ -80,13 +74,17 @@ import {
 import { BoardTaskTack } from "./BoardTaskTack";
 import { Card, Muted } from "./BoardCard";
 import { CoordinatorStanding } from "./CoordinatorStanding";
-import { BranchesCard, BranchesTab } from "./BoardBranches";
+import { BranchesTab } from "./BoardBranches";
 import { FlowCard, PhaseChip, PhaseSections, PhasesCard, WhereCard } from "./BoardPhases";
-import { homePhaseOf, isPhased, resumeOf } from "./boardPhase.logic";
+import { isPhased } from "./boardPhase.logic";
+import { DoneCard, Folded, MovingCard, NeedsCard } from "./BoardCatchUpLists";
+import { StandingRow } from "./BoardFeatures";
+import { catchUpOf } from "./catchUp.logic";
 import { PlotterCardDraw } from "./PlotterCardDraw";
 import { DevNotesCard } from "./DevNotesCard";
 import { useTaskTackSize } from "./useTaskChat";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { useNowMinute } from "~/hooks/useNowMinute";
 
 /**
  * Project Board fork: the board app's task views. A master task opens as a page with its
@@ -113,10 +111,12 @@ export interface BoardTaskViewProps {
   readonly tab?: Tab | undefined;
   readonly onTabChange?: ((tab: Tab) => void) | undefined;
   readonly onOpenCreated: (taskId: string) => void;
+  readonly onOpenGoals: () => void;
   /** Opens Dev Notes on a note's id, or `new`; a feature page shows its notes card with it. */
   readonly onOpenNotes?: ((value: string) => void) | undefined;
 }
 
+const WEEK_MS = 7 * 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString();
 
 export function BoardTaskView(props: BoardTaskViewProps) {
@@ -498,167 +498,78 @@ function TargetButton({
   );
 }
 
-/** Where to pick the work up: the unfinished item under this one that was worked on last. */
-function ContinueCard(props: BoardTaskViewProps) {
-  const m = useMessages();
-  const gt = useGT();
-  const { index, task } = props;
-  const working = chatsForView(index, task, true).filter(
-    ({ chat }) => chat.live === "working",
-  ).length;
-  const resume = resumeOf(index, task);
-  const title = gt`Continue working`;
-  const countLabel = (
-    <span className="normal-case tracking-normal">{gt`${{ count: working }} working threads`}</span>
-  );
-  if (resume === null)
-    return (
-      <Card title={title} actions={countLabel}>
-        <Muted>{task.lastAction ? task.lastAction.text : gt`Nothing started yet.`}</Muted>
-        <div>
-          <ContinueButton targets={props.continueTargets} onContinue={props.onContinue} />
-        </div>
-      </Card>
-    );
-  const phase = homePhaseOf(index, resume);
-  const chat = resume.chats
-    .filter((c) => c.threadId !== null)
-    .toSorted((a, b) => b.updatedAt - a.updatedAt)[0];
-  const path = ancestorsOf(index, resume)
-    .map((a) => a.title)
-    .join(" › ");
-  return (
-    <Card title={title} actions={countLabel}>
-      <div>
-        <button
-          type="button"
-          className="text-start font-semibold text-base hover:underline"
-          onClick={() => props.actions.onOpenTask(resume)}
-        >
-          {resume.title}
-        </button>
-        <p className="text-muted-foreground text-xs">
-          {path}
-          {phase !== null ? ` · ${gt`Phase ${{ n: phase.n }}: ${{ name: phase.phase.name }}`}` : ""}
-        </p>
-      </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">{gt`Last action`}</dt>
-        <dd>
-          {resume.lastAction ? (
-            <>
-              {resume.lastAction.text}{" "}
-              <span className="text-muted-foreground text-xs">
-                · {resume.lastAction.workspaceLabel} ·{" "}
-                {formatRelativeTimeLabel(iso(resume.lastAction.at), m)}
-              </span>
-            </>
-          ) : (
-            <span className="text-muted-foreground">{gt`Nothing yet`}</span>
-          )}
-        </dd>
-        <dt className="text-muted-foreground">{gt`Next step`}</dt>
-        <dd>
-          {resume.next !== null ? (
-            <>
-              <span className="font-mono text-xs">{resume.next.id}</span> {resume.next.text}
-            </>
-          ) : (
-            <span className="text-muted-foreground">{gt`No plan yet`}</span>
-          )}
-        </dd>
-      </dl>
-      <div className="flex flex-wrap gap-2">
-        {chat !== undefined ? (
-          <Button size="sm" onClick={() => props.onOpenThread(chat)}>
-            {gt`Resume thread`}
-          </Button>
-        ) : null}
-        <Button size="sm" variant="outline" onClick={() => props.actions.onOpenTask(resume)}>
-          {gt`Open task`}
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-/** Master task overview: modules and their tasks · threads · must-dos and to-dos. */
+/**
+ * A feature's own catch-up: where it stands, what it needs, what moves and what got done, then the
+ * modules in it. Threads, linked tasks and bugs are folded: they are records, not news.
+ */
 function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) => void }) {
   const gt = useGT();
   const { index, task } = props;
-  const modules = index.kidsOf(task.id);
-  const tree = subtreeOf(index, task);
-  const chats = chatsForView(index, task, true);
-  const openDecisions = openDecisionCount(index, task);
-  const items = (kind: "mandatory" | "todo") =>
-    tree.flatMap((owner) =>
-      owner.items.filter((item) => item.kind === kind).map((item) => ({ item, owner })),
-    );
+  const now = Date.parse(`${useNowMinute()}:00Z`);
   const { edit } = useBoardEdit();
-  const itemList = (kind: "mandatory" | "todo") => {
-    // Ticked items stay listed after the open ones: ticking is not removing.
-    const list = items(kind).toSorted((a, b) => Number(a.item.done) - Number(b.item.done));
-    return list.length === 0 ? (
-      <Muted>
-        <T>None</T>
-      </Muted>
-    ) : (
-      list.map(({ item, owner }) => (
-        <ItemRow key={`${owner.id}:${item.id}`} item={item} taskId={owner.id}>
-          {owner.id !== task.id ? (
-            <button
-              type="button"
-              className="block text-muted-foreground text-xs hover:underline"
-              onClick={() => props.actions.onOpenTask(owner)}
-            >
-              {owner.title}
-            </button>
-          ) : null}
-        </ItemRow>
-      ))
-    );
+  const modules = index.kidsOf(task.id);
+  const chats = chatsForView(index, task, true);
+  const links = externalLinksOf(index, task);
+  const catchUp = catchUpOf({
+    index,
+    unlinked: [],
+    goals: props.board.goals,
+    since: now - WEEK_MS,
+    now,
+    within: task,
+  });
+  const lists = {
+    index,
+    within: task,
+    onOpenTask: props.actions.onOpenTask,
+    onOpenThread: props.onOpenThread,
+    onOpenGoals: props.onOpenGoals,
   };
-  const moduleNotes = (list: ReadonlyArray<BoardTask>) => (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] items-start gap-3">
+  // Must-dos first, and ticked items after the open ones: ticking is not removing.
+  const items = subtreeOf(index, task)
+    .flatMap((owner) =>
+      owner.items.filter((item) => item.kind !== "decision").map((item) => ({ item, owner })),
+    )
+    .toSorted(
+      (a, b) =>
+        Number(a.item.done) - Number(b.item.done) ||
+        Number(b.item.kind === "mandatory") - Number(a.item.kind === "mandatory"),
+    );
+  const moduleRows = (list: ReadonlyArray<BoardTask>) => (
+    <div className="grid">
       {list.map((module) => (
-        <BoardModuleNote key={module.id} index={index} task={module} actions={props.actions} />
+        <StandingRow
+          key={module.id}
+          index={index}
+          task={module}
+          onOpenTask={props.actions.onOpenTask}
+        />
       ))}
     </div>
   );
   return (
-    <div className="grid gap-4">
-      <div className="grid items-start gap-3 @3xl/task:grid-cols-[minmax(0,1.05fr)_minmax(0,1.95fr)]">
-        <ContinueCard {...props} />
-        <WhereCard
-          index={index}
-          task={task}
-          onTab={props.onTab}
-          onOpenTask={props.actions.onOpenTask}
-        />
-      </div>
-      <BranchesCard
-        index={index}
-        task={task}
-        environmentId={props.environmentId}
-        boardId={props.board.id}
-        onOpenTask={props.actions.onOpenTask}
-        onOpenTab={() => props.onTab("branches")}
-      />
-      <div className="grid gap-4 @4xl/task:grid-cols-[3fr_1fr_1fr]">
-        <section className="grid content-start gap-3">
-          <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            {gt`Modules and tasks (${{ count: modules.length }})`}
-          </h3>
+    <div className="mx-auto grid w-full max-w-6xl items-start gap-4 @4xl/task:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid min-w-0 gap-4">
+        {task.dropped === undefined ? null : (
+          <Card title={gt`Closed as not needed`}>
+            <p dir="auto" className="text-sm">
+              {task.dropped}
+            </p>
+          </Card>
+        )}
+        <WhereCard index={index} task={task} onTab={props.onTab} />
+        {catchUp.needs.length > 0 ? <NeedsCard {...lists} needs={catchUp.needs} /> : null}
+        <MovingCard {...lists} moving={catchUp.moving} quiet={catchUp.quiet} />
+        <DoneCard {...lists} title={gt`Done in the last 7 days`} catchUp={catchUp} />
+        <Card title={gt`What is in it`}>
           {modules.length === 0 ? (
-            <Card>
-              <Muted>
-                <T>No modules yet. Ask the planning thread to break the master plan down.</T>
-              </Muted>
-            </Card>
+            <Muted>
+              <T>No modules yet. Ask the planning thread to break the master plan down.</T>
+            </Muted>
           ) : isPhased(task) ? (
-            <PhaseSections index={index} task={task} render={moduleNotes} />
+            <PhaseSections index={index} task={task} render={moduleRows} />
           ) : (
-            moduleNotes(modules)
+            moduleRows(modules)
           )}
           {isPhased(task) ? null : (
             <AddRow
@@ -667,69 +578,64 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
               onAdd={(title) => edit({ op: "createChild", title })}
             />
           )}
-          <Card title={gt`Linked tasks (${{ count: externalLinksOf(index, task).length }})`}>
-            <LinkedTasks {...props} />
-          </Card>
-          <BugsCard {...props} />
-        </section>
-        <section className="grid content-start gap-2">
-          <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            {gt`Threads (${{ count: chats.length }})`}
-          </h3>
-          <CoordinatorCard {...props} />
-          <ContinueButton targets={props.continueTargets} onContinue={props.onContinue} />
-          {chats.length === 0 ? (
-            <Muted>
-              <T>No threads on this task yet.</T>
-            </Muted>
-          ) : (
-            chats.map(({ chat, task: owner }) => (
-              <MiniChat
-                key={chat.sessionId}
-                chat={chat}
-                attention={index.attention.get(chat.sessionId)}
-                owner={owner}
-                here={task}
-                onOpenThread={props.onOpenThread}
-                onOpenTask={props.actions.onOpenTask}
-              />
-            ))
-          )}
-        </section>
-        <section className="grid content-start gap-2">
-          {props.onOpenNotes !== undefined ? (
-            <DevNotesCard
-              environmentId={props.environmentId}
-              board={props.board}
-              index={index}
-              featureId={task.id}
-              onOpen={props.onOpenNotes}
-            />
-          ) : null}
-          <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            <T>Mandatory</T>
-          </h3>
-          {itemList("mandatory")}
-          <h3 className="mt-2 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            <T>To do</T>
-          </h3>
-          {itemList("todo")}
+        </Card>
+      </div>
+      <div className="grid min-w-0 gap-4">
+        <CoordinatorCard {...props} />
+        <ContinueButton targets={props.continueTargets} onContinue={props.onContinue} />
+        <Card title={gt`To do`}>
+          {items.map(({ item, owner }) => (
+            <ItemRow key={`${owner.id}:${item.id}`} item={item} taskId={owner.id}>
+              <span className="flex flex-wrap gap-x-1.5 text-muted-foreground text-xs">
+                {item.kind === "mandatory" ? (
+                  <span className="font-medium">{gt`Mandatory`}</span>
+                ) : null}
+                {owner.id === task.id ? null : (
+                  <button
+                    type="button"
+                    className="text-start hover:underline"
+                    onClick={() => props.actions.onOpenTask(owner)}
+                  >
+                    {owner.title}
+                  </button>
+                )}
+              </span>
+            </ItemRow>
+          ))}
           <ItemAdder taskId={task.id} />
-          {openDecisions > 0 ? (
-            <button
-              type="button"
-              className="mt-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-start"
-              onClick={() => props.onTab("decisions")}
-            >
-              <span className="font-medium text-sm">
-                {gt`${{ count: openDecisions }} open decisions`}
-              </span>
-              <span className="block text-muted-foreground text-xs">
-                <T>Decisions tab</T>
-              </span>
-            </button>
-          ) : null}
-        </section>
+        </Card>
+        {props.onOpenNotes !== undefined ? (
+          <DevNotesCard
+            environmentId={props.environmentId}
+            board={props.board}
+            index={index}
+            featureId={task.id}
+            onOpen={props.onOpenNotes}
+          />
+        ) : null}
+        <BugsCard {...props} />
+        <div className="grid gap-1">
+          <Folded title={gt`Threads`} count={chats.length}>
+            <div className="grid gap-2 py-1">
+              {chats.map(({ chat, task: owner }) => (
+                <MiniChat
+                  key={chat.sessionId}
+                  chat={chat}
+                  attention={index.attention.get(chat.sessionId)}
+                  owner={owner}
+                  here={task}
+                  onOpenThread={props.onOpenThread}
+                  onOpenTask={props.actions.onOpenTask}
+                />
+              ))}
+            </div>
+          </Folded>
+          <Folded title={gt`Linked tasks`} count={links.length}>
+            <div className="py-1">
+              <LinkedTasks {...props} />
+            </div>
+          </Folded>
+        </div>
       </div>
     </div>
   );
@@ -932,12 +838,7 @@ function SubtasksTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
   if (isPhased(task))
     return (
       <>
-        <WhereCard
-          index={index}
-          task={task}
-          onTab={props.onTab}
-          onOpenTask={props.actions.onOpenTask}
-        />
+        <WhereCard index={index} task={task} onTab={props.onTab} />
         <PhaseSections index={index} task={task} render={cards} />
       </>
     );

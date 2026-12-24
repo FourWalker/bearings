@@ -51,6 +51,8 @@ export const BoardDecision = Schema.Struct({
   type: BoardDecisionType,
   level: Schema.Literals([1, 2, 3]),
   raisedFrom: Schema.NullOr(Schema.Struct({ id: Schema.String, title: Schema.String })),
+  /** When it was asked; absent from older servers. */
+  at: Schema.optional(Schema.Number),
   /** The recommendation's R#, when the decision is one. */
   r: Schema.NullOr(Schema.String),
   recommendation: Schema.optional(
@@ -181,6 +183,10 @@ export const BoardTask = Schema.Struct({
   evidence: Schema.NullOr(Schema.String),
   /** What the Goal's thread reported when it finished the task, in full. */
   doneNote: Schema.NullOr(Schema.String),
+  /** Its last check failed, or a review found a problem; absent while neither did. */
+  problem: Schema.optional(Schema.Literals(["check", "review"])),
+  /** Why it was closed as not needed; absent on a task that was built. */
+  dropped: Schema.optional(Schema.String),
   /** The merge mode the task works under; `from` null means the board's. Absent: older server. */
   merge: Schema.optional(
     Schema.NullOr(
@@ -955,7 +961,7 @@ export const BoardIntentCommand = Schema.Union([
     boardId: Schema.String,
     /** A task to open on that board. */
     taskId: Schema.optional(Schema.String),
-    view: Schema.optional(Schema.Literals(["tree", "1", "2", "3", "svc", "register"])),
+    view: Schema.optional(Schema.Literals(["features", "tree", "1", "2", "3", "svc", "register"])),
     filter: Schema.optional(Schema.Literals(["active", "paused", "done", "all"])),
   }),
   Schema.Struct({ type: Schema.Literal("view.back") }),

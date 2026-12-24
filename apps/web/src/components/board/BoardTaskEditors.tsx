@@ -24,6 +24,7 @@ import {
 import { Textarea } from "~/components/ui/textarea";
 import { toastManager } from "~/components/ui/toast";
 import { boardEnvironment } from "~/state/board";
+import { cn } from "~/lib/utils";
 import { formatEnvironmentQueryError } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 
@@ -55,10 +56,10 @@ export function BoardEditProvider(props: {
   const gt = useGT();
   const canEdit = useAtomValue(boardEnvironment.editTask.permissionAtom(props.environmentId));
   const run = useAtomCommand(boardEnvironment.editTask, { reportFailure: false });
-  const edit = async (change: BoardTaskEdit, taskId = props.taskId) => {
+  const edit = async (change: BoardTaskEdit, taskId?: string) => {
     const result = await run({
       environmentId: props.environmentId,
-      input: { boardId: props.boardId, taskId, edit: change },
+      input: { boardId: props.boardId, taskId: taskId ?? props.taskId, edit: change },
     });
     if (result._tag === "Failure") {
       toastManager.add({
@@ -289,6 +290,8 @@ export function AddRow(props: {
   readonly placeholder: string;
   readonly button: string;
   readonly before?: ReactNode;
+  /** In a narrow column: the field takes a line of its own. */
+  readonly narrow?: boolean;
   readonly onAdd: (text: string) => Promise<boolean>;
 }) {
   const { canEdit } = useBoardEdit();
@@ -300,20 +303,25 @@ export function AddRow(props: {
   };
   return (
     <form
-      className="flex items-center gap-2"
+      className={cn(
+        "flex items-center gap-2",
+        props.narrow === true && "flex-wrap justify-between",
+      )}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
       {props.before}
-      <Input
-        size="sm"
-        placeholder={props.placeholder}
-        aria-label={props.placeholder}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-      />
+      <div className={props.narrow === true ? "order-first w-full" : "min-w-0 flex-1"}>
+        <Input
+          size="sm"
+          placeholder={props.placeholder}
+          aria-label={props.placeholder}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </div>
       <Button type="submit" variant="outline" size="xs" disabled={!text.trim()}>
         <PlusIcon />
         {props.button}
@@ -365,6 +373,7 @@ export function ItemAdder(props: { readonly taskId: string }) {
   const [kind, setKind] = useState<"mandatory" | "todo">("todo");
   return (
     <AddRow
+      narrow
       placeholder={gt`Add…`}
       button={gt`Add`}
       before={
