@@ -206,8 +206,8 @@ the detail; update the board task after it.
   `board_link` to a task of the item is refused with the brief for that child. It leads with the
   open decisions, merges what other threads finished and ships it once; those merges and the final
   check are the only commands it runs itself. The Board section of its thread details and the
-  Coordinator card lead with what waits for the person (decisions that hold work, a shipment waiting
-  for a yes: `shipAsked`), then list every task; a task's thread links its coordinator
+  Coordinator card lead with what waits for the person (decisions that hold work, a shipment or a question
+  waiting for an answer: `coordinating`), then list every task; a task's thread links its coordinator
   (`boardThreadLinks.logic.ts`); that list says "finished", never "merged", since
   only git knows and the board view doesn't read it. Only who coordinates is stored
   (`Task.coordinator`); where each task stands is read each time from done evidence, git and live

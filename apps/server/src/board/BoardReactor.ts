@@ -57,7 +57,9 @@ export const make = Effect.gen(function* () {
   const mirrored = new Map<ThreadId, ReadonlySet<string>>();
   // run.updated repeats a status; each run starts and settles on the board once.
   const started = new Map<ThreadId, RunId>();
-  const settled = new Map<ThreadId, RunId>();
+  // The latest settled run's ordinal: a helper that ends late repeats an older run's status, and
+  // that run's answer must not replace the newest one.
+  const settled = new Map<ThreadId, number>();
 
   const chatOf = (threadId: ThreadId) => chats.forThread(threadId);
 
@@ -173,8 +175,8 @@ export const make = Effect.gen(function* () {
             yield* mirrorToThread(run.threadId, chat);
             return;
           }
-          if (SETTLED.has(run.status) && settled.get(run.threadId) !== run.id) {
-            settled.set(run.threadId, run.id);
+          if (SETTLED.has(run.status) && run.ordinal > (settled.get(run.threadId) ?? 0)) {
+            settled.set(run.threadId, run.ordinal);
             const { messages } = yield* projections.getThreadRecords(run.threadId, ["messages"], {
               messageRunIds: [run.id],
               messageRoles: ["assistant"],

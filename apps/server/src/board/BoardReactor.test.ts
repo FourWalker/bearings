@@ -39,7 +39,7 @@ const event = (type: string, payload: object) =>
   ({ type, threadId, payload }) as unknown as OrchestrationV2DomainEvent;
 
 const run = (status: string) =>
-  event("run.updated", { id: runId, threadId, status, userMessageId: promptId });
+  event("run.updated", { id: runId, ordinal: 1, threadId, status, userMessageId: promptId });
 
 it.effect("records a thread's turns, answers and changed files on its board task", () =>
   Effect.gen(function* () {
@@ -281,6 +281,7 @@ it.effect("records a thread's turns, answers and changed files on its board task
       const second = (status: string) =>
         event("run.updated", {
           id: RunId.make("run:board-reactor:2"),
+          ordinal: 2,
           threadId,
           status,
           userMessageId: promptId,
@@ -298,6 +299,7 @@ it.effect("records a thread's turns, answers and changed files on its board task
       yield* reactor.handle(
         event("run.updated", {
           id: RunId.make("run:board-reactor:3"),
+          ordinal: 3,
           threadId,
           status: "running",
           userMessageId: promptId,
@@ -309,12 +311,18 @@ it.effect("records a thread's turns, answers and changed files on its board task
       yield* reactor.handle(
         event("run.updated", {
           id: RunId.make("run:board-reactor:3"),
+          ordinal: 3,
           threadId,
           status: "completed",
           userMessageId: promptId,
         }),
       );
       expect((yield* session())?.status).toBe("idle");
+
+      // A helper that ends late repeats its older run; the newest answer stays.
+      yield* Effect.promise(() => chat.turnComplete("Ready to ship.", false));
+      yield* reactor.handle(second("completed"));
+      expect((yield* session())?.lastAnswer).toBe("Ready to ship.");
 
       // Unlinking the board issue in T3 unlinks the task; linking it again relinks it.
       issues = [];
@@ -333,6 +341,7 @@ it.effect("records a thread's turns, answers and changed files on its board task
       yield* reactor.handle(
         event("run.updated", {
           id: RunId.make("run:board-reactor:4"),
+          ordinal: 4,
           threadId,
           status: "running",
           userMessageId: promptId,
