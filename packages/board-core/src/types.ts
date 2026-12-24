@@ -413,5 +413,7 @@ export interface Session {
   goalGroup?: string | undefined;
   /** Linked by creating the item, not at the person's ask: moves to the next item it creates, until work starts. */
   autoLinked?: boolean | undefined;
+  /** On no task itself, but started by a thread that was, to do part of that thread's task. */
+  helps?: { sessionId: string; taskId: string } | undefined;
   source?: SessionSource | undefined;
 }

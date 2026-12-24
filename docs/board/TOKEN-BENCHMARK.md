@@ -160,6 +160,40 @@ On a warm cache an entry cut the run by about a quarter. The bigger gain is the 
 the entry, Haiku searched the workspace and said the script does not exist. One question, a fact
 picked to sit outside the workspace: this shows the mechanism, not an average saving.
 
+### Board text per turn, and what a handoff keeps (2026-12-25)
+
+What the board itself puts in front of a thread, measured before and after it began sending only
+what changed (`seenContext.ts`), cutting handoffs by section (`handoffBrief.ts`) and telling child
+threads which item they serve.
+
+| Measure                                                       | Before       | After       |
+| ------------------------------------------------------------- | ------------ | ----------- |
+| Simulated 12-turn thread, board text ahead of its turns       | 28,987 chars | 7,567 chars |
+| Real 6-turn thread, same (Haiku, mean of 3)                   | 11,247 chars | 4,941 chars |
+| Real 6-turn thread, whole cost (Haiku, input-equiv.)          | 191.6 K      | 176.0 K     |
+| Real 6-turn thread, same (Sonnet, mean of 2)                  | 10,178 chars | 4,941 chars |
+| Real 6-turn thread, whole cost (Sonnet, input-equiv.)         | 114.3 K      | 111.7 K     |
+| Fresh thread's right answers from its first turn (Haiku)      | 41 of 60     | 59 of 60    |
+| Fresh thread's right answers from its first turn (Sonnet)     | 41 of 60     | 59 of 60    |
+| A decision the person settles while the agent is busy         | lost         | told        |
+| Child thread knows the item, its decisions and standing rules | no           | yes         |
+| Board rules after the provider compacts on its own            | lost         | sent again  |
+
+- The 6-turn runs did the same work either way: all ten wrote right code, ticked the plan and kept
+  the person's constraints. The Haiku runs cost 174 to 208 K before and 160 to 191 K after, the
+  Sonnet ones 107 to 122 K and 111 to 113 K. The ranges overlap: the smaller board text is certain,
+  a cheaper short thread is not. What is sent once is read again on every later call, so the
+  saving grows with the thread's length.
+- The questions ask what a thread needs to go on (next step, unverified work, decisions,
+  references) over ten handoffs: nine that Haiku, Sonnet and Opus wrote from the board's rules, and
+  the owner's own `SEARCH-KNOWLEDGE-HANDOFF`, which went from 0 of 6 to 6 of 6. Eight of the nine
+  were longer than the old 3,000-character cut, which fell on the next step and references because
+  the rules put those last. The one miss left is a fact its handoff never held.
+- The first turn costs about 300 characters more. That is the price of the answers above.
+
+All of it ran `board-core` directly, with Claude models over MCP. Not measured: the packaged app and
+Codex threads.
+
 ## Levers, biggest first
 
 1. Trim what a T3 Claude thread inherits: no `Artifact` tool, no skill listing, fewer plugins for

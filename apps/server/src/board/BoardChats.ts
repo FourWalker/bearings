@@ -59,11 +59,20 @@ export const make = Effect.fn("BoardChats.make")(function* (store: BoardStore) {
     const known = open.get(threadId);
     if (known !== undefined && known.cwd === cwd) return known.chat;
     const chat = new BoardChat(store, nodeGit);
+    const { parentThreadId, relationshipToParent, sideChat } = shell.lineage;
     yield* Effect.promise(() =>
       chat.open({
         sessionId: threadId,
         cwd,
         projectRoot,
+        ...(parentThreadId === null
+          ? {}
+          : {
+              parent: {
+                sessionId: parentThreadId,
+                kind: relationshipToParent === "fork" && !sideChat ? "fork" : "helper",
+              },
+            }),
         source: {
           kind: "t3-thread",
           threadId,

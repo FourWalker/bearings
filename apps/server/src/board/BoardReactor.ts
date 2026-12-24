@@ -235,6 +235,13 @@ export const make = Effect.gen(function* () {
             yield* Effect.promise(() => chat.filesChanged(files));
             return;
           }
+          // Compacted by the provider on its own: the thread lost the board's rules and state.
+          if (item.type === "compaction") {
+            if (item.status !== "completed") return;
+            const chat = yield* chatOf(event.threadId);
+            yield* Effect.sync(() => chat.forgetSeen());
+            return;
+          }
           if (item.type !== "command_execution") return;
           const { completedAt } = item;
           if (completedAt === null) return;

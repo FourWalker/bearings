@@ -8,8 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 
 import { BoardChat } from "./chat.ts";
 import { readDashboard } from "./dashboard.ts";
-import { editTask } from "./edit.ts";
+import { addDecision, editTask, settleDecision } from "./edit.ts";
 import { closeGoal, loadGoal, saveGoal } from "./goal.ts";
+import { handoffBrief } from "./handoffBrief.ts";
 import { type BoardGit, noGit } from "./io.ts";
 import { nodeGit, nodeIO } from "./nodeIO.ts";
 import { nextStep, tickStep } from "./plan.ts";
@@ -295,7 +296,7 @@ describe("BoardChat", () => {
       bug: true,
     });
     expect((await made)?.text).toContain("is now linked to retry-loop-spins");
-    expect(chat.contextSeen).not.toBe(chat.context);
+    expect((await chat.turnContext(false)).text).toContain("### Task: Retry loop spins");
     // It followed the items down to the last one it created.
     expect(chat.sess?.taskId).toBe("retry-loop-spins");
     expect((await store.loadTask("nefx", "retries"))?.sessions).toEqual([]);
@@ -931,8 +932,7 @@ describe("BoardChat", () => {
     expect(t3.rules).toContain("## Project rules for the NEFX board\nUse pnpm.");
     // The link's reply carried both, so the next turn has nothing new to send.
     expect(linked?.text).toContain(t3.rules);
-    expect(t3.rulesSeen).toBe(t3.rules);
-    expect(t3.contextSeen).toBe(t3.context);
+    expect((await t3.turnContext(false)).text).toBe("");
     // A situational rule arrives once, with the tool that meets the situation.
     expect((await t3.findTasks({ query: "zzz" })).text).toContain("STOP and ask ONE question");
     expect((await t3.findTasks({ query: "zzz" })).text).toBe("No matching tasks.");
@@ -946,6 +946,82 @@ describe("BoardChat", () => {
     expect((await t3.findTasks({ query: "zzz" })).text).toContain("STOP and ask ONE question");
     for (const rule of ["outOfScope", "decisions", "ownership"] as const)
       expect(t3OnDemandRule(rule)).not.toMatch(/\bchats?\b/);
+  });
+
+  it("tells a thread what others changed while it worked, and not what it changed itself", async () => {
+    const store = await seedBoard({ boardMode: true });
+    const chat = await openChat(store, "t1", ws);
+    await chat.runTool("board_create_task", { title: "Billing", topLevel: true });
+    await chat.runTool("board_create_task", { title: "Refunds", parentId: "billing" });
+    await chat.runTool("board_create_task", { title: "Retry", parentId: "refunds" });
+    await chat.runTool("board_link", { taskId: "retry" });
+    const next = async () => {
+      const turn = await chat.turnContext(false);
+      turn.sent();
+      return turn.text;
+    };
+    await chat.recordCheck({ id: "c1", command: "pnpm test", exitCode: 0, at: 1 });
+    expect(await next()).toBe("");
+
+    // The person settles a decision while the turn runs; the thread's own write comes after it.
+    const { decision, owner } = await addDecision(
+      store,
+      "nefx",
+      (await store.loadTask("nefx", "refunds")) as Task,
+      { title: "Who gets the alert" },
+      { by: "t3-app" },
+    );
+    settleDecision(store, decision, "decide", "The operations channel");
+    await store.saveTask("nefx", owner);
+    await chat.runTool("board_update", { add: [{ kind: "mandatory", text: "Mask the partner" }] });
+    const told = await next();
+    expect(told).toMatch(/^## Claude Project Board: changed since you last read it/);
+    expect(told).toContain("- Who gets the alert → The operations channel");
+    expect(told).not.toContain("Mask the partner");
+    expect(told).not.toContain("### Task:");
+
+    // Compacted in the middle of a long turn: the next board reply brings everything back.
+    chat.forgetSeen();
+    const back = await chat.runTool("board_update", { lastAction: "Half way" });
+    expect(back?.text).toContain("## Board Mode");
+    expect(back?.text).toContain("Mask the partner");
+    expect(await next()).toBe("");
+  });
+
+  it("puts a fork on its parent's task, and tells a helper what binds the task it serves", async () => {
+    const store = await seedBoard({ boardMode: true, rules: "Use pnpm." });
+    const chat = await openChat(store, "t1", ws);
+    await chat.createTask({ title: "Billing", topLevel: true });
+    await chat.createTask({ title: "Retry", parentId: "billing" });
+    await chat.linkTask({ taskId: "retry" });
+    const from = async (sessionId: string, kind: "fork" | "helper") => {
+      const child = new BoardChat(store, noGit);
+      await child.open({ sessionId, cwd: ws, parent: { sessionId: "t1", kind } });
+      return child;
+    };
+    expect((await from("t2", "fork")).sess?.taskId).toBe("retry");
+    const helper = await from("t3", "helper");
+    expect(helper.sess?.taskId).toBeNull();
+    const told = (await helper.turnContext(true)).text;
+    expect(told).toContain("Item: Retry (id retry, module)");
+    expect(told).toContain("Use pnpm.");
+    expect(told).not.toContain("## Board Mode");
+    // What it changes is work on that task, and its thread keeps the task's upkeep.
+    await helper.filesChanged(["api/retry.ts"]);
+    const retry = await store.loadTask("nefx", "retry");
+    expect(retry?.files).toEqual([`${ws}/api/retry.ts`]);
+    expect(retry?.sessions.map((ref) => ref.sessionId)).toEqual(["t1", "t2"]);
+  });
+
+  it("cuts a long handoff by what the next thread needs, not from the end", () => {
+    const long = (n: number) => "Read the partner's side of it.\n".repeat(n);
+    const handoff = `# Retry\n\n## Done\n${long(60)}\n## Verified results\n${long(20)}\n## Next step\nA2 in transfer.ts\n\n## References\nstart-sftp.ps1 needs KIT_HOME\n\nResume: Continue in new thread.`;
+    const brief = handoffBrief(handoff, 1500);
+    expect(brief.length).toBeLessThanOrEqual(1500);
+    expect(brief).toContain("## Next step\nA2 in transfer.ts");
+    expect(brief).toContain("start-sftp.ps1 needs KIT_HOME");
+    expect(brief).toMatch(/\(Shortened; .*Done.* The file has it whole\.\)$/);
+    expect(handoffBrief("# Retry\nShort", 1500)).toBe("# Retry\nShort");
   });
 
   it("carries the person's feature and module instructions in a linked thread's rules", async () => {

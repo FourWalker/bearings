@@ -256,6 +256,16 @@ it.effect("records a thread's turns, answers and changed files on its board task
         },
       ]);
 
+      // The provider compacting the thread on its own drops what the board told it: it's sent again.
+      const told = () => Effect.promise(() => chat.turnContext(false));
+      (yield* told()).sent();
+      expect((yield* told()).text).toBe("");
+      const compaction = { id: "compaction:1", type: "compaction", runId };
+      yield* reactor.handle(event("turn-item.updated", { ...compaction, status: "running" }));
+      expect((yield* told()).text).toBe("");
+      yield* reactor.handle(event("turn-item.updated", { ...compaction, status: "completed" }));
+      expect((yield* told()).text).toContain("Refunds");
+
       yield* reactor.handle(run("completed"));
       expect((yield* session())?.status).toBe("idle");
       expect((yield* task())?.lastAction?.text).toBe("Added POST /refunds.");
