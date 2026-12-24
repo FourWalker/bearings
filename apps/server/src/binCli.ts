@@ -229,7 +229,7 @@ function makeSubcommandEntries(
     {
       name: "board",
       description:
-        "The Project Board: list or create boards, add, find, show and update tasks, and record builds.",
+        "The Project Board: list or create boards, add, find, show and update tasks, check them against the pushed code, and record builds.",
       load: () => import("./cli/board.ts").then((m) => m.boardCommand),
     },
     {
