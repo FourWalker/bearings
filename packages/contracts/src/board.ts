@@ -185,6 +185,8 @@ export const BoardTask = Schema.Struct({
   doneNote: Schema.NullOr(Schema.String),
   /** Its last check failed, or a review found a problem; absent while neither did. */
   problem: Schema.optional(Schema.Literals(["check", "review"])),
+  /** Why it was closed as not needed; absent on a task that was built. */
+  dropped: Schema.optional(Schema.String),
   /** The merge mode the task works under; `from` null means the board's. Absent: older server. */
   merge: Schema.optional(
     Schema.NullOr(

@@ -28,16 +28,16 @@ export interface CatchUpActions {
 }
 
 const SHOWN = 5;
-const ROW = "flex items-start gap-2.5 border-t py-2.5 first:border-t-0 first:pt-1 last:pb-1";
-const LINK = "min-w-0 text-start hover:underline";
-const NOTE = "text-muted-foreground text-xs";
+export const ROW = "flex items-start gap-2.5 border-t py-2.5 first:border-t-0 first:pt-1 last:pb-1";
+export const LINK = "min-w-0 text-start hover:underline";
+export const NOTE = "text-muted-foreground text-xs";
 
 export function useAgo() {
   const m = useMessages();
   return (ms: number) => formatRelativeTimeLabel(new Date(ms).toISOString(), m);
 }
 
-function CountBadge(props: { readonly count: number }) {
+export function CountBadge(props: { readonly count: number }) {
   return (
     <span className="rounded-full bg-muted px-2 text-2xs text-muted-foreground tabular-nums">
       {props.count}
@@ -46,7 +46,7 @@ function CountBadge(props: { readonly count: number }) {
 }
 
 /** The first rows, and the rest once asked for. */
-function Rows<Row>(props: {
+export function Rows<Row>(props: {
   readonly rows: ReadonlyArray<Row>;
   readonly render: (row: Row) => ReactNode;
 }) {

@@ -140,6 +140,8 @@ export interface BoardViewTask {
   readonly doneNote: string | null;
   /** What went wrong with a finished task's proof; left out while nothing did. */
   readonly problem?: "check" | "review" | undefined;
+  /** Why it was closed as not needed; left out on a task that was built. */
+  readonly dropped?: string | undefined;
   /** The merge mode the task works under; `from` names the feature or module that set it. */
   readonly merge:
     | (MergeMode & { readonly from: { readonly id: string; readonly title: string } | null })
@@ -433,6 +435,7 @@ export async function readBoardView(
         evidence: t.status === "done" && t.doneEvidence ? evidenceLine(t.doneEvidence) : null,
         doneNote: t.status === "done" ? (t.doneNote ?? null) : null,
         ...problemOf(t),
+        ...(t.dropped ? { dropped: t.dropped.why } : {}),
         merge: mergeFor(t),
         mergeRequest: t.mergeRequest ?? null,
         coordinator: t.coordinator?.sessionId ?? null,

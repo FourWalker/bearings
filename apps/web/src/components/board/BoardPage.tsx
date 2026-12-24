@@ -939,6 +939,7 @@ function BoardScreen(props: {
                 onOpenFeatures={() => setSearch({ view: "features" })}
                 onOpenGoals={() => setSearch({ view: "goals" })}
                 onStar={actions.onStar}
+                onChanged={props.onChanged}
                 onOpenNotes={openNotes}
               />
             ) : props.mode === "features" ? (

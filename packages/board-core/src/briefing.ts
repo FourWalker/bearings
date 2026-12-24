@@ -112,6 +112,10 @@ export async function readBriefingSnapshot(
   const rowsOf = async (feature: Task, tree: ReadonlyArray<Task>): Promise<string[]> => {
     const rows: string[] = [];
     for (const t of tree.filter((x) => x.status === "done" && finishedAt(x) > from)) {
+      if (t.dropped) {
+        rows.push(`- ${ref(t)} closed as not needed: ${t.title}. ${clip(t.dropped.why)}`);
+        continue;
+      }
       const result = t.doneNote ?? t.lastAction?.text ?? "";
       const evidence = t.doneEvidence;
       const wrong =
@@ -159,7 +163,7 @@ export async function readBriefingSnapshot(
   };
   const standing = (feature: Task, tree: ReadonlyArray<Task>) => {
     const parents = new Set(tree.map((t) => t.parentId));
-    const leaves = tree.filter((t) => t.id !== feature.id && !parents.has(t.id));
+    const leaves = tree.filter((t) => t.id !== feature.id && !t.dropped && !parents.has(t.id));
     const phases = activePhases(feature).length
       ? phaseProgress(
           feature,

@@ -15,6 +15,7 @@ import { formatDayAwareTimestamp } from "~/timestampFormat";
 import type { BoardIndex, BoardTaskTab } from "./board.logic";
 import { Card } from "./BoardCard";
 import { DoneCard, Folded, MovingCard, NeedsCard } from "./BoardCatchUpLists";
+import { BoardCodeFindings, useCodeCheck } from "./BoardCodeFindings";
 import { type BoardNoteActions, BoardStar } from "./BoardNotes";
 import { BoardRecap } from "./BoardRecap";
 import { ChoiceSelect } from "./BoardTaskEditors";
@@ -41,6 +42,8 @@ export function BoardCatchUp(props: {
   readonly onOpenThread: (chat: BoardChat) => void;
   readonly onOpenFeatures: () => void;
   readonly onOpenGoals: () => void;
+  /** An answer here changed the board. */
+  readonly onChanged: () => void;
   readonly onStar: BoardNoteActions["onStar"];
   /** Opens Dev Notes on a note's id, or `new`. */
   readonly onOpenNotes: (value: string) => void;
@@ -59,6 +62,7 @@ export function BoardCatchUp(props: {
       input: { boardId: board.id, seen },
     }),
   );
+  const code = useCodeCheck(props.environmentId, board.id, seen);
   const visit = useHeld(query.data)?.since ?? null;
   if (visit === null)
     return query.error !== null ? (
@@ -106,7 +110,10 @@ export function BoardCatchUp(props: {
     { key: "needs", count: catchUp.needs.length, label: gt`need you` },
     { key: "moving", count: catchUp.moving.length, label: gt`moving` },
     { key: "done", count: catchUp.doneCount, label: gt({ context: "finished tasks" })`done` },
-  ] as const;
+    ...(code.open.length > 0
+      ? [{ key: "code", count: code.open.length, label: gt`found in the code` }]
+      : []),
+  ];
 
   return (
     <div data-board-catch-up className="mx-auto grid w-full max-w-3xl gap-4 pb-16">
@@ -132,7 +139,12 @@ export function BoardCatchUp(props: {
           ]}
         />
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div
+        className={cn(
+          "grid gap-2",
+          counts.length > 3 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3",
+        )}
+      >
         {counts.map(({ key, count, label }) => (
           <button
             key={key}
@@ -167,6 +179,15 @@ export function BoardCatchUp(props: {
       <NeedsCard {...lists} id={`${id}needs`} needs={catchUp.needs} />
       <MovingCard {...lists} id={`${id}moving`} moving={catchUp.moving} quiet={catchUp.quiet} />
       <DoneCard {...lists} id={`${id}done`} catchUp={catchUp} />
+      <BoardCodeFindings
+        environmentId={props.environmentId}
+        boardId={board.id}
+        index={index}
+        id={`${id}code`}
+        code={code}
+        onOpenTask={props.onOpenTask}
+        onChanged={props.onChanged}
+      />
       <DevNotesCard
         environmentId={props.environmentId}
         board={board}

@@ -548,6 +548,13 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
   return (
     <div className="mx-auto grid w-full max-w-6xl items-start gap-4 @4xl/task:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="grid min-w-0 gap-4">
+        {task.dropped === undefined ? null : (
+          <Card title={gt`Closed as not needed`}>
+            <p dir="auto" className="text-sm">
+              {task.dropped}
+            </p>
+          </Card>
+        )}
         <WhereCard index={index} task={task} onTab={props.onTab} />
         {catchUp.needs.length > 0 ? <NeedsCard {...lists} needs={catchUp.needs} /> : null}
         <MovingCard {...lists} moving={catchUp.moving} quiet={catchUp.quiet} />

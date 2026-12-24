@@ -491,7 +491,7 @@ export async function readDashboard(
   );
 
   const finished = all
-    .filter((t) => t.status === "done")
+    .filter((t) => t.status === "done" && !t.dropped)
     .map((t) => ({ t, at: t.doneAt ?? t.doneEvidence?.at ?? t.updatedAt }))
     .toSorted((a, b) => b.at - a.at)
     .slice(0, DASHBOARD_LIMITS.finished)

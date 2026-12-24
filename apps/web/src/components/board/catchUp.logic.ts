@@ -273,7 +273,7 @@ function doneOf(
   since: number,
 ): Pick<CatchUp, "done" | "doneCount" | "doneEarlier"> {
   const finished = tasks
-    .filter((task) => task.status === "done")
+    .filter((task) => task.status === "done" && task.dropped === undefined)
     .toSorted((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
   const inTime = finished.filter((task) => (task.doneAt ?? 0) > since);
   const ids = new Set(inTime.map((task) => task.id));
@@ -362,7 +362,9 @@ export interface Standing {
     | "idle"
     | "notStarted"
     | "paused"
-    | "done";
+    | "done"
+    /** Closed as not needed. */
+    | "dropped";
   /** What holds it up, while it is blocked. */
   readonly blockedBy: string | null;
   /** The last time anything under it was worked on; 0 when nothing was. */
@@ -374,7 +376,9 @@ export interface Standing {
 
 export function standingOf(index: BoardIndex, task: BoardTask): Standing {
   const tree = subtreeOf(index, task);
-  const leaves = tree.filter((t) => t.id !== task.id && index.kidsOf(t.id).length === 0);
+  const leaves = tree.filter(
+    (t) => t.id !== task.id && t.dropped === undefined && index.kidsOf(t.id).length === 0,
+  );
   const chats = tree.flatMap((t) => t.chats);
   const live = chatRow(index, chats);
   const blocker = task.links
@@ -396,17 +400,19 @@ export function standingOf(index: BoardIndex, task: BoardTask): Standing {
     );
   return {
     state:
-      task.status !== "active"
-        ? task.status
-        : needs
-          ? "needs"
-          : live !== null
-            ? live.state
-            : blocker !== undefined
-              ? "blocked"
-              : at > 0
-                ? "idle"
-                : "notStarted",
+      task.dropped !== undefined
+        ? "dropped"
+        : task.status !== "active"
+          ? task.status
+          : needs
+            ? "needs"
+            : live !== null
+              ? live.state
+              : blocker !== undefined
+                ? "blocked"
+                : at > 0
+                  ? "idle"
+                  : "notStarted",
     blockedBy: blocker?.title ?? null,
     at,
     done: leaves.filter((t) => t.status === "done").length,

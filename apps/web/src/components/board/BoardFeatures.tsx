@@ -35,6 +35,8 @@ export function useStandingText() {
         return gt({ context: "work status" })`Paused`;
       case "done":
         return standing.at > 0 ? gt`Finished ${{ time: ago(standing.at) }}` : gt`Finished`;
+      case "dropped":
+        return gt`Closed as not needed`;
     }
   };
 }
@@ -48,6 +50,7 @@ const DOTS = {
   notStarted: "offline",
   paused: "offline",
   done: "offline",
+  dropped: "offline",
 } as const;
 
 export function StandingBar(props: { readonly standing: Standing }) {
@@ -77,7 +80,7 @@ export function StandingRow(props: {
 }) {
   const text = useStandingText();
   const standing = standingOf(props.index, props.task);
-  const done = standing.state === "done";
+  const done = standing.state === "done" || standing.state === "dropped";
   return (
     <button
       type="button"
