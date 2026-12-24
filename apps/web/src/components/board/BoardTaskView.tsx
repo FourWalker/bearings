@@ -15,6 +15,7 @@ import { BoardPinToggle } from "./BoardPinBar";
 import { type ReactNode, useState } from "react";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
+import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -885,7 +886,7 @@ function ThreadsTab(
               ) : null}
               {more?.lastAnswer ? (
                 <p className="line-clamp-4 text-sm">
-                  <b>{gt`Answered:`}</b> {more.lastAnswer}
+                  <b>{gt`Answered:`}</b> {markdownPlainText(more.lastAnswer)}
                 </p>
               ) : null}
             </Card>
