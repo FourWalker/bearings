@@ -1140,7 +1140,7 @@ ${list.length ? `Existing boards:\n${list.join("\n")}` : "There are no boards ye
 Before creating any task, ask the person ONE question: create a new board (ask for its name, offering "${s?.suggestedName}" and root ${s?.suggestedRoot}), or add this workspace to one of the existing boards (if one looks like the same project, say so). Then call board_setup with their answer. Never create a board without asking.`;
   }
 
-  private async buildContext(): Promise<void> {
+  private async buildContext(ledger?: string): Promise<void> {
     const s = this.sess;
     const b = this.board;
     if (!s || this.ignored) {
@@ -1186,7 +1186,7 @@ Before creating any task, ask the person ONE question: create a new board (ask f
     if (s.taskId) {
       const t = await this.loadTask(s.taskId);
       if (t && this.coordinates(t)) {
-        this.context = `${head}\nThis ${chat} coordinates the item below.\n\n${await this.ledgerOf(t)}\n\n${await this.resumeSummary(t)}`;
+        this.context = `${head}\nThis ${chat} coordinates the item below.\n\n${ledger ?? (await this.ledgerOf(t))}\n\n${await this.resumeSummary(t)}`;
         return;
       }
       if (t) {
@@ -1361,8 +1361,8 @@ ${this.related}`
     return lines.filter(Boolean).join("\n");
   }
 
-  async rebuildContext(): Promise<void> {
-    await this.buildContext();
+  async rebuildContext(ledger?: string): Promise<void> {
+    await this.buildContext(ledger);
     const b = this.board;
     if (this.context && this.sess?.pickupNote)
       this.context += `\n\n### Pickup point\n${this.sess.pickupNote}`;
@@ -2216,8 +2216,9 @@ ${this.related}`
     for (const task of piecesUnder(all, item.id)) this.forgetDoneCheck(task);
     leftStates.clear();
     if (action === "status") {
-      await this.rebuildContext();
-      return reply(await this.ledgerOf(item));
+      const ledger = await this.ledgerOf(item);
+      await this.rebuildContext(ledger);
+      return reply(ledger);
     }
     if (action !== "ship") return reply(`Unknown action "${action}".`);
 
