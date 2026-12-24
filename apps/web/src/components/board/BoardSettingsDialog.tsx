@@ -123,19 +123,19 @@ function SettingsBody(props: {
           </span>
         </label>
       </Section>
-      <Section title={gt`Tack briefing`}>
+      <Section title={gt`Catch-up summary`}>
         <label className="flex items-center gap-3 text-sm">
           <Switch
             checked={settings.dailyBriefing !== false}
-            aria-label={gt`Generate the Tack briefing once a day`}
+            aria-label={gt`Write a summary when I come back`}
             onCheckedChange={(checked) =>
               void save({ op: "setDailyBriefing", on: Boolean(checked) })
             }
           />
           <span className="text-muted-foreground">
             <T>
-              Generate the Tack briefing once a day, the first time the board opens. Off, it is
-              written only when you press Refresh briefing.
+              When you come back after a few hours away, a model reads the board and writes what
+              happened. Off, it writes only when you ask on Catch up.
             </T>
           </span>
         </label>
@@ -239,9 +239,9 @@ function HiddenBranchesSection(props: { readonly settings: BoardSettings; readon
       </form>
       <p className="text-muted-foreground text-xs">
         <T>
-          Long-lived branches, such as main or a demo branch, that the Branches tab and the
-          Dashboard leave out. Separate names with commas. Their records are kept, so a branch shows
-          again once you remove it here.
+          Long-lived branches, such as main or a demo branch, that the Branches tab leaves out.
+          Separate names with commas. Their records are kept, so a branch shows again once you
+          remove it here.
         </T>
       </p>
     </Section>

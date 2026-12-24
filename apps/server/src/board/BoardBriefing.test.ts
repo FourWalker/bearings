@@ -5,14 +5,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import {
-  BoardStore,
-  createTask,
-  editBoard,
-  editTask,
-  norm,
-  readBriefing,
-} from "@t3tools/board-core";
+import { BoardStore, createTask, editBoard, norm, readBriefing } from "@t3tools/board-core";
 import { nodeIO } from "@t3tools/board-core/node";
 import { ProviderInstanceId, TextGenerationError } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
@@ -27,8 +20,9 @@ import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as BoardBriefing from "./BoardBriefing.ts";
 
 const selection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4-mini" };
-const DAY = 86_400_000;
-// Noon, so a day's step never lands on a date line in the server's own time zone.
+const fallback = { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-haiku-4-5" };
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 const START = Date.UTC(2026, 11, 2, 12);
 
 /** A board with one feature, on a store and test clock that move together. */
@@ -56,16 +50,19 @@ const seedBoard = Effect.gen(function* () {
     });
     await createTask(store, "pay", { title: "Retry policy", kind: "feature" }, { by: "t3-app" });
   });
-  const nextDay = Effect.suspend(() => {
-    now += DAY;
-    return TestClock.setTime(now);
-  });
-  return { store, nextDay };
+  const wait = (ms: number) =>
+    Effect.suspend(() => {
+      now += ms;
+      return TestClock.setTime(now);
+    });
+  /** The person looks at the board, as the open screen's own read records. */
+  const look = Effect.promise(() => store.noteVisit("pay", now));
+  return { store, wait, look };
 });
 
 const withGeneration = (
   store: BoardStore,
-  reply: (prompt: string) => Effect.Effect<{ briefing: string }, TextGenerationError>,
+  reply: (prompt: string) => Effect.Effect<TextGeneration.BoardBriefingResult, TextGenerationError>,
 ) =>
   Layer.effect(BoardBriefing.BoardBriefing, BoardBriefing.make(store)).pipe(
     Layer.provide(
@@ -85,7 +82,10 @@ it.effect("writes one briefing from the board snapshot and stores it with its ti
     const prompts = yield* Ref.make<ReadonlyArray<string>>([]);
     const layer = withGeneration(store, (prompt) =>
       Ref.update(prompts, (all) => [...all, prompt]).pipe(
-        Effect.as({ briefing: "  **Retry policy** has\nnothing done yet.  " }),
+        Effect.as({
+          briefing: "NOW: Nothing is done yet.\n- [1] **Retry policy** was added.",
+          modelSelection: fallback,
+        }),
       ),
     );
     const written = yield* Effect.flatMap(briefings, (b) => b.refresh({ boardId: "pay" })).pipe(
@@ -93,9 +93,16 @@ it.effect("writes one briefing from the board snapshot and stores it with its ti
     );
 
     expect(written).toEqual({
-      text: "**Retry policy** has nothing done yet.",
+      text: "Nothing is done yet. Retry policy was added.",
       at: START,
-      model: { instanceId: "codex", model: "gpt-5.4-mini" },
+      // The model that answered, not the one that was asked.
+      model: fallback,
+      recap: {
+        headline: "Nothing is done yet.",
+        points: [{ taskId: "retry-policy", text: "Retry policy was added." }],
+        start: null,
+      },
+      since: START - DAY,
       failed: null,
       changes: 0,
       running: false,
@@ -165,7 +172,7 @@ it.effect("two windows and a Refresh at once share one run, and no read waits fo
         running: false,
       });
       expect(yield* Ref.get(calls)).toBe(1);
-      // The day's run is done: opening the board again the same day starts nothing.
+      // The visit's run is done: reading again starts nothing.
       expect(yield* service.read({ boardId: "pay", seen: true })).toMatchObject({
         text: "Morning briefing.",
         running: false,
@@ -179,58 +186,67 @@ it.effect("two windows and a Refresh at once share one run, and no read waits fo
   }),
 );
 
-it.effect(
-  "the next day's run skips the model when nothing changed, and runs when something did",
-  () =>
-    Effect.gen(function* () {
-      const { store, nextDay } = yield* seedBoard;
-      const calls = yield* Ref.make(0);
-      const layer = withGeneration(store, () =>
-        Ref.updateAndGet(calls, (n) => n + 1).pipe(
-          Effect.map((n) => ({ briefing: `Briefing ${n}.` })),
-        ),
-      );
-      yield* Effect.gen(function* () {
-        const service = yield* briefings;
-        // A Refresh by hand counts for the day.
-        yield* service.refresh({ boardId: "pay" });
-        expect(yield* service.read({ boardId: "pay", seen: true })).toMatchObject({
-          running: false,
-        });
+it.effect("coming back writes a new one only after a real absence in which something moved", () =>
+  Effect.gen(function* () {
+    const { store, wait, look } = yield* seedBoard;
+    const calls = yield* Ref.make(0);
+    const layer = withGeneration(store, () =>
+      Ref.updateAndGet(calls, (n) => n + 1).pipe(
+        Effect.map((n) => ({ briefing: `Briefing ${n}.` })),
+      ),
+    );
+    const add = (title: string) =>
+      Effect.promise(() => createTask(store, "pay", { title }, { by: "t3-app" }));
+    yield* Effect.gen(function* () {
+      const service = yield* briefings;
+      yield* look;
+      yield* service.refresh({ boardId: "pay" });
 
-        yield* nextDay;
-        expect(yield* service.read({ boardId: "pay", seen: true })).toMatchObject({
-          running: true,
-        });
-        // Refresh joins the day's run already started by the read.
-        expect(yield* service.refresh({ boardId: "pay" })).toMatchObject({
-          text: "Briefing 1.",
-          at: START,
-          changes: 0,
-        });
-        expect(yield* Ref.get(calls)).toBe(1);
+      // An hour away: the lists already show it, so no model call.
+      yield* wait(HOUR);
+      yield* add("Fraud signals");
+      expect(yield* service.read({ boardId: "pay", seen: true })).toMatchObject({
+        running: false,
+        changes: 1,
+      });
+      yield* look;
 
-        yield* nextDay;
-        yield* Effect.promise(() =>
-          createTask(store, "pay", { title: "Fraud signals", kind: "feature" }, { by: "t3-app" }),
-        );
-        expect(yield* service.read({ boardId: "pay", seen: true })).toMatchObject({
-          changes: 1,
-          running: true,
-        });
-        expect(yield* service.refresh({ boardId: "pay" })).toMatchObject({
-          text: "Briefing 2.",
-          at: START + 2 * DAY,
-          changes: 0,
-        });
-      }).pipe(Effect.provide(layer));
-    }),
+      yield* wait(DAY);
+      const left = START + HOUR;
+      yield* add("Statement exports");
+      expect(yield* service.read({ boardId: "pay", seen: true })).toMatchObject({ running: true });
+      // Refresh joins the run the read started.
+      expect(yield* service.refresh({ boardId: "pay" })).toMatchObject({
+        text: "Briefing 2.",
+        since: left,
+      });
+      yield* look;
+      expect(yield* service.read({ boardId: "pay", seen: true })).toMatchObject({ running: false });
+
+      // Nothing moved while away: the last one stays, and no model is asked.
+      yield* wait(DAY);
+      yield* service.read({ boardId: "pay", seen: true });
+      yield* Effect.yieldNow;
+      expect(yield* Ref.get(calls)).toBe(2);
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("catches up from the time the person picks", () =>
+  Effect.gen(function* () {
+    const { store, look } = yield* seedBoard;
+    yield* look;
+    const layer = withGeneration(store, () => Effect.succeed({ briefing: "The week." }));
+    const written = yield* Effect.flatMap(briefings, (b) =>
+      b.refresh({ boardId: "pay", since: START - 7 * DAY }),
+    ).pipe(Effect.provide(layer));
+    expect(written.since).toBe(START - 7 * DAY);
+  }),
 );
 
 it.effect("writes with the briefing model when one is set, else the text generation model", () =>
   Effect.gen(function* () {
     const { store } = yield* seedBoard;
-    const haiku = { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-haiku-4-5" };
     const layer = Layer.effect(BoardBriefing.BoardBriefing, BoardBriefing.make(store)).pipe(
       Layer.provide(
         Layer.mock(TextGeneration.TextGeneration)({
@@ -240,7 +256,7 @@ it.effect("writes with the briefing model when one is set, else the text generat
       Layer.provide(
         ServerSettings.layerTest({
           textGenerationModelSelection: selection,
-          boardBriefingModelSelection: haiku,
+          boardBriefingModelSelection: fallback,
         }),
       ),
       Layer.provide(NodeServices.layer),
@@ -248,15 +264,15 @@ it.effect("writes with the briefing model when one is set, else the text generat
     const written = yield* Effect.flatMap(briefings, (b) => b.refresh({ boardId: "pay" })).pipe(
       Effect.provide(layer),
     );
-    expect(written.model).toEqual(haiku);
+    expect(written.model).toEqual(fallback);
   }),
 );
 
 it.effect(
-  "with the daily switch off, opening the board writes nothing and Refresh still does",
+  "with the automatic switch off, opening the board writes nothing and Refresh still does",
   () =>
     Effect.gen(function* () {
-      const { store, nextDay } = yield* seedBoard;
+      const { store, wait, look } = yield* seedBoard;
       yield* Effect.promise(() => editBoard(store, "pay", { op: "setDailyBriefing", on: false }));
       const calls = yield* Ref.make(0);
       const layer = withGeneration(store, () =>
@@ -275,12 +291,13 @@ it.effect(
           text: "Briefing 1.",
           daily: false,
         });
-        yield* nextDay;
+        yield* look;
+        yield* wait(DAY);
         expect(yield* service.read({ boardId: "pay", seen: true })).toMatchObject({
           text: "Briefing 1.",
           running: false,
         });
-        // Turned back on, the next open writes the day's briefing.
+        // Turned back on, the next open writes one.
         yield* Effect.promise(() => editBoard(store, "pay", { op: "setDailyBriefing", on: true }));
         yield* Effect.promise(() =>
           createTask(store, "pay", { title: "Fraud signals", kind: "feature" }, { by: "t3-app" }),
@@ -291,33 +308,4 @@ it.effect(
         });
       }).pipe(Effect.provide(layer));
     }),
-);
-
-it.effect("the next day's run writes again when the board moved without a logged change", () =>
-  Effect.gen(function* () {
-    const { store, nextDay } = yield* seedBoard;
-    const calls = yield* Ref.make(0);
-    const layer = withGeneration(store, () =>
-      Ref.updateAndGet(calls, (n) => n + 1).pipe(
-        Effect.map((n) => ({ briefing: `Briefing ${n}.` })),
-      ),
-    );
-    yield* Effect.gen(function* () {
-      const service = yield* briefings;
-      yield* service.refresh({ boardId: "pay" });
-      yield* nextDay;
-      // Pausing a feature is in the snapshot but is not an activity record kind.
-      yield* Effect.promise(() =>
-        editTask(
-          store,
-          "pay",
-          "retry-policy",
-          { op: "update", status: "paused" },
-          { by: "t3-app" },
-        ),
-      );
-      yield* service.read({ boardId: "pay", seen: true });
-      expect(yield* service.refresh({ boardId: "pay" })).toMatchObject({ text: "Briefing 2." });
-    }).pipe(Effect.provide(layer));
-  }),
 );

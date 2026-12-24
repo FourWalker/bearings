@@ -1,7 +1,9 @@
 /**
- * The Tack briefing: one paragraph per board from one text generation over a compact snapshot.
- * The first seen read of the server's local day starts a background run nobody waits for; every
- * window and a Refresh in the meantime share it. @module board/BoardBriefing
+ * The catch-up (Tack's briefing): what happened on a board while the person was away, from one
+ * text generation over a compact snapshot. The first seen read of a new visit starts a background
+ * run nobody waits for; every window and a Refresh in the meantime share it.
+ *
+ * @module board/BoardBriefing
  */
 import {
   type BoardBriefing as BoardBriefingRow,
@@ -13,7 +15,6 @@ import {
   BoardStore,
   type StoredBriefing,
   briefingChanges,
-  localDay,
   readBriefing,
   readBriefingSnapshot,
   saveBriefing,
@@ -29,20 +30,21 @@ import * as Layer from "effect/Layer";
 
 import * as ServerSettings from "../serverSettings.ts";
 import {
+  briefingText,
   buildBoardBriefingPrompt,
-  sanitizeBoardBriefing,
+  parseBoardBriefing,
 } from "../textGeneration/BoardBriefing.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 
 export class BoardBriefing extends Context.Service<
   BoardBriefing,
   {
-    /** The stored briefing. A `seen` read starts the day's run when none has happened yet. */
+    /** The stored catch-up. A `seen` read that begins a new visit starts writing the next one. */
     readonly read: (
       input: BoardBriefingReadInput,
     ) => Effect.Effect<BoardBriefingRow, BoardReadError>;
     /**
-     * Writes a new briefing now, or joins the run already writing one. A failed generation keeps
+     * Writes a new one now, or joins the run already writing one. A failed generation keeps
      * the previous text and time and records the failure beside them, so this fails only when the
      * board can't be read or saved.
      */
@@ -51,6 +53,9 @@ export class BoardBriefing extends Context.Service<
     ) => Effect.Effect<BoardBriefingRow, BoardReadError>;
   }
 >()("t3/board/BoardBriefing") {}
+
+/** An absence shorter than this is not worth a model call: the live lists already show it. */
+const AWAY_MS = 3 * 60 * 60_000;
 
 const failed = (cause: unknown) =>
   new BoardReadError({
@@ -81,51 +86,60 @@ export const make = Effect.fn("BoardBriefing.make")(function* (store: BoardStore
   const stored = (boardId: string) =>
     Effect.tryPromise({ try: () => readBriefing(store, boardId), catch: failed });
 
-  const generate = Effect.fn("BoardBriefing.generate")(function* (snapshot: string) {
+  const generate = Effect.fn("BoardBriefing.generate")(function* (
+    snapshot: string,
+    refs: ReadonlyArray<string>,
+  ) {
     const settings = yield* settingsService.getSettings;
-    const modelSelection = resolveBoardBriefingModelSelection(settings);
     // Providers run in a working directory; the briefing must not read a checkout or its rules.
     const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-board-briefing-" });
+    const asked = resolveBoardBriefingModelSelection(settings);
     const generated = yield* textGeneration.generateBoardBriefing({
       cwd,
       prompt: buildBoardBriefingPrompt(snapshot),
-      modelSelection,
+      modelSelection: asked,
     });
-    const text = sanitizeBoardBriefing(generated.briefing);
-    if (!text) return yield* Effect.fail("The model returned an empty briefing.");
-    return { text, model: { instanceId: modelSelection.instanceId, model: modelSelection.model } };
+    const recap = parseBoardBriefing(generated.briefing, refs);
+    if (!recap) return yield* Effect.fail("The model returned an empty briefing.");
+    // Another model answers when the chosen one is not signed in or is out of usage.
+    const { instanceId, model } = generated.modelSelection ?? asked;
+    return { text: briefingText(recap), recap, model: { instanceId, model } };
   }, Effect.scoped);
 
-  /** One run. `daily`: the day's automatic run, which skips the model when nothing changed. */
-  const write = Effect.fn("BoardBriefing.write")(function* (boardId: string, daily: boolean) {
+  /** When the visit before this one ended; null when there was none. */
+  const lastVisit = (boardId: string, now: number) =>
+    Effect.tryPromise({ try: () => store.noteVisit(boardId, now, false), catch: failed });
+
+  /** One run. `visit`: the automatic run of that visit, which skips the model when nothing moved. */
+  const write = Effect.fn("BoardBriefing.write")(function* (
+    boardId: string,
+    visit: number | null,
+    since: number | null,
+  ) {
     const previous = yield* stored(boardId);
     const now = yield* Clock.currentTimeMillis;
-    const day = localDay(now);
+    const from = since ?? (yield* lastVisit(boardId, now));
     const snapshot = yield* Effect.tryPromise({
-      try: () => readBriefingSnapshot(store, boardId, now, previous.at),
+      try: () => readBriefingSnapshot(store, boardId, now, from),
       catch: failed,
     });
     if (snapshot === null)
       return yield* new BoardReadError({ reason: "not-found", detail: "No such board." });
+    // One automatic run per visit, failed or not; Refresh tries again by hand.
+    const kept = visit === null ? previous : { ...previous, visit };
     const next: StoredBriefing =
-      daily && previous.at !== null && snapshot.changes === 0 && previous.basis === snapshot.basis
-        ? { ...previous, day }
-        : yield* generate(snapshot.text).pipe(
+      visit !== null && snapshot.changes === 0
+        ? kept
+        : yield* generate(snapshot.text, snapshot.refs).pipe(
             Effect.map((written) => ({
-              ...previous,
+              ...kept,
               ...written,
               at: now,
-              basis: snapshot.basis,
-              day,
+              since: snapshot.since,
               failed: null,
             })),
             Effect.catch((cause) =>
-              Effect.succeed({
-                ...previous,
-                // A failed daily run still counts for the day; Refresh retries by hand.
-                day: daily ? day : previous.day,
-                failed: { at: now, detail: detailOf(cause) },
-              }),
+              Effect.succeed({ ...kept, failed: { at: now, detail: detailOf(cause) } }),
             ),
           );
     yield* Effect.tryPromise({ try: () => saveBriefing(store, boardId, next), catch: failed });
@@ -133,14 +147,14 @@ export const make = Effect.fn("BoardBriefing.make")(function* (store: BoardStore
   });
 
   /** The board's run in progress, or a new one started in the background. */
-  const start = (boardId: string, daily: boolean) =>
+  const start = (boardId: string, visit: number | null, since: number | null) =>
     Effect.suspend(() => {
       const held = runs.get(boardId);
       if (held) return Effect.succeed(held);
       const done = Deferred.makeUnsafe<StoredBriefing, BoardReadError>();
       runs.set(boardId, done);
       // Out of the map before waiters wake, so the answer they read says it is no longer running.
-      return write(boardId, daily).pipe(
+      return write(boardId, visit, since).pipe(
         Effect.onExit((exit) =>
           Effect.sync(() => runs.delete(boardId)).pipe(Effect.andThen(Deferred.done(done, exit))),
         ),
@@ -168,6 +182,8 @@ export const make = Effect.fn("BoardBriefing.make")(function* (store: BoardStore
       text: briefing.text,
       at: briefing.at,
       model: briefing.model,
+      recap: briefing.recap,
+      since: briefing.since,
       failed: briefing.failed,
       changes,
       running: runs.has(boardId),
@@ -179,14 +195,19 @@ export const make = Effect.fn("BoardBriefing.make")(function* (store: BoardStore
     const briefing = yield* stored(input.boardId);
     const board = yield* boardOf(input.boardId);
     const daily = board !== null && !board.dailyBriefingOff;
-    const today = localDay(yield* Clock.currentTimeMillis);
-    if (input.seen && daily && briefing.day !== today && !runs.has(input.boardId))
-      yield* start(input.boardId, true);
+    if (input.seen && daily && !runs.has(input.boardId)) {
+      const now = yield* Clock.currentTimeMillis;
+      const left = yield* lastVisit(input.boardId, now);
+      // Written after that visit ended, by hand or by a run: it already covers this one.
+      const covered = briefing.at !== null && briefing.at > (left ?? 0);
+      if (!covered && briefing.visit !== (left ?? 0) && now - (left ?? 0) >= AWAY_MS)
+        yield* start(input.boardId, left ?? 0, null);
+    }
     return yield* row(input.boardId, briefing, daily);
   });
 
   const refresh = Effect.fn("BoardBriefing.refresh")(function* (input: BoardBriefingInput) {
-    const run = yield* start(input.boardId, false);
+    const run = yield* start(input.boardId, null, input.since ?? null);
     const briefing = yield* Deferred.await(run);
     const board = yield* boardOf(input.boardId);
     return yield* row(input.boardId, briefing, board !== null && !board.dailyBriefingOff);

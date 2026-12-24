@@ -78,7 +78,9 @@ const BoardShowTool = Tool.make("board_show", {
   parameters: Schema.Struct({
     action: Schema.Literals(["open", "back", "draft"]),
     taskId: Schema.optionalKey(Schema.String),
-    view: Schema.optionalKey(Schema.Literals(["tree", "1", "2", "3", "svc", "register"])),
+    view: Schema.optionalKey(
+      Schema.Literals(["features", "tree", "1", "2", "3", "svc", "register"]),
+    ),
     filter: Schema.optionalKey(Schema.Literals(["active", "paused", "done", "all"])),
     threadId: Schema.optionalKey(Schema.String),
     text: Schema.optionalKey(Schema.String),
@@ -92,7 +94,7 @@ const BoardBriefingTool = Tool.make("board_briefing", {
   ...shared,
   dependencies: [...shared.dependencies, BoardBriefing.BoardBriefing],
   description:
-    "Write a new Tack briefing for this board now, with one model call, and return it. Use it only when the person asks to refresh or redo the briefing; the Dashboard shows it, and it is written once a day on its own.",
+    "Write a new briefing for this board now, with one model call, and return it: what happened since the person was last here. Use it only when the person asks to catch up, or to refresh or redo the briefing; the Catch up view shows it, and it is written on its own when they come back after a few hours.",
 })
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)

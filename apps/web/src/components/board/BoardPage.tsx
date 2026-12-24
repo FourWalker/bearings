@@ -11,6 +11,7 @@ import type {
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   BellIcon,
+  ChevronDownIcon,
   MessageCircleIcon,
   NotebookPenIcon,
   PanelRightCloseIcon,
@@ -20,7 +21,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -110,7 +111,8 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useBoardPanelOpen } from "./tackSettings";
 import { BoardSettingsButton } from "./BoardSettingsDialog";
 import { BoardCreateDialog } from "./BoardCreateDialog";
-import { BoardDashboard } from "./BoardDashboard";
+import { BoardCatchUp } from "./BoardCatchUp";
+import { BoardFeatures } from "./BoardFeatures";
 import { DevNotesDialog, NOTEBOOK } from "./DevNotesDialog";
 import { BoardGoals } from "./BoardGoals";
 import { BoardTaskView } from "./BoardTaskView";
@@ -529,29 +531,22 @@ function BoardScreen(props: {
   const phone = useMediaQuery("max-lg");
   const [sheet, setSheet] = useState(false);
   const tackPlace = phone ? "host" : storedPlace;
-  const viewsRef = useRef<HTMLDivElement>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the phone's row of views scrolls sideways: keeps the chosen view in sight when a link or the palette picks it
-  useEffect(() => {
-    if (!phone) return;
-    const toggles = viewsRef.current?.querySelectorAll("[data-slot=toggle]");
-    toggles?.[BOARD_VIEW_ORDER.indexOf(props.mode)]?.scrollIntoView({
-      block: "nearest",
-      inline: "center",
-    });
-  }, [phone, props.mode]);
   // Tack sleeps whenever the board opens, even if its chat was left open last time. Held here,
   // because opening a task from the board sends it home.
   const [tackAwake, setTackAwake] = useState(false);
   const [pinnedId, setPinnedId] = useBoardPin(board.id);
   const [storedPanelOpen, setStoredPanelOpen] = useBoardPanelOpen();
-  // The Dashboard already says where things stand, so the panel starts closed on it each time the
-  // board opens; the stored choice is for the other views.
-  const [dashboardPanel, setDashboardPanel] = useState(false);
-  const panelOpen = props.mode === "dashboard" ? dashboardPanel : storedPanelOpen;
-  const setPanelOpen = props.mode === "dashboard" ? setDashboardPanel : setStoredPanelOpen;
+  // Catch up and Features already say where things stand, so the panel starts closed on them each
+  // time the board opens; the stored choice is for the other views.
+  const overview = props.mode === "dashboard" || props.mode === "features";
+  const [overviewPanel, setOverviewPanel] = useState(false);
+  const panelOpen = overview ? overviewPanel : storedPanelOpen;
+  const setPanelOpen = overview ? setOverviewPanel : setStoredPanelOpen;
   const tree = useBoardTree(board.id);
   const starred = board.tasks.filter((task) => task.starredAt !== null);
-  const starReview = useStarReview(board.id, starred.length);
+  // A dialog in front of the catch-up is one more thing to clear before it; the tree is where stars
+  // are kept, so opening the board there is when it asks.
+  const starReview = useStarReview(board.id, props.mode === "tree" ? starred.length : 0);
   const canEdit = useAtomValue(boardEnvironment.editTask.permissionAtom(props.environmentId));
   const canNotes = useAtomValue(boardEnvironment.saveDevNote.permissionAtom(props.environmentId));
   const editTask = useAtomCommand(boardEnvironment.editTask, { reportFailure: false });
@@ -708,6 +703,17 @@ function BoardScreen(props: {
       onOpenCreated={(id) =>
         void navigate({
           search: (previous) => ({ ...previous, open: id, tab: "threads" }),
+        })
+      }
+      onOpenGoals={() =>
+        void navigate({
+          search: (previous) => ({
+            ...previous,
+            view: "goals",
+            task: undefined,
+            open: undefined,
+            tab: undefined,
+          }),
         })
       }
       onOpenNotes={canNotes ? openNotes : undefined}
@@ -875,35 +881,9 @@ function BoardScreen(props: {
               });
             }}
           />
-          <div ref={viewsRef} data-board-views className="contents">
-            <ToggleGroup
-              aria-label={gt`Board view`}
-              value={[props.mode]}
-              onValueChange={(next) => {
-                const value = next[0];
-                if (
-                  value === "dashboard" ||
-                  value === "tree" ||
-                  value === "1" ||
-                  value === "2" ||
-                  value === "3" ||
-                  value === "svc" ||
-                  value === "register" ||
-                  value === "goals"
-                )
-                  setSearch({ view: value });
-              }}
-            >
-              <Toggle value="dashboard">{gt`Dashboard`}</Toggle>
-              <Toggle value="tree">{gt`Tree`}</Toggle>
-              <Toggle value="1">{gt`Level 1`}</Toggle>
-              <Toggle value="2">{gt`Level 2`}</Toggle>
-              <Toggle value="3">{gt`Level 3`}</Toggle>
-              <Toggle value="svc">{gt`By service`}</Toggle>
-              <Toggle value="register">{gt`Register`}</Toggle>
-              <Toggle value="goals">{gt`Goals`}</Toggle>
-            </ToggleGroup>
-            {props.mode !== "dashboard" && props.mode !== "register" && props.mode !== "goals" ? (
+          <div data-board-views className="contents">
+            <BoardViewSwitch mode={props.mode} onMode={(view) => setSearch({ view })} />
+            {!overview && props.mode !== "register" && props.mode !== "goals" ? (
               <ToggleGroup
                 data-board-status-filter
                 aria-label={gt`Task status`}
@@ -941,11 +921,10 @@ function BoardScreen(props: {
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <TackDropSurface tasks={board.tasks} className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
             {props.mode === "dashboard" ? (
-              <BoardDashboard
+              <BoardCatchUp
                 environmentId={props.environmentId}
                 board={board}
                 index={index}
-                panel={panel}
                 pinnedThreads={
                   new Set(
                     threads.flatMap((thread) =>
@@ -957,9 +936,13 @@ function BoardScreen(props: {
                 }
                 onOpenTask={openTask}
                 onOpenThread={props.onOpenThread}
+                onOpenFeatures={() => setSearch({ view: "features" })}
+                onOpenGoals={() => setSearch({ view: "goals" })}
                 onStar={actions.onStar}
                 onOpenNotes={openNotes}
               />
+            ) : props.mode === "features" ? (
+              <BoardFeatures index={index} actions={actions} />
             ) : props.mode === "register" ? (
               <BoardRecommendations
                 key={board.id}
@@ -1086,17 +1069,74 @@ function BoardScreen(props: {
   );
 }
 
-/** The view toggles, in the order the masthead lists them. */
-const BOARD_VIEW_ORDER: ReadonlyArray<BoardViewMode> = [
-  "dashboard",
-  "tree",
-  "1",
-  "2",
-  "3",
-  "svc",
-  "register",
-  "goals",
-];
+/** The three views people live in, and the rest behind More so they don't compete with them. */
+function BoardViewSwitch(props: {
+  readonly mode: BoardViewMode;
+  readonly onMode: (mode: BoardViewMode) => void;
+}) {
+  const gt = useGT();
+  const main: ReadonlyArray<readonly [BoardViewMode, string]> = [
+    ["dashboard", gt`Catch up`],
+    ["features", gt`Features`],
+    ["tree", gt`Tree`],
+  ];
+  const more: ReadonlyArray<readonly [BoardViewMode, string]> = [
+    ["1", gt`Level 1`],
+    ["2", gt`Level 2`],
+    ["3", gt`Level 3`],
+    ["svc", gt`By service`],
+    ["register", gt`Register`],
+    ["goals", gt`Goals`],
+  ];
+  const chosen = more.find(([mode]) => mode === props.mode);
+  return (
+    <>
+      <ToggleGroup
+        aria-label={gt`Board view`}
+        value={[props.mode]}
+        onValueChange={(next) => {
+          const picked = main.find(([mode]) => mode === next[0]);
+          if (picked !== undefined) props.onMode(picked[0]);
+        }}
+      >
+        {main.map(([mode, label]) => (
+          <Toggle key={mode} value={mode}>
+            {label}
+          </Toggle>
+        ))}
+      </ToggleGroup>
+      <Menu>
+        <MenuTrigger
+          render={
+            <Button
+              data-board-more-views
+              size="sm"
+              variant={chosen === undefined ? "ghost-muted" : "secondary"}
+            />
+          }
+        >
+          {chosen?.[1] ?? gt({ context: "more board views" })`More`}
+          <ChevronDownIcon />
+        </MenuTrigger>
+        <MenuPopup align="end">
+          <MenuRadioGroup
+            value={props.mode}
+            onValueChange={(next) => {
+              const picked = more.find(([mode]) => mode === next);
+              if (picked !== undefined) props.onMode(picked[0]);
+            }}
+          >
+            {more.map(([mode, label]) => (
+              <MenuRadioItem key={mode} value={mode}>
+                {label}
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        </MenuPopup>
+      </Menu>
+    </>
+  );
+}
 
 /**
  * The phone's way around a board: the board itself, where things stand, and Tack. The last two

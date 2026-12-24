@@ -129,6 +129,8 @@ export interface BoardBriefingInput {
 
 export interface BoardBriefingResult {
   briefing: string;
+  /** The model that wrote it when a fallback may have; absent from a provider's own answer. */
+  modelSelection?: ModelSelection;
 }
 
 export interface ProviderTextGeneration {

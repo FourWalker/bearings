@@ -211,9 +211,7 @@ function BranchList(props: {
   readonly rows: ReadonlyArray<Row>;
   readonly item: BoardTask;
   readonly index: BoardIndex;
-  readonly expand: boolean;
   readonly onOpenTask: (task: BoardTask) => void;
-  readonly onPick?: () => void;
 }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const repos = [...new Set(props.rows.map((row) => row.name))];
@@ -226,14 +224,13 @@ function BranchList(props: {
             .filter((row) => row.name === repo)
             .map((row) => {
               const key = `${row.name}\n${row.branch}`;
-              const shown = props.expand && open.has(key);
+              const shown = open.has(key);
               return (
                 <div key={key}>
                   <button
                     type="button"
-                    aria-expanded={props.expand ? shown : undefined}
+                    aria-expanded={shown}
                     onClick={() => {
-                      if (!props.expand) return props.onPick?.();
                       setOpen((now) => {
                         const next = new Set(now);
                         if (!next.delete(key)) next.add(key);
@@ -460,7 +457,6 @@ export function BranchesTab(props: {
             rows={rows}
             item={props.task}
             index={props.index}
-            expand
             onOpenTask={props.onOpenTask}
           />
           <CanPull rows={rows} />
@@ -469,51 +465,6 @@ export function BranchesTab(props: {
       <p className="text-muted-foreground text-xs">
         {gt`Each repository and branch is listed once, with every task and phase that used it. Status comes from git and the provider.`}
       </p>
-    </Card>
-  );
-}
-
-/** The feature overview's Branches card: the rows without detail, and what can be pulled. */
-export function BranchesCard(props: {
-  readonly index: BoardIndex;
-  readonly task: BoardTask;
-  readonly environmentId: EnvironmentId;
-  readonly boardId: string;
-  readonly onOpenTask: (task: BoardTask) => void;
-  readonly onOpenTab: () => void;
-}) {
-  const gt = useGT();
-  const status = useBranchStatus(props.environmentId, props.boardId, props.task.id);
-  const rows = status.data?.rows ?? [];
-  return (
-    <Card
-      title={gt`Branches (${{ count: rows.length }})`}
-      actions={
-        <span className="flex items-center gap-1.5">
-          <CheckedLabel at={status.data?.checkedAt ?? null} />
-          <Button size="xs" variant="ghost-muted" onClick={props.onOpenTab}>
-            {gt`Open Branches`}
-          </Button>
-        </span>
-      }
-    >
-      {rows.length === 0 ? (
-        <Muted>
-          {status.data === null ? gt`Checking…` : gt`No branch is linked to this feature yet.`}
-        </Muted>
-      ) : (
-        <>
-          <BranchList
-            rows={rows}
-            item={props.task}
-            index={props.index}
-            expand={false}
-            onOpenTask={props.onOpenTask}
-            onPick={props.onOpenTab}
-          />
-          <CanPull rows={rows} />
-        </>
-      )}
     </Card>
   );
 }

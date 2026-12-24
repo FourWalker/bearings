@@ -166,7 +166,7 @@ function Notebook(props: {
           </Button>
         </div>
         <DialogDescription>
-          {gt`Yours alone, across every board. Notes stay out of thread context, agent search, handoffs, the Tack briefing and any future team sync.`}
+          {gt`Yours alone, across every board. Notes stay out of thread context, agent search, handoffs, the catch-up summary and any future team sync.`}
         </DialogDescription>
       </header>
       {query.data === null ? (
@@ -389,10 +389,10 @@ function NotePane(props: {
       type: "success",
       title: on
         ? featureId === null
-          ? gt`Pinned. The Dashboard now shows this note in Dev Notes.`
+          ? gt`Pinned. Catch up now shows this note.`
           : gt`Pinned. ${{ feature: title }} now shows this note in Your notes.`
         : featureId === null
-          ? gt`Unpinned from the Dashboard`
+          ? gt`Unpinned from Catch up`
           : gt`Unpinned from ${{ feature: title }}`,
     });
     props.onSaved();
@@ -456,7 +456,7 @@ function NotePane(props: {
             onClick={() => void togglePin(null, "")}
           >
             <PinIcon />
-            {pinnedHere(null) ? gt`Pinned to Dashboard` : gt`Pin to Dashboard`}
+            {pinnedHere(null) ? gt`Pinned to Catch up` : gt`Pin to Catch up`}
           </Button>
         ) : null}
         {props.canWrite && feature !== null ? (

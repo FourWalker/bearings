@@ -225,7 +225,10 @@ export const make = Effect.gen(function* () {
         "generateBoardBriefing",
         input.modelSelection,
         null,
-        (service, modelSelection) => service.generateBoardBriefing({ ...input, modelSelection }),
+        (service, modelSelection) =>
+          service
+            .generateBoardBriefing({ ...input, modelSelection })
+            .pipe(Effect.map((written) => ({ ...written, modelSelection }))),
       );
     }),
     generateThreadTitle: Effect.fn("TextGeneration.generateThreadTitle")(function (input) {

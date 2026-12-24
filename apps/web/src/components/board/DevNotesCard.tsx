@@ -22,7 +22,7 @@ const when = (ms: number, m: MessageResolver) =>
   formatRelativeTimeLabel(new Date(ms).toISOString(), m);
 
 /**
- * Project Board fork: Dev Notes on the Dashboard (`featureId` null) and "Your notes" on a feature
+ * Project Board fork: Dev Notes on the Catch up view (`featureId` null) and "Your notes" on a feature
  * page. The note pinned here is shown in full; ticking one of its boxes edits the note.
  */
 export function DevNotesCard(props: {
@@ -30,6 +30,8 @@ export function DevNotesCard(props: {
   readonly board: BoardView;
   readonly index: BoardIndex;
   readonly featureId: string | null;
+  /** Shows nothing until a note is pinned here. */
+  readonly onlyPinned?: boolean;
   /** Opens the notebook: on a note's id, or `new`. */
   readonly onOpen: (value: string) => void;
 }) {
@@ -42,6 +44,7 @@ export function DevNotesCard(props: {
   const pin = useAtomCommand(boardEnvironment.pinDevNote, { reportFailure: false });
   if (!canWrite || query.data === null) return null;
   const { pinned, rest } = notesCardOf(props.index, props.board.id, query.data, props.featureId);
+  if (props.onlyPinned === true && pinned === null) return null;
   const unpin = async () => {
     const result = await pin({
       environmentId: props.environmentId,

@@ -2216,8 +2216,8 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:project-board-dashboard",
-      title: gt`Open Dashboard`,
-      searchTerms: ["board", "dashboard", "overview", "today", "continue"],
+      title: gt`Catch up on the board`,
+      searchTerms: ["board", "dashboard", "catch up", "summary", "overview", "today", "continue"],
       icon: <SquareKanbanIcon className={ITEM_ICON_CLASS} />,
       // The board that is open keeps its place; with none open this is the board itself.
       run: async () => {
