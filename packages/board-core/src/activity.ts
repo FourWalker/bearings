@@ -43,7 +43,8 @@ export function activityOf(prev: Task | null, next: Task, at: number): Activity[
   const base = { at, taskId: next.id, title: next.title };
   const out: Activity[] = [];
   if (!prev) out.push({ ...base, kind: "created" });
-  if (next.status === "done" && prev?.status !== "done") out.push({ ...base, kind: "finished" });
+  if (next.status === "done" && prev?.status !== "done" && !next.dropped)
+    out.push({ ...base, kind: "finished" });
   // From the stored phases, not the ones in force: Standard flow keeps them, and going back to
   // Phases must not read as closing them again.
   const closedBefore = new Set((prev?.phases ?? []).filter((p) => p.closedAt).map((p) => p.id));

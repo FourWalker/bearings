@@ -228,6 +228,12 @@ import {
 } from "./board.ts";
 import { BoardBriefing, BoardBriefingInput, BoardBriefingReadInput } from "./boardBriefing.ts";
 import {
+  BoardCodeCheck,
+  BoardCodeCheckInput,
+  BoardCodeCheckReadInput,
+  BoardSettleCodeFindingInput,
+} from "./boardCodeCheck.ts";
+import {
   DevNote,
   DevNoteCreateInput,
   DevNoteInput,
@@ -834,6 +840,9 @@ export const WS_METHODS = {
   boardDashboard: "board.dashboard",
   boardBriefing: "board.briefing",
   boardRefreshBriefing: "board.refreshBriefing",
+  boardCodeCheck: "board.codeCheck",
+  boardRunCodeCheck: "board.runCodeCheck",
+  boardSettleCodeFinding: "board.settleCodeFinding",
   devNotesList: "devNotes.list",
   devNotesRead: "devNotes.read",
   devNotesCreate: "devNotes.create",
@@ -1811,6 +1820,27 @@ const WsBoardRefreshBriefingRpc = Rpc.make(WS_METHODS.boardRefreshBriefing, {
   payload: BoardBriefingInput,
   success: BoardBriefing,
   error: BoardRpcError,
+});
+
+/** Project Board fork: what the pushed code says about the board; a seen read rechecks an old one. */
+const WsBoardCodeCheckRpc = Rpc.make(WS_METHODS.boardCodeCheck, {
+  payload: BoardCodeCheckReadInput,
+  success: BoardCodeCheck,
+  error: BoardRpcError,
+});
+
+/** Project Board fork: checks the board against the pushed code now. */
+const WsBoardRunCodeCheckRpc = Rpc.make(WS_METHODS.boardRunCodeCheck, {
+  payload: BoardCodeCheckInput,
+  success: BoardCodeCheck,
+  error: BoardRpcError,
+});
+
+/** Project Board fork: accepts or dismisses one finding, or takes the answer back. */
+const WsBoardSettleCodeFindingRpc = Rpc.make(WS_METHODS.boardSettleCodeFinding, {
+  payload: BoardSettleCodeFindingInput,
+  success: BoardEditResult,
+  error: Schema.Union([BoardEditFailure, EnvironmentAuthorizationError]),
 });
 
 const DevNotesRpcError = Schema.Union([DevNotesError, EnvironmentAuthorizationError]);
@@ -3043,6 +3073,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsBoardDashboardRpc,
   WsBoardBriefingRpc,
   WsBoardRefreshBriefingRpc,
+  WsBoardCodeCheckRpc,
+  WsBoardRunCodeCheckRpc,
+  WsBoardSettleCodeFindingRpc,
   WsDevNotesListRpc,
   WsDevNotesReadRpc,
   WsDevNotesCreateRpc,

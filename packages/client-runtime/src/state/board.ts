@@ -72,6 +72,24 @@ export function createBoardEnvironmentAtoms<R, E>(
       label: "environment-data:board:refresh-briefing",
       tag: WS_METHODS.boardRefreshBriefing,
     }),
+    /** What the pushed code says about the board; it polls, so a background check shows unasked. */
+    codeCheck: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:board:code-check",
+      tag: WS_METHODS.boardCodeCheck,
+      refreshIntervalMs: 10_000,
+    }),
+    /** Checks the board against the pushed code now. */
+    runCodeCheck: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:board:run-code-check",
+      tag: WS_METHODS.boardRunCodeCheck,
+    }),
+    /** Accepts, dismisses or takes back a finding; it changes tasks, so it queues with other edits. */
+    settleCodeFinding: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:board:settle-code-finding",
+      tag: WS_METHODS.boardSettleCodeFinding,
+      scheduler: editScheduler,
+      concurrency: serialPerBoard,
+    }),
     /** Dev Notes titles, links and pins; another device's edits show within a minute. */
     devNotes: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:dev-notes:list",

@@ -41,6 +41,7 @@ export * from "./pullRequestReviewGuide.ts";
 export * from "./issue.ts";
 export * from "./board.ts";
 export * from "./boardBriefing.ts";
+export * from "./boardCodeCheck.ts";
 export * from "./devNotes.ts";
 export * from "./orchestrationDispatch.ts";
 export * from "./orchestrationProject.ts";

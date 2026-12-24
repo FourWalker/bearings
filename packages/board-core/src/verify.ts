@@ -102,6 +102,11 @@ export async function verifyDone(
   task: Task,
   here: (repoName: string, recordedPath: string) => Promise<string>,
 ): Promise<DoneCheck> {
+  if (task.dropped)
+    return {
+      state: "unverified",
+      text: `closed as not needed, not built (${task.dropped.why}) Don't build on it; if your work needs it, ask the person.`,
+    };
   const evidence = task.doneEvidence;
   const review = evidence?.review;
   if (review && !review.ok)

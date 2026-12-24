@@ -1257,6 +1257,7 @@ export async function editTask(
       }
       if (edit.description !== undefined) task.description = edit.description;
       if (edit.status !== undefined) task.status = edit.status;
+      if (task.status !== "done") delete task.dropped;
       if (wasDone && task.status !== "done") delete task.doneEvidence;
       if (!wasDone && task.status === "done" && git) {
         const node = await ownerNodeOf(store, boardId, task);
