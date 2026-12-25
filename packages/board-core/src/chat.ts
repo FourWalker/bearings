@@ -38,6 +38,7 @@ import {
   syncDelegatedSteps,
 } from "./edit.ts";
 import type { BoardGit } from "./io.ts";
+import { handoffBrief } from "./handoffBrief.ts";
 import { hiddenBranchesOf, noteBranches, setBranchLink, softReleaseLine } from "./branch.ts";
 import {
   PHASE_NAME_CHARS,
@@ -100,6 +101,12 @@ import {
   mergeOf,
   readAll,
 } from "./store.ts";
+import {
+  type ContextBlocks,
+  contextBlocks,
+  contextDelta,
+  seenAfterOwnChange,
+} from "./seenContext.ts";
 import { BOARD_TOOL_NAMES } from "./tools.ts";
 import { findOnBoard, namedTask, queryWords, type SearchHit, wholeWord } from "./search.ts";
 import { type DoneCheck, doneEvidence, evidenceLine, verifyDone } from "./verify.ts";
@@ -150,14 +157,33 @@ export interface OpenChatInput {
   readonly hostSessionId?: string | undefined;
   readonly surface?: string | undefined;
   readonly source?: SessionSource | undefined;
+  /** The thread this one came from, read once: a fork goes on with its task, a helper serves it. */
+  readonly parent?: { readonly sessionId: string; readonly kind: "fork" | "helper" } | undefined;
+}
+
+/** What a thread is told ahead of its next turn, and the note that the provider took it. */
+export interface TurnContext {
+  readonly text: string;
+  readonly sent: () => void;
+}
+
+/** What a thread was told last: its place on the board, the context by block, and the rules. */
+interface Seen {
+  readonly place: string;
+  readonly blocks: ContextBlocks;
+  readonly rules: string;
 }
 
 // VS Code's placeholder folder for untrusted workspaces, and similar: never reported.
 const IGNORED = /\/globalStorage\/|\/untrusted-start(\/|$)/i;
 /** How many recently active tasks an unlinked chat sees; the rest are a board_find away. */
 const UNLINKED_TASKS = 8;
+/** Who wrote a living handoff and when, in the header `writeLiving` gives it. */
+const HANDOFF_WRITER = /^<!-- living handoff[^\n]*? · last by ([^\n]+?)(?: · [^\n]*)? -->/;
 /** The living handoff's share of a T3 thread's resume summary. */
-const RESUME_HANDOFF_CHARS = 3000;
+const RESUME_HANDOFF_CHARS = 4000;
+/** Its share of a board_read, which a thread calls when that was not enough. */
+const READ_HANDOFF_CHARS = 8000;
 /** How many matches a search shows; the rest are a narrower query away. */
 const SEARCH_HITS = 5;
 /** How many changed files a task keeps as done evidence. */
@@ -291,9 +317,10 @@ export class BoardChat {
   context = "";
   /** T3 threads: the rules that don't change with the task's state, sent apart from `context`. */
   rules = "";
-  /** T3 threads: what the agent last got in a tool's reply, so it isn't sent again. */
-  contextSeen = "";
-  rulesSeen = "";
+  /** T3 threads: what the agent has been told; null when it has nothing, or lost it. */
+  private seen: Seen | null = null;
+  /** The provider compacted the history: a long turn needs the board again before the next one. */
+  private compacted = false;
   /** One line naming the task an unlinked thread's first prompt plainly mentions. */
   private related = "";
   /** The way to save another name for an item is explained at a thread's first missed search. */
@@ -538,9 +565,40 @@ export class BoardChat {
         pendingWrites: prev.pendingWrites,
         autoLinked: prev.autoLinked,
         turnStartedAt: prev.turnStartedAt ?? 0,
+        helps: prev.helps,
       };
     await this.save({});
+    if (!prev && input.parent) await this.inherit(input.parent);
     await this.rebuildContext();
+  }
+
+  /**
+   * Carries the task of the thread this one came from. A fork holds that thread's history, which
+   * says it is on the task, so it is; a helper (a delegated child, a side chat, a workflow step)
+   * serves the task without taking it.
+   */
+  private async inherit(parent: NonNullable<OpenChatInput["parent"]>): Promise<void> {
+    const s = this.sess;
+    if (!s || !this.board) return;
+    const from = await this.store.readSession(this.boardId, parent.sessionId);
+    // A child of a helper serves the same task.
+    const taskId = from?.taskId ?? from?.helps?.taskId;
+    // A Goal's executor hands out groups, each named in its brief, not the task in its own hands.
+    if (!from || !taskId || from.goalId || from.assistant) return;
+    const t = await this.loadTask(taskId);
+    if (!t || t.status === "done") return;
+    if (parent.kind === "helper" || !from.taskId) {
+      await this.save({ helps: { sessionId: from.sessionId, taskId } });
+      return;
+    }
+    this.claimOnLink = false;
+    await this.linkTask({ taskId }).finally(() => (this.claimOnLink = true));
+  }
+
+  /** The task a helper serves, while it is on none of its own. */
+  private async helpedTask(): Promise<Task | null> {
+    const s = this.sess;
+    return s?.helps && !s.taskId && this.board ? this.loadTask(s.helps.taskId) : null;
   }
 
   /**
@@ -683,7 +741,7 @@ export class BoardChat {
   }
 
   async recordCheck(check: CheckResult): Promise<void> {
-    const taskId = this.sess?.taskId;
+    const taskId = this.sess?.taskId ?? this.sess?.helps?.taskId;
     if (!taskId || !this.board) return;
     const task = await this.loadTask(taskId);
     if (!task || task.checks?.some((previous) => previous.id === check.id)) return;
@@ -717,10 +775,12 @@ export class BoardChat {
    */
   /** Records the files a turn changed on the linked task: the evidence a later "done" rests on. */
   async filesChanged(files: ReadonlyArray<string>): Promise<void> {
-    if (!this.board || !this.sess?.taskId || this.ignored || files.length === 0) return;
+    // What a helper changes is work on the task it serves: that task's done evidence rests on it.
+    const taskId = this.sess?.taskId ?? this.sess?.helps?.taskId;
+    if (!this.board || !this.sess || !taskId || this.ignored || files.length === 0) return;
     // Work has begun on the item: what the chat creates from here is other work.
     if (this.sess.autoLinked) await this.save({ autoLinked: undefined });
-    const t = await this.loadTask(this.sess.taskId);
+    const t = await this.loadTask(taskId);
     // A turn's checkpoint lists its files after the task may be done; those are not its work.
     if (!t || t.status === "done") return;
     const s = this.sess;
@@ -1055,8 +1115,9 @@ export class BoardChat {
         if (mp) lines.push("", "### Master plan (masterplan.md)", clip(mp, 6000));
       }
       if (plan) lines.push("", "### Plan (plan.md)", clip(plan, 7000));
-      if (living) lines.push("", "### Living handoff (handoff.md)", clip(living, 4000));
-      else if (ho) lines.push("", `### Latest step note (${ho.step})`, clip(ho.text, 3500));
+      if (living)
+        lines.push("", "### Living handoff (handoff.md)", handoffBrief(living, READ_HANDOFF_CHARS));
+      else if (ho) lines.push("", `### Latest step note (${ho.step})`, handoffBrief(ho.text, 3500));
     }
     return lines.filter(Boolean).join("\n");
   }
@@ -1140,6 +1201,11 @@ Before creating any task, ask the person ONE question: create a new board (ask f
       this.context = `${head}\nThis ${chat} is not linked to a board task (the person chose not to). Don't ask about linking again; board_link is there if they ask.`;
       return;
     }
+    const helped = await this.helpedTask();
+    if (helped && helped.status !== "done") {
+      this.context = `${head}\n${await this.helperSummary(helped)}`;
+      return;
+    }
     // Finding a task shouldn't cost what working on one does: the most recent few, and search.
     const tasks = (await this.listTasks())
       .filter((t) => t.status !== "done")
@@ -1164,6 +1230,24 @@ When linked, the tool returns the task's plan and handoff: continue from them.${
 ${this.related}`
         : ""
     }`;
+  }
+
+  /** What a helper needs of the task it serves: what binds its part, not the task's own upkeep. */
+  private async helperSummary(t: Task): Promise<string> {
+    const anc = await this.store.ancestorsOf(this.boardId, t);
+    const decided = [t, ...anc]
+      .flatMap((x) => (x.decisions ?? []).filter((d) => d.status === "decided"))
+      .slice(0, 10)
+      .map((d) => `- ${d.title} → ${clip(d.verdict || "decided", 200)}`);
+    return [
+      `This thread was started by thread ${this.sess?.helps?.sessionId}, which works on the item below, to do a part of it. Do what your brief asks and answer in your reply: that thread keeps the item's plan, handoff and status. If your brief names a board task for you, take that one with board_link first.`,
+      `Item: ${t.title} (id ${t.id}, ${LEVEL_NAME[levelOf(t)]})${t.description ? `: ${clip(t.description, 350)}` : ""}`,
+      anc.length > 0 && `Under: ${anc.map((a) => a.title).join(" › ")}`,
+      decided.length > 0 && `Binding decisions:\n${decided.join("\n")}`,
+      knowledgeLines([t, ...anc]).join("\n"),
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
   /**
@@ -1219,9 +1303,9 @@ ${this.related}`
       .filter((i) => !i.done && i.kind === "mandatory")
       .slice(0, 5)
       .map((i) => `- ${clip(i.text, 180)}`);
-    const living = (await this.store.readText(this.livingPath(t.id)))
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .trim();
+    const saved = await this.store.readText(this.livingPath(t.id));
+    const living = saved.replace(/<!--[\s\S]*?-->/g, "").trim();
+    const writer = HANDOFF_WRITER.exec(saved)?.[1];
     const ho = living ? null : await this.store.latestHandoff(this.boardId, t.id);
     const progress = planProgress(plan);
     const phases = planPhases(plan);
@@ -1229,7 +1313,10 @@ ${this.related}`
       .flatMap((phase) => phase.steps)
       .filter((step) => step.done && step.childId !== null)
       .slice(-5);
-    const checks = (await checksForTask(this.store, this.boardId, t, phases)).slice(0, 5);
+    // As with its last action below: a thread knows the checks it ran itself.
+    const checks = (await checksForTask(this.store, this.boardId, t, phases))
+      .filter((check) => check.by !== this.sess?.sessionId)
+      .slice(0, 5);
     const lines = [
       `### Task: ${t.title} (id ${t.id}, Level ${levelOf(t)}, ${t.status})`,
       t.description && `Purpose: ${clip(t.description, 350)}`,
@@ -1263,9 +1350,9 @@ ${this.related}`
         t.lastAction.sessionId !== this.sess?.sessionId &&
         `Last action (${t.lastAction.workspaceLabel}): ${clip(t.lastAction.text, 260)}`,
       living
-        ? `### Living handoff\n${clip(living, RESUME_HANDOFF_CHARS)}`
-        : ho && `### Latest step note (${ho.step})\n${clip(ho.text, RESUME_HANDOFF_CHARS)}`,
-      `More with board_read: the full plan, open decisions, step notes, parents. Living handoff: ${this.livingPath(t.id)}`,
+        ? `### Living handoff\n${handoffBrief(living, RESUME_HANDOFF_CHARS)}`
+        : ho && `### Latest step note (${ho.step})\n${handoffBrief(ho.text, RESUME_HANDOFF_CHARS)}`,
+      `More with board_read: the full plan, open decisions, step notes, parents. Living handoff: ${this.livingPath(t.id)}${writer ? `, last written by ${writer}` : ""}`,
     ];
     return lines.filter(Boolean).join("\n");
   }
@@ -1309,6 +1396,12 @@ ${this.related}`
       const tasks = await Promise.all(work.group.taskIds.map((id) => this.loadTask(id)));
       instructions = instructionsBlock(await chainsOf(tasks.filter((x) => x !== null)));
       this.rules = `${t3GoalWorkerRules()}${extras()}`;
+      return;
+    }
+    const helped = await this.helpedTask();
+    if (helped && this.context) {
+      instructions = instructionsBlock(await chainsOf([helped]));
+      this.rules = `${t3Rules({ linked: false, boardMode: false, planning: false })}${b?.boardMode ? extras() : ""}`;
       return;
     }
     if (t) instructions = instructionsBlock(await chainsOf([t]));
@@ -2148,9 +2241,71 @@ ${this.related}`
 
   /** The thread lost its history (compaction): nothing it was told can be assumed any more. */
   forgetSeen(): void {
-    this.contextSeen = "";
-    this.rulesSeen = "";
+    this.seen = null;
+    this.compacted = true;
     this.told.clear();
+  }
+
+  private toldNow(): Seen {
+    const s = this.sess;
+    return {
+      place: [this.boardId, s?.goalId, s?.goalGroup, s?.taskId, s?.assistant, s?.linkDeclined].join(
+        "\n",
+      ),
+      blocks: contextBlocks(this.context),
+      rules: this.rules.trim(),
+    };
+  }
+
+  /**
+   * What to put ahead of the next turn: everything for a thread that has nothing yet, else only
+   * the blocks that changed without it. `fresh`: the provider's thread has no turns.
+   */
+  async turnContext(fresh: boolean): Promise<TurnContext> {
+    // Plans, handoffs and links can change between turns (other threads, the board app).
+    await this.rebuildContext();
+    const now = this.toldNow();
+    const seen = fresh || this.seen?.place !== now.place ? null : this.seen;
+    const text = [
+      seen
+        ? contextDelta(seen.blocks, now.blocks)
+        : [this.context.trim(), await this.repoDrift()].filter(Boolean).join("\n"),
+      !fresh && this.seen?.rules === now.rules ? "" : now.rules,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    return {
+      text,
+      sent: () => {
+        this.seen = now;
+        this.compacted = false;
+      },
+    };
+  }
+
+  /**
+   * How the repos stand against the handoff's checkpoint, for a thread about to continue from it:
+   * the check it would otherwise spend its first commands on.
+   */
+  private async repoDrift(): Promise<string> {
+    const t = this.sess?.taskId ? await this.loadTask(this.sess.taskId) : null;
+    if (!t?.repoState?.length || t.status === "done") return "";
+    const here = await this.reposHere(t).catch(() => []);
+    const rows = t.repoState.map((then) => {
+      const now = here.find((r) => r.name === then.name);
+      if (!now) return { same: false, text: `- ${then.name}: not found from this folder` };
+      const same = now.branch === then.branch && now.head === then.head && now.dirty === then.dirty;
+      const line = `${now.name} ${now.branch} @ ${now.head}, ${now.dirty ? `${now.dirty} uncommitted` : "clean"}`;
+      return {
+        same,
+        text: same
+          ? line
+          : `- ${line}; the handoff was written at ${then.branch} @ ${then.head}, ${then.dirty ? `${then.dirty} uncommitted` : "clean"}`,
+      };
+    });
+    return rows.every((row) => row.same)
+      ? `Repos checked just now, as the handoff's checkpoint left them: ${rows.map((row) => row.text).join("; ")}.`
+      : `Repos checked just now, NOT as the handoff's checkpoint left them (reconcile first):\n${rows.map((row) => (row.same ? `- ${row.text}, as it was` : row.text)).join("\n")}`;
   }
 
   /** Adds a situational rule to a tool's reply, the first time a T3 thread meets the situation. */
@@ -2322,7 +2477,8 @@ ${this.related}`
     await this.rebuildContext();
     const linkedLine = `Linked this ${chat} to the task.${ownerNote ? ` ${ownerNote}` : ""}`;
     // The rest of this turn needs the rules now, not at the next turn.
-    const text = `${linkedLine}\n\n${this.context}\n\n${this.rules}`;
+    const drift = await this.repoDrift();
+    const text = `${linkedLine}\n\n${this.context}${drift ? `\n${drift}` : ""}\n\n${this.rules}`;
     return reply(
       ownerNote && this.boardModeOn ? this.once("ownership", text) : text,
       `Board: linked to ${t.title}`,
@@ -3426,20 +3582,48 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
     args: Record<string, unknown>,
     extra?: { readonly t3Checkpoint?: string | undefined; readonly t3RunId?: string | undefined },
   ): Promise<BoardReply> | null {
-    const run = this.dispatch(name, args, extra);
-    if (run === null) return null;
-    return run.then((result) => {
-      if (this.adoptedNote) {
-        // The linked task's context stays unseen, so the next turn brings it.
-        const note = this.adoptedNote;
-        this.adoptedNote = "";
-        return { ...result, text: `${result.text}\n\n${note}` };
-      }
+    if (!BOARD_TOOL_NAMES.includes(name)) return this.dispatch(name, args, extra);
+    return this.runBoardTool(name, args, extra);
+  }
+
+  private async runBoardTool(
+    name: string,
+    args: Record<string, unknown>,
+    extra?: { readonly t3Checkpoint?: string | undefined; readonly t3RunId?: string | undefined },
+  ): Promise<BoardReply> {
+    const reads = name === "board_read" || name === "board_find";
+    // What others changed since the thread was last told is not the tool's doing: read it first.
+    if (this.seen && !reads) await this.rebuildContext();
+    const before = this.toldNow();
+    let result = (await this.dispatch(name, args, extra)) ?? reply(`${name} is not a board tool.`);
+    if (this.adoptedNote) {
+      // The linked task's context stays unseen, so the next turn brings it.
+      const note = this.adoptedNote;
+      this.adoptedNote = "";
+      return { ...result, text: `${result.text}\n\n${note}` };
+    }
+    // A long turn goes on after a compaction with no new message to bring the board back.
+    if (this.compacted && this.board && !(this.context && result.text.includes(this.context)))
+      result = {
+        ...result,
+        text: `${result.text}\n\nYour history was compacted; this is the board as it stands:\n\n${this.context}\n\n${this.rules}`,
+      };
+    const now = this.toldNow();
+    const rulesTold = !!this.rules && result.text.includes(this.rules);
+    if (this.context && result.text.includes(this.context)) {
+      this.seen = { ...now, rules: rulesTold ? now.rules : (this.seen?.rules ?? "") };
+      if (rulesTold || !this.rules) this.compacted = false;
+    } else if (this.seen && !reads)
       // What a tool changed on the board, the agent that called it already knows.
-      this.contextSeen = this.context;
-      if (this.rules && result.text.includes(this.rules)) this.rulesSeen = this.rules;
-      return result;
-    });
+      this.seen = {
+        place: now.place,
+        blocks:
+          now.place === before.place
+            ? seenAfterOwnChange(this.seen.blocks, before.blocks, now.blocks)
+            : now.blocks,
+        rules: rulesTold ? now.rules : this.seen.rules,
+      };
+    return result;
   }
 
   private dispatch(
