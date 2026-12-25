@@ -260,7 +260,9 @@ the detail; update the board task after it.
   `node .local-run/scripts/recopy-trial-data.mjs 0.1.13-board.10 0.1.15-board.13`. The copy
   leaves out T3's thread worktrees (`t3/worktrees`): threads keep their absolute paths into the old
   folder, and the copies are full checkouts. Migrations are one-way (this build takes a copy to
-  133). A build from a fresh worktree needs the resource monitor exe copied from the main
+  133). `0.1.17-board.15` (`011390652d`, main of 2026-12-25 with the Coordinator and Catch up) was
+  cross-built on Linux and takes a copy to 175; its zip has its own launcher, which backs up
+  `~/.claude-board` and starts with empty app data. A build from a fresh worktree needs the resource monitor exe copied from the main
   checkout's `native/resource-monitor/target` first. Bump the four package.json versions, commit,
   tag, build into `C:\Claude-Works\Release\Bearings\<version>`, then set the slot. Build in
   PowerShell after `. C:\Claude-Works\tools\bearings-env.ps1` (Node 26.14 and corepack's pnpm
