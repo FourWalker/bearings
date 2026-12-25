@@ -16,6 +16,7 @@ import { KNOWLEDGE_KIND, moveUpRefusal, moveUpTarget } from "./edit.ts";
 import { goalOpen, listGoals } from "./goal.ts";
 import { branchDropped, hiddenBranchesOf } from "./branch.ts";
 import { activePhases, flowOf } from "./phase.ts";
+import { isShipment, piecesUnder } from "./coordinate.ts";
 import { evidenceLine } from "./verify.ts";
 import { type BoardStore, decisionType, mergeOf } from "./store.ts";
 import { norm } from "./text.ts";
@@ -150,6 +151,8 @@ export interface BoardViewTask {
   readonly mergeRequest: string | null;
   /** Features and modules: which of its `chats` integrates its tasks and ships it, by session id. */
   readonly coordinator: string | null;
+  /** What its coordinator waits for: its own threads, the yes to ship, or the person's answer. */
+  readonly coordinating: "working" | "ship" | "answer" | null;
   /** Features and modules: their flow and phases, in the order they are worked. */
   readonly flow: Flow;
   readonly phases: ReadonlyArray<Phase>;
@@ -366,6 +369,21 @@ export async function readBoardView(
       updatedAt: goal.updatedAt,
     });
   }
+  const coordinating = (item: Task): BoardViewTask["coordinating"] => {
+    const lead = item.coordinator?.sessionId;
+    if (!lead || item.status === "done") return null;
+    const under = new Set(piecesUnder(all, item.id).map(({ id }) => id));
+    const busy = sessions.some(
+      (s) =>
+        (s.sessionId === lead || s.helps?.sessionId === lead || under.has(s.taskId ?? "")) &&
+        liveOf(s, now) === "working",
+    );
+    if (busy || [...under].some((id) => goals.get(id)?.status === "running")) return "working";
+    const asked = sessions
+      .find((s) => s.sessionId === lead)
+      ?.pendingWrites?.some((write) => isShipment(write) && !write.agreed);
+    return asked ? "ship" : "answer";
+  };
   const tasks = await Promise.all(
     all.map(async (t: Task): Promise<BoardViewTask> => {
       const plan = await store.readText(store.planPath(boardId, t.id));
@@ -439,6 +457,7 @@ export async function readBoardView(
         merge: mergeFor(t),
         mergeRequest: t.mergeRequest ?? null,
         coordinator: t.coordinator?.sessionId ?? null,
+        coordinating: coordinating(t),
         flow: flowOf(t),
         phases: t.phases ?? [],
         phaseId: t.phaseId ?? null,

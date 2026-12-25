@@ -199,6 +199,11 @@ export const BoardTask = Schema.Struct({
   mergeRequest: Schema.optional(Schema.NullOr(Schema.String)),
   /** Features and modules: which of its `chats` integrates its tasks and ships it, by session id. */
   coordinator: Schema.optional(Schema.NullOr(Schema.String)),
+  /**
+   * With a coordinator, while the item is open: work is moving, everything is checked and waits for
+   * the person's yes to ship, or nothing runs until the person answers it.
+   */
+  coordinating: Schema.optional(Schema.NullOr(Schema.Literals(["working", "ship", "answer"]))),
   /** Features and modules: their flow and phases in working order; absent from older servers. */
   flow: Schema.optional(BoardFlow),
   phases: Schema.optional(Schema.Array(BoardPhase)),

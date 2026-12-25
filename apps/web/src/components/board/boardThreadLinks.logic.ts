@@ -1,4 +1,4 @@
-import type { BoardChat, BoardTask, ThreadIssueLink } from "@t3tools/contracts";
+import type { BoardChat, BoardDecision, BoardTask, ThreadIssueLink } from "@t3tools/contracts";
 
 import {
   type BoardIndex,
@@ -51,7 +51,7 @@ export function boardLinesOf(
 }
 
 /** Where a task stands for the person reading its coordinator's chat, the most pressing first. */
-const STANDINGS = ["decide", "working", "idle", "open", "waiting", "done"] as const;
+const STANDINGS = ["decide", "working", "built", "idle", "open", "waiting", "done"] as const;
 export type CoordinatedStanding = (typeof STANDINGS)[number];
 
 export interface CoordinatedRow {
@@ -72,6 +72,25 @@ export const coordinatorAbove = (index: BoardIndex, task: BoardTask): BoardChat 
   coordinatorsOf(index, task).find(({ item }) => subtreeOf(index, item).includes(task))?.chat ??
   null;
 
+export interface CoordinatorNeeds {
+  /** Its yes to ship, or an answer in the coordinator's chat; null while work goes on without it. */
+  readonly inChat: "ship" | "answer" | null;
+  readonly decisions: ReadonlyArray<{ readonly on: BoardTask; readonly decision: BoardDecision }>;
+}
+
+/** What `item`'s coordinator can't go on without: the person's yes and the decisions that hold work. */
+export function coordinatorNeeds(index: BoardIndex, item: BoardTask): CoordinatorNeeds {
+  const decisions = subtreeOf(index, item).flatMap((on) =>
+    on.decisions
+      .filter((decision) => decision.status === "open" && holdsDone(decision))
+      .map((decision) => ({ on, decision })),
+  );
+  const { coordinating } = item;
+  // Its message asks for the decisions listed: they say more than "answer it".
+  const inChat = coordinating === "answer" && decisions.length > 0 ? null : coordinating;
+  return { inChat: inChat === "ship" || inChat === "answer" ? inChat : null, decisions };
+}
+
 /** The tasks a coordinator answers for: every one under `item` that isn't split further. */
 export function coordinatedRows(index: BoardIndex, item: BoardTask): ReadonlyArray<CoordinatedRow> {
   return subtreeOf(index, item)
@@ -89,9 +108,11 @@ export function coordinatedRows(index: BoardIndex, item: BoardTask): ReadonlyArr
               ? "working"
               : task.status === "paused" || flagsOf(index, task).blockedBy.length > 0
                 ? "waiting"
-                : chats.length > 0
-                  ? "idle"
-                  : "open";
+                : task.steps.total > 0 && task.steps.done === task.steps.total
+                  ? "built"
+                  : chats.length > 0
+                    ? "idle"
+                    : "open";
       return { task, standing, chat: chats[0] ?? null };
     })
     .toSorted((a, b) => STANDINGS.indexOf(a.standing) - STANDINGS.indexOf(b.standing));

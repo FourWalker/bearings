@@ -361,12 +361,13 @@ it.effect("the person pauses and ends a Goal without its thread's help", () =>
     );
     const ws = norm(NodePath.join(tmp, "nfx"));
     const store = new BoardStore(NodePath.join(tmp, "board"), nodeIO);
+    // The thread's own chat, open on the server throughout.
+    const exec = new BoardChat(store, noGit);
     yield* Effect.promise(async () => {
       await store.saveRegistry({
         version: 1,
         boards: [{ id: "nefx", name: "NEFX", createdAt: 0, roots: [{ path: ws, label: "main" }] }],
       });
-      const exec = new BoardChat(store, noGit);
       await exec.open({
         sessionId: "thread:goal",
         cwd: ws,
@@ -400,6 +401,10 @@ it.effect("the person pauses and ends a Goal without its thread's help", () =>
         executor: null,
         pausedReason: "Paused by the person",
       });
+      // Its next sign of life doesn't put the thread back on the Goal.
+      yield* Effect.promise(() => exec.heartbeat());
+      const session = yield* Effect.promise(() => store.readSession("nefx", "thread:goal"));
+      expect(session?.goalId).toBeUndefined();
       expect((yield* Effect.flip(stop("paused"))).message).toBe("The Goal is already paused.");
 
       // Ending a paused Goal has no thread to stop; it leaves the open list for good.

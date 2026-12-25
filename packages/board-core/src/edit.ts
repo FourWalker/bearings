@@ -28,7 +28,7 @@ import {
   setPhaseClosed,
 } from "./phase.ts";
 import { type BoardStore, cleanMerge, decisionType, levelOf } from "./store.ts";
-import { doneEvidence } from "./verify.ts";
+import { doneRecord } from "./doneRecord.ts";
 import { base, isInside, norm, sameRoot, slug, stamp, parent } from "./text.ts";
 import type {
   Board,
@@ -1264,13 +1264,17 @@ export async function editTask(
         const node = await ownerNodeOf(store, boardId, task);
         const board = (await store.loadRegistry()).boards.find((b) => b.id === boardId);
         const root = node.owner?.root ?? copyOf(task, board?.roots ?? []);
-        // With no copy to name, the files and check still count; its commit is left unknown.
+        // With no copy or thread to name, the files and check still count; its commit is unknown.
         if (board)
-          task.doneEvidence = doneEvidence(
+          task.doneEvidence = await doneRecord({
+            store,
+            git,
+            boardId,
             task,
-            root ? await reposAt(store, boardId, board, node, root, git) : [],
-            now,
-          );
+            mine: root ? await reposAt(store, boardId, board, node, root, git) : [],
+            own: false,
+            at: now,
+          });
       }
       if (edit.kind !== undefined && levelOf(task) === 1) task.kind = edit.kind;
       if (edit.mainService !== undefined) task.mainService = edit.mainService;

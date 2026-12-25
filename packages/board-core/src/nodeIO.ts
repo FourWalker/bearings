@@ -92,15 +92,19 @@ const git = (dir: string, args: ReadonlyArray<string>, timeoutMs = 8000): Promis
   });
 
 /** Like `git`, for commands whose answer is their exit code. */
-const gitOk = (dir: string, args: ReadonlyArray<string>): Promise<boolean | null> =>
+const gitExit = (dir: string, args: ReadonlyArray<string>): Promise<number | null> =>
   new Promise((resolve) => {
     NodeChildProcess.execFile(
       "git",
       ["--no-optional-locks", "-C", dir, ...args],
       { timeout: 8000, windowsHide: true },
-      (error) => resolve(!error ? true : typeof error.code === "number" ? false : null),
+      (error) => resolve(!error ? 0 : typeof error.code === "number" ? error.code : null),
     );
   });
+
+/** Exits 0 when `ref` holds `commit`, 1 when it doesn't, and above 1 when either is unknown here. */
+const ancestorExit = (dir: string, commit: string, ref: string) =>
+  gitExit(dir, ["merge-base", "--is-ancestor", commit, ref]);
 
 /** Changed paths in `git status --porcelain` output; the board's rules keep run logs in `.local-run`. */
 export const dirtyCount = (porcelain: string): number =>
@@ -129,16 +133,12 @@ const inRepo = async (dir: string): Promise<boolean> => {
 
 export const nodeGit: BoardGit = {
   since: async (dir, head, files) => {
-    const [known, merged] = await Promise.all([
-      gitOk(dir, ["cat-file", "-e", `${head}^{commit}`]),
-      gitOk(dir, ["merge-base", "--is-ancestor", head, "HEAD"]),
-    ]);
-    if (!known) return "unreachable";
+    const merged = await ancestorExit(dir, head, "HEAD");
     if (merged === null) return null;
-    if (!merged) return "unreachable";
+    if (merged !== 0) return "unreachable";
     // Windows caps a command line near 32k characters.
-    const same = await gitOk(dir, ["diff", "--quiet", head, "--", ...files.slice(0, 150)]);
-    return same === null ? null : same ? "same" : "changed";
+    const same = await gitExit(dir, ["diff", "--quiet", head, "--", ...files.slice(0, 150)]);
+    return same === null ? null : same === 0 ? "same" : "changed";
   },
   root: async (dir) => {
     const top = await git(dir, ["rev-parse", "--show-toplevel"]);
@@ -196,10 +196,15 @@ export const nodeGit: BoardGit = {
   },
   commit: (dir, ref) =>
     git(dir, ["rev-parse", "--short", "--verify", "--quiet", `${ref}^{commit}`]),
-  contains: async (dir, commit, ref) =>
-    (await gitOk(dir, ["cat-file", "-e", `${commit}^{commit}`]))
-      ? gitOk(dir, ["merge-base", "--is-ancestor", commit, ref])
-      : null,
+  committed: async (dir, from) => {
+    const range = [`${from}..HEAD`, "--first-parent", "--no-merges"];
+    const out = await git(dir, ["log", "--name-only", "--format=", "-z", ...range, "--"]);
+    return out === null ? null : [...new Set(out.split(/[\0\n]+/).filter(Boolean))];
+  },
+  contains: async (dir, commit, ref) => {
+    const exit = await ancestorExit(dir, commit, ref);
+    return exit === 0 || exit === 1 ? exit === 0 : null;
+  },
   state: async (dir): Promise<RepoState | null> => {
     // Each git spawn costs 100 ms or more on Windows: a folder outside any repo costs none, and
     // the reads that don't depend on each other go at once, in two rounds instead of nine in a row.

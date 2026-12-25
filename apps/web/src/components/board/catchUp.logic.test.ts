@@ -155,6 +155,23 @@ describe("catchUpOf", () => {
     expect(read([], undefined, [chat("loose", "working")]).moving).toEqual(["working:loose"]);
   });
 
+  it("lists a coordinator's yes and question until the person answers in its thread", () => {
+    const led = (coordinating: BoardTask["coordinating"]) =>
+      read([
+        task("retries"),
+        task("refunds", {
+          level: 2,
+          parentId: "retries",
+          chats: [chat("lead")],
+          coordinator: "lead",
+          coordinating,
+        }),
+      ]).needs;
+    expect(led("ship")).toEqual(["ship:refunds"]);
+    expect(led("answer")).toEqual(["question:refunds"]);
+    expect(led("working")).toEqual([]);
+  });
+
   it("asks to close a phase once everything in it is done", () => {
     const phases = [{ id: "p1", name: "Design", goal: "", doneWhen: "" }];
     const feature = task("retries", { flow: "phases", phases });

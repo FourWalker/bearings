@@ -65,7 +65,10 @@ import {
 } from "./goal.ts";
 import {
   type Piece,
+  agreesToShip,
   coordinatorLedger,
+  isShipment,
+  lastCheckHere,
   piecesUnder,
   reposOf,
   shipProblems,
@@ -109,7 +112,8 @@ import {
 } from "./seenContext.ts";
 import { BOARD_TOOL_NAMES } from "./tools.ts";
 import { findOnBoard, namedTask, queryWords, type SearchHit, wholeWord } from "./search.ts";
-import { type DoneCheck, doneEvidence, evidenceLine, verifyDone } from "./verify.ts";
+import { checkoutsOf, doneRecord } from "./doneRecord.ts";
+import { type DoneCheck, evidenceLine, verifyDone } from "./verify.ts";
 import { checksForTask, liveOf } from "./view.ts";
 import {
   base,
@@ -130,6 +134,8 @@ import type {
   ItemKind,
   Level,
   LinkType,
+  MergeMode,
+  PendingWrite,
   RepoState,
   Service,
   Session,
@@ -306,6 +312,9 @@ const doneChecks = new Map<
   { readonly at: number; readonly evidenceAt: number | undefined; readonly check: DoneCheck }
 >();
 
+// What a coordinator found in the checkouts of its tasks' threads, by folder.
+const leftStates = new Map<string, { readonly at: number; readonly state: RepoState | null }>();
+
 export class BoardChat {
   readonly store: BoardStore;
   readonly git: BoardGit;
@@ -402,15 +411,13 @@ export class BoardChat {
   /** `active: false` is a sign of life only: the chat's last activity stays when it was. */
   async save(patch: Partial<Session>, active = true): Promise<void> {
     if (!this.sess || this.ignored) return;
-    if (
-      this.reported &&
-      this.board &&
-      patch.taskId === undefined &&
-      patch.linkDeclined === undefined
-    ) {
+    // The person can relink the thread or stop its Goal from the app, which saves the record alone.
+    if (this.reported && this.board) {
       const saved = await this.store.readSession(this.board.id, this.sess.sessionId);
-      if (saved)
+      if (saved && patch.taskId === undefined && patch.linkDeclined === undefined)
         this.sess = { ...this.sess, taskId: saved.taskId, linkDeclined: saved.linkDeclined };
+      if (saved && !("goalId" in patch))
+        this.sess = { ...this.sess, goalId: saved.goalId, goalGroup: saved.goalGroup };
     }
     const now = this.now();
     this.sess = {
@@ -627,7 +634,6 @@ export class BoardChat {
     }
     const title = this.sess.title;
     const at = this.now();
-    // A message of the person's that isn't a yes also withdraws what was waiting for one.
     const person = fromPerson && !isNotice && t;
     await this.save(
       isNotice
@@ -635,11 +641,7 @@ export class BoardChat {
         : {
             status: "working",
             turnStartedAt: at,
-            ...(person
-              ? {
-                  pendingWrites: PERSON_YES.test(t) ? this.agreedWrites() : undefined,
-                }
-              : {}),
+            ...(person ? { pendingWrites: this.writesAfter(t) } : {}),
             lastPrompt: clip(t, 500),
             title: (!/^</.test(title) && title) || clip(t.split("\n")[0] ?? "", 90),
           },
@@ -1143,7 +1145,7 @@ ${list.length ? `Existing boards:\n${list.join("\n")}` : "There are no boards ye
 Before creating any task, ask the person ONE question: create a new board (ask for its name, offering "${s?.suggestedName}" and root ${s?.suggestedRoot}), or add this workspace to one of the existing boards (if one looks like the same project, say so). Then call board_setup with their answer. Never create a board without asking.`;
   }
 
-  private async buildContext(): Promise<void> {
+  private async buildContext(ledger?: string): Promise<void> {
     const s = this.sess;
     const b = this.board;
     if (!s || this.ignored) {
@@ -1189,7 +1191,7 @@ Before creating any task, ask the person ONE question: create a new board (ask f
     if (s.taskId) {
       const t = await this.loadTask(s.taskId);
       if (t && this.coordinates(t)) {
-        this.context = `${head}\nThis ${chat} coordinates the item below.\n\n${await this.ledgerOf(t)}\n\n${await this.resumeSummary(t)}`;
+        this.context = `${head}\nThis ${chat} coordinates the item below.\n\n${ledger ?? (await this.ledgerOf(t))}\n\n${await this.resumeSummary(t)}`;
         return;
       }
       if (t) {
@@ -1364,8 +1366,8 @@ ${this.related}`
     return lines.filter(Boolean).join("\n");
   }
 
-  async rebuildContext(): Promise<void> {
-    await this.buildContext();
+  async rebuildContext(ledger?: string): Promise<void> {
+    await this.buildContext(ledger);
     const b = this.board;
     if (this.context && this.sess?.pickupNote)
       this.context += `\n\n### Pickup point\n${this.sess.pickupNote}`;
@@ -1444,12 +1446,26 @@ ${this.related}`
       await this.save({ pendingWrites: pending.filter((write) => write !== asked) });
       return true;
     }
-    if (!asked) await this.save({ pendingWrites: [...pending, { key }].slice(-PENDING_WRITES) });
+    if (!asked || asked.stale) {
+      // A shipment asked about again replaces the one before: a yes is for what was shown last.
+      const others = pending.filter((write) => !(isShipment({ key }) && isShipment(write)));
+      await this.save({ pendingWrites: [...others, { key }].slice(-PENDING_WRITES) });
+    }
     return false;
   }
 
-  private agreedWrites() {
-    return this.sess?.pendingWrites?.map((write) => ({ ...write, agreed: true }));
+  /**
+   * What still waits after a message of the person's. One that isn't a yes withdraws every write
+   * but a shipment, which a plain "ship it" can still release later.
+   */
+  private writesAfter(text: string): Session["pendingWrites"] {
+    const waiting = (this.sess?.pendingWrites ?? []).flatMap((write): PendingWrite[] => {
+      if (!isShipment(write)) return PERSON_YES.test(text) ? [{ ...write, agreed: true }] : [];
+      return agreesToShip(text, write.stale)
+        ? [{ key: write.key, agreed: true }]
+        : [{ key: write.key, stale: true }];
+    });
+    return waiting.length > 0 ? waiting : undefined;
   }
 
   /**
@@ -1457,9 +1473,18 @@ ${this.related}`
    * every write refused so far; any other answer leaves them waiting.
    */
   async personAnswered(answers: ReadonlyArray<string>): Promise<void> {
-    if (!this.sess?.pendingWrites?.length || this.ignored) return;
-    if (!answers.some((answer) => PERSON_YES.test(answer))) return;
-    await this.save({ pendingWrites: this.agreedWrites() });
+    const pending = this.sess?.pendingWrites;
+    if (!pending?.length || this.ignored) return;
+    const agreed = (write: PendingWrite) =>
+      answers.some((answer) =>
+        isShipment(write) ? agreesToShip(answer, write.stale) : PERSON_YES.test(answer),
+      );
+    if (!pending.some(agreed)) return;
+    await this.save({
+      pendingWrites: pending.map((write) =>
+        agreed(write) ? { key: write.key, agreed: true } : write,
+      ),
+    });
   }
 
   /** The Goal this thread is running, if it is still its executor. */
@@ -1973,20 +1998,14 @@ ${this.related}`
   }
 
   /** Every task under `item` and where it stands in this checkout, finished ones first, oldest first. */
-  private async piecesOf(item: Task): Promise<Piece[]> {
+  private async piecesOf(item: Task, here: ReadonlyArray<RepoState>): Promise<Piece[]> {
     const all = await this.listTasks();
-    const [sessions, goals, repos] = await Promise.all([
+    const [sessions, goals] = await Promise.all([
       this.store.listSessions(this.boardId),
       listGoals(this.store, this.boardId),
-      this.repoNamesHere(item),
     ]);
-    const here = await Promise.all(
-      repos.map(async ({ repo, name }) => ({
-        repo,
-        name,
-        head: (await this.git.commit?.(repo, "HEAD")) ?? null,
-      })),
-    );
+    const checked =
+      here.every((repo) => repo.dirty === 0) && lastCheckHere(item, here)?.exitCode === 0;
     // A thread that only filed a task has done nothing on it: the task is still anyone's.
     const threads = sessions
       .filter((x) => !x.supersededBy && !x.autoLinked && x.sessionId !== this.sess?.sessionId)
@@ -2000,23 +2019,22 @@ ${this.related}`
     ];
     return readAll(ordered, (t) =>
       t.status === "done"
-        ? this.finishedPiece(t, here)
+        ? this.finishedPiece(t, here, checked)
         : this.openPiece(
             t,
             all,
+            here,
             threads.filter((x) => x.taskId === t.id),
             running.find((goal) => goal.groups.some((group) => group.taskIds.includes(t.id))),
           ),
     );
   }
 
+  /** `checked`: the coordinator's full checks passed on what is checked out here now. */
   private async finishedPiece(
     task: Task,
-    here: ReadonlyArray<{
-      readonly repo: string;
-      readonly name: string;
-      readonly head: string | null;
-    }>,
+    here: ReadonlyArray<RepoState>,
+    checked: boolean,
   ): Promise<Piece> {
     const evidence = task.doneEvidence;
     const review = evidence?.review;
@@ -2039,7 +2057,9 @@ ${this.related}`
         text: `${absent.name} ${absent.branch} @ ${absent.head}`,
       };
     const check = await this.doneCheck(task, here);
-    if (check.state === "verified") return { task, state: "in", text: "" };
+    // Its own check passed and its files changed since: a later pass here covers the change.
+    if (check.state === "verified" || (check.state === "recheck" && checked))
+      return { task, state: "in", text: "" };
     const at = repos.map((r) => `${r.name} ${r.branch} @ ${r.head}`).join(", ");
     const doubt =
       review && !review.ok
@@ -2058,9 +2078,39 @@ ${this.related}`
     return { task, state: "verify", text: doubt || `its files changed since ${at}` };
   }
 
+  /** Where a thread left its work: its checkout as it stands now, and what of it is not here. */
+  private async leftBy(
+    thread: Session,
+    here: ReadonlyArray<RepoState>,
+  ): Promise<{ readonly text: string; readonly holds: boolean }> {
+    const nothing = { text: "", holds: false };
+    // Work left in the coordinator's own checkout is told once, on its branch line.
+    if (thread.cwd === this.sess?.cwd) return nothing;
+    const cached = leftStates.get(thread.cwd);
+    const state =
+      cached && this.now() - cached.at < 60_000
+        ? cached.state
+        : await this.git.state(thread.cwd).catch(() => null);
+    if (state !== cached?.state) {
+      if (leftStates.size > 500) leftStates.clear();
+      leftStates.set(thread.cwd, { at: this.now(), state });
+    }
+    const mine = here.find((repo) => repo.name === state?.name);
+    if (!state || !mine || state.repo === mine.repo) return nothing;
+    const isHere = (await this.git.contains?.(mine.repo, state.head, "HEAD")) === true;
+    if (isHere && state.dirty === 0) return nothing;
+    const text = [
+      `${state.name} ${state.branch} @ ${state.head}`,
+      state.dirty > 0 && `${state.dirty} uncommitted`,
+      isHere ? "no commits of its own" : "commits not in this branch",
+    ];
+    return { text: text.filter(Boolean).join(", "), holds: true };
+  }
+
   private async openPiece(
     task: Task,
     all: ReadonlyArray<Task>,
+    repos: ReadonlyArray<RepoState>,
     threads: ReadonlyArray<Session>,
     goal: Goal | undefined,
   ): Promise<Piece> {
@@ -2087,39 +2137,64 @@ ${this.related}`
         .map((decision) => `open blocker ${decision.id} "${clip(decision.title, 80)}"`),
     ];
     if (waits.length > 0) return { task, state: "held", text: waits.join("; ") };
-    const step = nextStep(await this.readPlan(task.id));
+    const plan = await this.readPlan(task.id);
+    const step = nextStep(plan);
     const next = step ? `next: ${step.id} – ${clip(step.text, 100)}` : "";
     const thread = threads.find((x) => x.source?.kind === "t3-thread");
-    return thread
-      ? { task, state: "send", text: [named(thread), next].filter(Boolean).join(" · "), here }
-      : { task, state: "start", text: next };
+    const left = thread ? (await this.leftBy(thread, repos)).text : "";
+    const text = [thread && named(thread), left, next].filter(Boolean).join(" · ");
+    const { done, total } = planProgress(plan);
+    if (total > 0 && done === total) return { task, state: "built", text, here };
+    return thread ? { task, state: "send", text, here } : { task, state: "start", text };
   }
 
-  /** The repos the pieces' work is in, as checked out here; every repo of the item when unknown. */
-  private async integrationRepos(
-    item: Task,
-    pieces: ReadonlyArray<Piece>,
-  ): Promise<ReadonlyArray<RepoState>> {
-    const repos = await this.reposFor(item);
+  /** The coordinated item as git, the threads and the evidence have it now. */
+  private async standingOf(item: Task) {
+    const [known, parents] = await Promise.all([
+      this.reposFor(item),
+      this.store.ancestorsOf(this.boardId, item),
+    ]);
+    const pieces = await this.piecesOf(item, known);
+    // The repos the work is in; every repo of the item while no finished task names one.
     const used = new Set(pieces.flatMap(({ task }) => reposOf(task).map(({ name }) => name)));
-    const touched = repos.filter((r) => used.has(r.name));
-    return touched.length > 0 ? touched : repos;
+    const touched = known.filter((r) => used.has(r.name));
+    const repos = touched.length > 0 ? touched : known;
+    const merge = mergeOf(this.board, [item, ...parents]);
+    return { item, pieces, repos, merge, behind: await this.behindTarget(repos, merge) };
+  }
+
+  /** The repos whose merge target has commits this branch lacks, as of the last fetch. */
+  private async behindTarget(
+    repos: ReadonlyArray<RepoState>,
+    merge: MergeMode | null,
+  ): Promise<string[]> {
+    const { contains } = this.git;
+    if (!merge || !contains) return [];
+    const lines = await Promise.all(
+      repos
+        .filter((repo) => repo.branch !== merge.target)
+        .map(async (repo) => {
+          const remote = `origin/${merge.target}`;
+          const [onRemote, local] = await Promise.all([
+            contains(repo.repo, `refs/remotes/${remote}`, "HEAD"),
+            contains(repo.repo, `refs/heads/${merge.target}`, "HEAD"),
+          ]);
+          // A request is made against the remote branch; the local one counts when it is merged into.
+          const missing = [
+            onRemote === false && remote,
+            local === false && (merge.mode === "direct" || onRemote === null) && merge.target,
+          ].filter(Boolean);
+          return missing.length > 0
+            ? `${repo.name}: ${missing.join(" and ")} has commits that are not in this branch.`
+            : "";
+        }),
+    );
+    return lines.filter(Boolean);
   }
 
   private async ledgerOf(item: Task): Promise<string> {
-    const pieces = await this.piecesOf(item);
-    const [repos, parents, all] = await Promise.all([
-      this.integrationRepos(item, pieces),
-      this.store.ancestorsOf(this.boardId, item),
-      this.listTasks(),
-    ]);
-    return coordinatorLedger({
-      item,
-      pieces,
-      repos,
-      merge: mergeOf(this.board, [item, ...parents]),
-      decisions: waitingDecisions(all, item),
-    });
+    const [standing, all] = await Promise.all([this.standingOf(item), this.listTasks()]);
+    return coordinatorLedger({ ...standing, decisions: waitingDecisions(all, item) });
   }
 
   async coordinateTool(a: Record<string, unknown>): Promise<BoardReply> {
@@ -2147,22 +2222,19 @@ ${this.related}`
     const all = await this.listTasks();
     // A merge made a moment ago must count: the cached checks are from before it.
     for (const task of piecesUnder(all, item.id)) this.forgetDoneCheck(task);
+    leftStates.clear();
     if (action === "status") {
-      await this.rebuildContext();
-      return reply(await this.ledgerOf(item));
+      const ledger = await this.ledgerOf(item);
+      await this.rebuildContext(ledger);
+      return reply(ledger);
     }
     if (action !== "ship") return reply(`Unknown action "${action}".`);
 
     const leaveOut = (Array.isArray(a.leaveOut) ? a.leaveOut.map(String) : []).toSorted();
-    const pieces = await this.piecesOf(item);
-    const repos = await this.integrationRepos(item, pieces);
-    const chain = [item, ...(await this.store.ancestorsOf(this.boardId, item))];
-    const merge = mergeOf(this.board, chain);
+    const standing = await this.standingOf(item);
+    const { pieces, repos, merge } = standing;
     const held = this.heldFromDone(item, all);
-    const problems = [
-      ...shipProblems({ item, pieces, leaveOut, repos, merge }),
-      ...(held ? [held] : []),
-    ];
+    const problems = [...shipProblems({ ...standing, leaveOut }), ...(held ? [held] : [])];
     if (problems.length > 0)
       return reply(
         `Not ready to ship "${item.title}":\n${problems.map((p) => `- ${p}`).join("\n")}`,
@@ -2184,7 +2256,7 @@ ${this.related}`
     });
     if (!yes)
       return reply(
-        `Ready to ship "${item.title}" from ${from}. ${how}\n${summary}\nNothing is pushed or merged yet. Tell the person what it holds and where it goes, and ask. ${askFirst("board_coordinate")}`,
+        `Ready to ship "${item.title}" from ${from}. ${how}\n${summary}\nNothing is pushed or merged yet. Tell the person in plain words what they get and where it goes, and ask. Any clear yes of theirs after this will do ("yes", "ship it", "merge it"): never ask for particular words. Then call board_coordinate again with exactly the same arguments.`,
       );
     const act = !merge
       ? "Push it where the person said."
@@ -2481,7 +2553,13 @@ ${this.related}`
     this.sess = await setSessionTask(
       this.store,
       this.boardId,
-      { ...s, pickupNote, autoLinked: undefined, heartbeatAt: this.now() },
+      {
+        ...s,
+        pickupNote,
+        autoLinked: undefined,
+        heartbeatAt: this.now(),
+        workFrom: await this.workFrom(t),
+      },
       t,
     );
     await this.rebuildContext();
@@ -2611,7 +2689,16 @@ ${this.related}`
     if (t.status !== "done") delete t.dropped;
     let evidence = "";
     if (!wasDone && t.status === "done") {
-      t.doneEvidence = doneEvidence(t, await this.reposFor(t), this.now());
+      t.doneEvidence = await doneRecord({
+        store: this.store,
+        git: this.git,
+        boardId: this.boardId,
+        task: t,
+        mine: await this.reposFor(t),
+        own: this.sess?.taskId === t.id,
+        at: this.now(),
+      });
+      leftStates.clear();
       evidence = evidenceLine(t.doneEvidence);
     } else if (wasDone && t.status !== "done") delete t.doneEvidence;
     const delegated =
@@ -2719,7 +2806,7 @@ ${this.related}`
     await this.saveTask(t);
     await this.rebuildContext();
     return reply(
-      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${linked}${proposed}${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}${!wasDone && t.status === "done" ? `${this.leftoversOf(t)}${await this.moveUpAtDone(t)}${this.knowledgeHint()}` : ""}`,
+      `Board updated for "${t.title}". Open items: ${t.items.filter((i) => !i.done).length}.${linked}${proposed}${delegated.length ? ` ${t.status === "done" ? "Ticked" : "Reopened"} the parent step it took over (${delegated.join(", ")}).` : ""}${evidence ? ` ${evidence}` : ""}${!wasDone && t.status === "done" ? `${await this.leftoversOf(t)}${await this.moveUpAtDone(t)}${this.knowledgeHint()}` : ""}`,
     );
   }
 
@@ -2780,12 +2867,20 @@ ${this.related}`
     await this.rebuildContext();
     const nx = nextStep(plan);
     return reply(
-      `Handoff ${step} saved.${nx ? ` Next step: ${nx.id} – ${nx.text}.` : " No unticked steps left."}${
+      `Handoff ${step} saved.${nx ? ` Next step: ${nx.id} – ${nx.text}.` : ` No unticked steps left.${await this.lastStepHint(t)}`}${
         living
           ? ` Living handoff rewritten: ${this.livingPath(t.id)}.${repos.length ? `\nRepo state recorded:\n${repos.map((r) => `- ${repoLine(r)}`).join("\n")}` : ""}`
           : " The living handoff was not rewritten and still describes the state before this step: pass handoff next time, or rewrite it now with board_checkpoint."
       }${this.knowledgeHint()}`,
     );
+  }
+
+  /** A task whose steps are all ticked still counts as open until someone marks it done. */
+  private async lastStepHint(t: Task): Promise<string> {
+    if (t.status === "done" || levelOf(t) < 3) return "";
+    const above = await this.store.ancestorsOf(this.boardId, t);
+    const commit = above.some((x) => x.coordinator) ? "commit it and " : "";
+    return ` If the task is complete, ${commit}mark it done with board_update {status: "done"}; if not, add what is left as a step.`;
   }
 
   /** At done, the item's own facts help no thread unless they move up to where work goes on. */
@@ -2806,11 +2901,11 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
   }
 
   /** Files a finished task touched outside every folder of the board: leftovers later work can't find. */
-  private leftoversOf(t: Task): string {
-    const s = this.sess;
-    // The thread's own checkout (a worktree) is the board's folder under another path.
-    const copy = s && !isInside(s.cwd, s.workspace) ? [s.cwd] : [];
-    const roots = [...(this.board?.roots ?? []).map((root) => root.path), ...copy];
+  private async leftoversOf(t: Task): Promise<string> {
+    // The checkouts of the task's threads (worktrees) are the board's folder under other paths.
+    const copies = (await checkoutsOf(this.store, this.git, this.boardId, t)).map(({ cwd }) => cwd);
+    const own = this.sess ? [this.sess.cwd] : [];
+    const roots = [...(this.board?.roots ?? []).map((root) => root.path), ...copies, ...own];
     const outside = (t.files ?? []).filter((file) => !roots.some((root) => isInside(file, root)));
     if (outside.length === 0) return "";
     return `\n${outside.length} file(s) it touched are outside the board's folders (${outside.slice(0, 3).join(", ")}${outside.length > 3 ? ", …" : ""}): offer to move them into the kit, or record where they are as Knowledge.`;
@@ -3199,6 +3294,20 @@ Its Knowledge (${own.map((d) => `${d.id} "${d.title}"`).join(", ")}) reaches no 
     return reply(
       `${replaces ? "Rewrote" : "Saved"} knowledge "${title}" on ${LEVEL_NAME[levelOf(owner)]} "${owner.title}" (${entry.id}); threads under it start with it.`,
     );
+  }
+
+  /** Where the thread begins on `t`: what it commits from here on is the task's work. */
+  private async workFrom(t: Task): Promise<Session["workFrom"]> {
+    if (this.sess?.workFrom?.taskId === t.id) return this.sess.workFrom;
+    if (levelOf(t) < 3 || !this.git.commit) return undefined;
+    const { commit } = this.git;
+    const heads = await Promise.all(
+      (await this.repoNamesHere(t)).map(async ({ repo }) => ({
+        repo,
+        head: (await commit(repo, "HEAD")) ?? "",
+      })),
+    );
+    return { taskId: t.id, heads: heads.filter(({ head }) => head) };
   }
 
   async linkTasks(a: Record<string, unknown>): Promise<BoardReply> {

@@ -10,6 +10,7 @@ import {
   subtreeOf,
 } from "./board.logic";
 import { currentRow, phaseRows } from "./boardPhase.logic";
+import { coordinatorNeeds } from "./boardThreadLinks.logic";
 
 /**
  * Project Board fork: the catch-up lists. What needs the person, what is moving and what got done,
@@ -24,6 +25,8 @@ export interface NeedRow {
   readonly kind:
     | "approval"
     | "question"
+    /** A coordinator's feature or module is ready and waits for the yes. */
+    | "ship"
     | "stopped"
     | "decision"
     | "closePhase"
@@ -82,6 +85,7 @@ const EARLIER_SHOWN = 3;
 const NEED_RANK = {
   approval: 0,
   question: 0,
+  ship: 0,
   decision: 1,
   goal: 1,
   stopped: 2,
@@ -115,6 +119,19 @@ function needsOf(
       at: chat.updatedAt,
     }));
   const open = tasks.filter((task) => task.status !== "done");
+  const asking = new Set(chats.map((row) => row.chat?.sessionId));
+  const coordinated = open.flatMap((task): NeedRow[] => {
+    const chat = task.chats.find(
+      (c) => c.sessionId === task.coordinator && !asking.has(c.sessionId),
+    );
+    const { inChat } = coordinatorNeeds(index, task);
+    if (chat === undefined || inChat === null || task.status !== "active") return [];
+    const kind = inChat === "ship" ? "ship" : "question";
+    const at = chat.updatedAt;
+    return [
+      { key: `coordinator:${task.id}`, kind, stops: true, title: task.title, task, chat, at },
+    ];
+  });
   const decisions = open.flatMap((task) => [
     ...task.decisions
       .filter((decision) => decision.status === "open" && holdsDone(decision))
@@ -174,7 +191,7 @@ function needsOf(
   );
   const rank = (row: NeedRow) =>
     NEED_RANK[row.kind] + (row.kind === "decision" && !row.stops ? 2 : 0);
-  return [...chats, ...decisions, ...phases, ...halted].toSorted(
+  return [...chats, ...coordinated, ...decisions, ...phases, ...halted].toSorted(
     (a, b) => rank(a) - rank(b) || (b.at ?? 0) - (a.at ?? 0),
   );
 }
@@ -396,7 +413,10 @@ export function standingOf(index: BoardIndex, task: BoardTask): Standing {
       return kind === "needs" || kind === "stopped";
     }) ||
     tree.some(
-      (t) => t.status !== "done" && t.decisions.some((d) => d.status === "open" && holdsDone(d)),
+      (t) =>
+        t.status !== "done" &&
+        (coordinatorNeeds(index, t).inChat !== null ||
+          t.decisions.some((d) => d.status === "open" && holdsDone(d))),
     );
   return {
     state:

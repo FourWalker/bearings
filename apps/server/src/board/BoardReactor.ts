@@ -57,7 +57,9 @@ export const make = Effect.gen(function* () {
   const mirrored = new Map<ThreadId, ReadonlySet<string>>();
   // run.updated repeats a status; each run starts and settles on the board once.
   const started = new Map<ThreadId, RunId>();
-  const settled = new Map<ThreadId, RunId>();
+  // The latest settled run's ordinal: a helper that ends late repeats an older run's status, and
+  // that run's answer must not replace the newest one.
+  const settled = new Map<ThreadId, number>();
 
   const chatOf = (threadId: ThreadId) => chats.forThread(threadId);
 
@@ -65,6 +67,14 @@ export const make = Effect.gen(function* () {
     engine
       .getThreadShell(threadId)
       .pipe(Effect.map((shell) => shell !== null && BoardChats.threadBusy(shell)));
+
+  /** Work the chat waited on ended with no run after it: that alone says the chat is done. */
+  const settleWait = Effect.fn("BoardReactor.settleWait")(function* (threadId: ThreadId) {
+    const chat = yield* chatOf(threadId);
+    if (chat.sess?.status !== "working") return;
+    const busy = yield* busyNow(threadId);
+    yield* Effect.promise(() => chat.setLive(busy));
+  });
 
   const boardIssuesOf = (links: ReadonlyArray<ThreadIssueLink> | undefined, boardId: string) =>
     (links ?? []).filter(
@@ -173,24 +183,27 @@ export const make = Effect.gen(function* () {
             yield* mirrorToThread(run.threadId, chat);
             return;
           }
-          if (SETTLED.has(run.status) && settled.get(run.threadId) !== run.id) {
-            settled.set(run.threadId, run.id);
-            const { messages } = yield* projections.getThreadRecords(run.threadId, ["messages"], {
-              messageRunIds: [run.id],
-              messageRoles: ["assistant"],
-            });
-            // Only a finished run's answer says what was done.
-            const answer =
-              run.status === "completed"
-                ? (messages.filter((message) => !message.streaming).at(-1)?.text ?? "")
-                : "";
-            const chat = yield* chatOf(run.threadId);
-            // A newer run may already be going, or this one waits on background work.
-            const busy = yield* busyNow(run.threadId);
-            yield* Effect.promise(() => chat.turnComplete(answer, busy));
-            // The agent may have linked or relinked the thread during the run.
-            yield* mirrorToThread(run.threadId, chat);
+          if (!SETTLED.has(run.status)) return;
+          if (run.ordinal <= (settled.get(run.threadId) ?? 0)) {
+            yield* settleWait(run.threadId);
+            return;
           }
+          settled.set(run.threadId, run.ordinal);
+          const { messages } = yield* projections.getThreadRecords(run.threadId, ["messages"], {
+            messageRunIds: [run.id],
+            messageRoles: ["assistant"],
+          });
+          // Only a finished run's answer says what was done.
+          const answer =
+            run.status === "completed"
+              ? (messages.filter((message) => !message.streaming).at(-1)?.text ?? "")
+              : "";
+          const chat = yield* chatOf(run.threadId);
+          // A newer run may already be going, or this one waits on background work.
+          const busy = yield* busyNow(run.threadId);
+          yield* Effect.promise(() => chat.turnComplete(answer, busy));
+          // The agent may have linked or relinked the thread during the run.
+          yield* mirrorToThread(run.threadId, chat);
           return;
         }
         case "runtime-request.updated": {
@@ -259,13 +272,9 @@ export const make = Effect.gen(function* () {
           }
           return;
         }
-        // Background work ending with no wake is the only sign that the chat is done.
         case "provider-thread.updated":
         case "run.background-work-cancelled": {
-          const chat = yield* chatOf(event.threadId);
-          if (chat.sess?.status !== "working") return;
-          const busy = yield* busyNow(event.threadId);
-          yield* Effect.promise(() => chat.setLive(busy));
+          yield* settleWait(event.threadId);
           return;
         }
         case "thread.issue-synced": {

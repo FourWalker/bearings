@@ -66,6 +66,8 @@ export interface BoardGit {
   readonly branchInfo?: (dir: string, branch: string) => Promise<BranchInfo | null | undefined>;
   /** The short commit `ref` names in the repo at `dir`, or null when it names none there. */
   readonly commit?: (dir: string, ref: string) => Promise<string | null>;
+  /** The files changed by the commits made on the branch at `dir` since `from`, merges left out. */
+  readonly committed?: (dir: string, from: string) => Promise<ReadonlyArray<string> | null>;
   /** Whether `commit` is in the history of `ref`; null when the repo at `dir` lacks either. */
   readonly contains?: (dir: string, commit: string, ref: string) => Promise<boolean | null>;
 }

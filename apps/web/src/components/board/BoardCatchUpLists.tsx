@@ -109,6 +109,8 @@ export function NeedsCard(
         return gt`Waiting for your approval`;
       case "question":
         return gt`Waiting for your answer`;
+      case "ship":
+        return gt`Ready to ship: say yes in its thread`;
       case "stopped":
         return gt`Stopped on an error`;
       case "decision":

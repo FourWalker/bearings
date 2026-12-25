@@ -7,6 +7,7 @@ import {
   coordinatedBy,
   coordinatedRows,
   coordinatorAbove,
+  coordinatorNeeds,
 } from "./boardThreadLinks.logic";
 
 const link = (key: string, url: string, linkedAt: string, tracker = "board") =>
@@ -44,6 +45,7 @@ it("lists a coordinator's tasks by what they need, each with the thread that doe
       decisions: [],
       links: [],
       goal: null,
+      steps: { done: 0, total: 0 },
       createdAt: 0,
       starredAt: null,
       coordinator: null,
@@ -61,6 +63,7 @@ it("lists a coordinator's tasks by what they need, each with the thread that doe
     task("mail", { chats: [chat("t-mail", "working")] }),
     task("ledger", { chats: [chat("t-ledger"), chat("t-new", "idle", 2)] }),
     task("limits", { decisions: [{ id: "D-1", status: "open", type: "mandatory" }] }),
+    task("codes", { chats: [chat("t-codes")], steps: { done: 2, total: 2 } }),
     task("export"),
     task("report", { links: [{ type: "blocked_by", to: "export" }] }),
     task("payouts", { parentId: null, level: 2 }),
@@ -76,11 +79,21 @@ it("lists a coordinator's tasks by what they need, each with the thread that doe
   ).toEqual([
     ["limits", "decide", null],
     ["mail", "working", "t-mail"],
+    ["codes", "built", "t-codes"],
     ["ledger", "idle", "t-new"],
     ["export", "open", null],
     ["report", "waiting", null],
     ["api", "done", "t-api"],
   ]);
+  const needs = (coordinating: BoardTask["coordinating"], on = item!) => {
+    const { inChat, decisions } = coordinatorNeeds(index, { ...on, coordinating });
+    return [inChat, ...decisions.map((open) => `${open.on.id} ${open.decision.id}`)];
+  };
+  expect(needs("working")).toEqual([null, "limits D-1"]);
+  expect(needs("ship")).toEqual(["ship", "limits D-1"]);
+  // Its question is the decision listed, unless there is none.
+  expect(needs("answer")).toEqual([null, "limits D-1"]);
+  expect(needs("answer", index.byId.get("payouts")!)).toEqual(["answer"]);
   expect(coordinatedBy(index, "t-mail")).toBeNull();
   expect(coordinatorAbove(index, index.byId.get("mail")!)?.threadId).toBe("lead");
   expect(coordinatorAbove(index, index.byId.get("payouts")!)).toBeNull();

@@ -15,6 +15,7 @@ import { BoardPinToggle } from "./BoardPinBar";
 import { type ReactNode, useState } from "react";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
+import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -72,6 +73,7 @@ import {
 } from "./BoardTaskEditors";
 import { BoardTaskTack } from "./BoardTaskTack";
 import { Card, Muted } from "./BoardCard";
+import { CoordinatorStanding } from "./CoordinatorStanding";
 import { BranchesTab } from "./BoardBranches";
 import { FlowCard, PhaseChip, PhaseSections, PhasesCard, WhereCard } from "./BoardPhases";
 import { isPhased } from "./boardPhase.logic";
@@ -579,8 +581,8 @@ function OverviewTab(props: BoardTaskViewProps & { readonly onTab: (tab: Tab) =>
         </Card>
       </div>
       <div className="grid min-w-0 gap-4">
-        <ContinueButton targets={props.continueTargets} onContinue={props.onContinue} />
         <CoordinatorCard {...props} />
+        <ContinueButton targets={props.continueTargets} onContinue={props.onContinue} />
         <Card title={gt`To do`}>
           {items.map(({ item, owner }) => (
             <ItemRow key={`${owner.id}:${item.id}`} item={item} taskId={owner.id}>
@@ -790,7 +792,7 @@ function ThreadsTab(
               ) : null}
               {more?.lastAnswer ? (
                 <p className="line-clamp-4 text-sm">
-                  <b>{gt`Answered:`}</b> {more.lastAnswer}
+                  <b>{gt`Answered:`}</b> {markdownPlainText(more.lastAnswer)}
                 </p>
               ) : null}
             </Card>
@@ -1676,6 +1678,7 @@ function SideColumn(
   const flags = flagsOf(index, task);
   return (
     <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
+      <CoordinatorCard {...props} />
       <Card title={gt`Last action`}>
         {last === null ? (
           <Muted>
@@ -1738,7 +1741,6 @@ function SideColumn(
       ) : null}
       <BugsCard {...props} />
       <ServicesCard {...props} />
-      <CoordinatorCard {...props} />
       <MergeCard {...props} />
       <BuildCard {...props} />
       {props.detail !== null && task.level < 3 ? (
@@ -1931,15 +1933,22 @@ function CoordinatorCard(props: BoardTaskViewProps) {
     return (
       <Card title={gt`Coordinator`}>
         {coordinators.map(({ chat, item }) => (
-          <MiniChat
-            key={chat.sessionId}
-            chat={chat}
-            attention={index.attention.get(chat.sessionId)}
-            owner={item}
-            here={task}
-            onOpenThread={props.onOpenThread}
-            onOpenTask={props.actions.onOpenTask}
-          />
+          <div key={chat.sessionId} className="grid gap-2">
+            <CoordinatorStanding
+              index={index}
+              item={item}
+              onDecide={(on) => props.actions.onOpenTask(on, "decisions")}
+              onAnswer={() => props.onOpenThread(chat)}
+            />
+            <MiniChat
+              chat={chat}
+              attention={index.attention.get(chat.sessionId)}
+              owner={item}
+              here={task}
+              onOpenThread={props.onOpenThread}
+              onOpenTask={props.actions.onOpenTask}
+            />
+          </div>
         ))}
         {canEdit && coordinators.some(({ item }) => item.id === task.id) ? (
           <div>

@@ -206,21 +206,27 @@ the detail; update the board task after it.
   the last fetch). `board_update mergeRequest` records the request's link on the module. Threads
   get one "Merging:" line; it says how, not when. The feature overview no longer hides ticked
   must-dos and to-dos. Model-facing text changed, no eval run. Not built: a per-repo target.
-- **Coordinator of a feature or module** (seen in the web app 2026-12-23, with a scripted agent that
-  called the real tools): one thread runs the item with the person, like its project manager
+- **Coordinator of a feature or module** (run start to pushed with real Sonnet and Opus models on a
+  test shop project, 2026-12-24): one thread runs the item with the person, like its project manager
   (`board_coordinate`, `coordinate.ts`, the Coordinator card). Its chat holds decisions, progress and
   what comes next, never the work: each agreed task goes to a `delegate_task` child, one at a time in
   the coordinator's own checkout, so its commits land on the integration branch without a merge.
   `board_link` to a task of the item is refused with the brief for that child. It leads with the
   open decisions, merges what other threads finished and ships it once; those merges and the final
-  check are the only commands it runs itself. The Board section of its thread details lists every
-  task with its thread, decisions and handoff, and a task's thread links its coordinator
+  check are the only commands it runs itself. The Board section of its thread details and the
+  Coordinator card lead with what waits for the person (decisions that hold work, a shipment or a question
+  waiting for an answer: `coordinating`), then list every task; a task's thread links its coordinator
   (`boardThreadLinks.logic.ts`); that list says "finished", never "merged", since
   only git knows and the board view doesn't read it. Only who coordinates is stored
   (`Task.coordinator`); where each task stands is read each time from done evidence, git and live
   threads, so work done without the coordinator is never out of step. Ship refuses while a task is
-  neither in and verified nor left out by name, or no check ran in that thread since its last
-  commit; the person's yes covers the commits shown, not later ones. It starts in a worktree of its
+  neither in and verified nor left out by name, no check ran in that thread since its last commit, or
+  the merge target has commits this branch lacks (as of the last fetch); the person's yes covers the
+  commits shown, not later ones. That yes is read by `agreesToShip`, in their own words ("ship it"),
+  and a question of theirs in between does not withdraw the shipment. The real runs showed that
+  threads tick every step and stop without marking the task done or committing: such a task is
+  listed as built, with what its checkout holds. A task another thread marks done records the
+  checkout it was done in, not the coordinator's. It starts in a worktree of its
   own. Other threads under the item read an "Integration:" line in place of "Merging:". Finished
   files are compared by their path in the repo (`filesIn` in `verify.ts`): before, work finished in
   one worktree always read as changed from another. Model-facing text changed, no eval run.
@@ -309,7 +315,10 @@ wasteful moves are measured in [TOKEN-BENCHMARK.md](TOKEN-BENCHMARK.md) (script:
   a note) leaves Tack at home; the concept's pointing hand and pen-drawn bubble are not drawn;
   `board_show` from any agent, not only Tack, sends Tack to the note in walk mode (the intent
   carries no thread id); no instant matcher for "open X", no model picker, no allowlist.
-- Coordinator: untried with a real model. A thread it messages does not wake it when it finishes
+- Coordinator: real runs cover one small JavaScript repo, Claude only, merged directly to main; not
+  several repos, merge requests or another provider. The target check is as fresh as the last fetch,
+  which the rules ask for before the final check. A check piped to `tail` records no result, since
+  the shell reports the pipe's code. A thread it messages does not wake it when it finishes
   (a delegated child does): the person tells it to go on, or it reads the status in its next turn.
 - Voice beyond the composer microphone. The native mobile app has no board at all. Other names cannot be listed or removed in the web board.
 
