@@ -490,11 +490,12 @@ export async function syncDelegatedSteps(
   by?: Pick<Session, "sessionId" | "workspaceLabel"> | null,
 ): Promise<string[]> {
   if (!task.parentId) return [];
-  const path = store.planPath(boardId, task.parentId);
-  const plan = await store.readText(path);
-  const updated = setDelegatedDone(plan, task.id, task.status === "done");
+  // In one step: subtasks finishing together each tick their own step of the one plan.
+  const { before: plan, after: updated } = await store.updateText(
+    store.planPath(boardId, task.parentId),
+    (text) => setDelegatedDone(text, task.id, task.status === "done"),
+  );
   if (updated === plan) return [];
-  await store.io.write(path, updated);
   const parent = await store.loadTask(boardId, task.parentId);
   if (parent) {
     if (by) markWorked(parent, by, plan, updated, store.clock.now());
@@ -600,10 +601,10 @@ export async function createTask(
   await store.saveTask(boardId, task);
   if (input.plan) await store.io.write(store.planPath(boardId, task.id), input.plan);
   if (parent && input.fromStep) {
-    const path = store.planPath(boardId, parent.id);
-    const plan = await store.readText(path);
-    const marked = markStepDelegated(plan, input.fromStep, task.id);
-    if (marked !== plan) await store.io.write(path, marked);
+    const { fromStep } = input;
+    await store.updateText(store.planPath(boardId, parent.id), (plan) =>
+      markStepDelegated(plan, fromStep, task.id),
+    );
   }
   return task;
 }
@@ -1313,18 +1314,20 @@ export async function editTask(
     case "savePlan": {
       const path = store.planPath(boardId, task.id);
       stampTicks(task, await store.readText(path), edit.markdown, now);
-      await store.io.write(path, edit.markdown.trimEnd() + "\n");
+      await store.writeText(path, edit.markdown.trimEnd() + "\n");
       stampProgress(task, edit.markdown, now);
       await store.saveTask(boardId, task);
       return { message: "Plan saved." };
     }
     case "toggleStep": {
-      const path = store.planPath(boardId, task.id);
-      const plan = await store.readText(path);
-      const done = stepDone(plan, edit.step);
-      if (done === null) throw new BoardEditError(`No step "${edit.step}" in the plan.`);
-      const next = setStepDone(plan, edit.step, !done);
-      await store.io.write(path, next);
+      const { before: plan, after: next } = await store.updateText(
+        store.planPath(boardId, task.id),
+        (text) => {
+          const done = stepDone(text, edit.step);
+          if (done === null) throw new BoardEditError(`No step "${edit.step}" in the plan.`);
+          return setStepDone(text, edit.step, !done);
+        },
+      );
       stampTicks(task, plan, next, now);
       stampProgress(task, next, now);
       await store.saveTask(boardId, task);
@@ -1858,8 +1861,8 @@ export async function setSlot(
     else delete task.inSlots;
     if (lands) task.landedIn = version;
     if (unlands) delete task.landedIn;
-    // Not saveTask: a new build is not work on the task, and must not reorder the board.
-    await store.writeJson(`${store.taskDir(boardId, task.id)}/task.json`, task);
+    // Untouched: a new build is not work on the task, and must not reorder the board.
+    await store.saveTask(boardId, task, false);
   }
   if (!version) return { message: `Slot "${slot.name}" is empty.` };
   return {

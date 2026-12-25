@@ -3661,7 +3661,7 @@ const layerWsRpc = (
           // Project Board fork.
           [WS_METHODS.boardList]: () => boards.list,
           [WS_METHODS.boardUnassigned]: () => boards.unassigned,
-          [WS_METHODS.boardView]: (input) => boards.view(input),
+          [WS_METHODS.boardView]: (input) => boards.viewSince(input),
           [WS_METHODS.boardTaskDetail]: (input) => boards.taskDetail(input),
           [WS_METHODS.boardBranchStatus]: (input) =>
             boards.branchStatus(

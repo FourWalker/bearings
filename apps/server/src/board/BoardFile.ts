@@ -138,7 +138,8 @@ export async function openBoardFile(store: BoardStore, contents: string) {
     await NodeFSP.mkdir(NodePath.join(store.home, "projects"), { recursive: true });
     await NodeFSP.rename(stagedBoard, destination);
     installed = true;
-    await store.saveRegistry({ ...registry, boards: [...registry.boards, board] });
+    registry.boards.push(board);
+    await store.saveRegistry(registry);
     return id;
   } catch (error) {
     if (installed) await NodeFSP.rm(destination, { recursive: true, force: true });

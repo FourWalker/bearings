@@ -93,125 +93,128 @@ const pinsOf = (raw: string): DevNotePin[] => {
 
 const summaryOf = ({ body: _body, ...summary }: DevNote): DevNoteSummary => summary;
 
-export const make = Effect.fn("DevNotes.make")(function* (home: string, io: BoardIO) {
-  const root = `${home}/notebook`;
-  const notesDir = `${root}/notes`;
-  const pinsPath = `${root}/pins.json`;
-  const notePath = (id: string) => `${notesDir}/${id}.json`;
-  // Saves and pins read, change and write whole files; one at a time keeps every change.
-  const writing = yield* Semaphore.make(1);
+// Saves and pins read, change and write whole files; one at a time keeps every change. Shared by
+// every service in the process, as each connected window has its own.
+const writing = Semaphore.makeUnsafe(1);
 
-  const tryIO = <A>(run: () => Promise<A>) => Effect.tryPromise({ try: run, catch: failed });
+export const make = (home: string, io: BoardIO) =>
+  Effect.sync(() => {
+    const root = `${home}/notebook`;
+    const notesDir = `${root}/notes`;
+    const pinsPath = `${root}/pins.json`;
+    const notePath = (id: string) => `${notesDir}/${id}.json`;
 
-  const readNote = (id: string) =>
-    ID.test(id)
-      ? tryIO(async () =>
-          (await io.exists(notePath(id))) ? noteOf(await io.read(notePath(id))) : null,
-        )
-      : Effect.succeed(null);
+    const tryIO = <A>(run: () => Promise<A>) => Effect.tryPromise({ try: run, catch: failed });
 
-  const readPins = tryIO(async () =>
-    (await io.exists(pinsPath)) ? pinsOf(await io.read(pinsPath)) : [],
-  );
-  const writePins = (pins: ReadonlyArray<DevNotePin>) =>
-    tryIO(() => io.write(pinsPath, `${JSON.stringify(pins, null, 2)}\n`));
-  const writeNote = (note: DevNote) =>
-    tryIO(() => io.write(notePath(note.id), `${JSON.stringify(note, null, 2)}\n`));
+    const readNote = (id: string) =>
+      ID.test(id)
+        ? tryIO(async () =>
+            (await io.exists(notePath(id))) ? noteOf(await io.read(notePath(id))) : null,
+          )
+        : Effect.succeed(null);
 
-  const list = Effect.fn("DevNotes.list")(function* () {
-    const notes = yield* tryIO(async () => {
-      if (!(await io.exists(notesDir))) return [];
-      const entries = await io.list(notesDir);
-      const read = await Promise.all(
-        entries
-          .filter((entry) => entry.kind === "file" && entry.name.endsWith(".json"))
-          .map(async (entry) => noteOf(await io.read(`${notesDir}/${entry.name}`))),
-      );
-      return read.filter((note) => note !== null);
+    const readPins = tryIO(async () =>
+      (await io.exists(pinsPath)) ? pinsOf(await io.read(pinsPath)) : [],
+    );
+    const writePins = (pins: ReadonlyArray<DevNotePin>) =>
+      tryIO(() => io.write(pinsPath, `${JSON.stringify(pins, null, 2)}\n`));
+    const writeNote = (note: DevNote) =>
+      tryIO(() => io.write(notePath(note.id), `${JSON.stringify(note, null, 2)}\n`));
+
+    const list = Effect.fn("DevNotes.list")(function* () {
+      const notes = yield* tryIO(async () => {
+        if (!(await io.exists(notesDir))) return [];
+        const entries = await io.list(notesDir);
+        const read = await Promise.all(
+          entries
+            .filter((entry) => entry.kind === "file" && entry.name.endsWith(".json"))
+            .map(async (entry) => noteOf(await io.read(`${notesDir}/${entry.name}`))),
+        );
+        return read.filter((note) => note !== null);
+      });
+      const ids = new Set(notes.map((note) => note.id));
+      const pins = (yield* readPins).filter((pin) => ids.has(pin.noteId));
+      return {
+        notes: notes.toSorted((a, b) => b.updatedAt - a.updatedAt).map(summaryOf),
+        pins,
+      } satisfies DevNotesList;
     });
-    const ids = new Set(notes.map((note) => note.id));
-    const pins = (yield* readPins).filter((pin) => ids.has(pin.noteId));
-    return {
-      notes: notes.toSorted((a, b) => b.updatedAt - a.updatedAt).map(summaryOf),
-      pins,
-    } satisfies DevNotesList;
-  });
 
-  const read = Effect.fn("DevNotes.read")(function* (input: DevNoteInput) {
-    const note = yield* readNote(input.id);
-    if (note === null) return yield* notFound();
-    return note;
-  });
+    const read = Effect.fn("DevNotes.read")(function* (input: DevNoteInput) {
+      const note = yield* readNote(input.id);
+      if (note === null) return yield* notFound();
+      return note;
+    });
 
-  const create = Effect.fn("DevNotes.create")(function* (input: DevNoteCreateInput) {
-    const now = yield* Clock.currentTimeMillis;
-    const salt = (yield* Random.nextIntBetween(0, 36 ** 4)).toString(36);
-    const note: DevNote = {
-      id: `note-${now.toString(36)}${salt}`,
-      title: "",
-      body: "",
-      link: input.link,
-      createdAt: now,
-      updatedAt: now,
-    };
-    yield* writing.withPermits(1)(writeNote(note));
-    return note;
-  });
+    const create = Effect.fn("DevNotes.create")(function* (input: DevNoteCreateInput) {
+      const now = yield* Clock.currentTimeMillis;
+      const salt = (yield* Random.nextIntBetween(0, 36 ** 4)).toString(36);
+      const note: DevNote = {
+        id: `note-${now.toString(36)}${salt}`,
+        title: "",
+        body: "",
+        link: input.link,
+        createdAt: now,
+        updatedAt: now,
+      };
+      yield* writing.withPermits(1)(writeNote(note));
+      return note;
+    });
 
-  const save = Effect.fn("DevNotes.save")(function* (input: DevNoteSaveInput) {
-    return yield* writing.withPermits(1)(
-      Effect.gen(function* () {
-        const previous = yield* readNote(input.id);
-        if (previous === null) return yield* notFound();
-        const note: DevNote = {
-          ...previous,
-          title: input.title.trim(),
-          body: input.body,
-          link: input.link,
-          updatedAt: yield* Clock.currentTimeMillis,
-        };
-        yield* writeNote(note);
-        return summaryOf(note);
-      }),
-    );
-  });
+    const save = Effect.fn("DevNotes.save")(function* (input: DevNoteSaveInput) {
+      return yield* writing.withPermits(1)(
+        Effect.gen(function* () {
+          const previous = yield* readNote(input.id);
+          if (previous === null) return yield* notFound();
+          const note: DevNote = {
+            ...previous,
+            title: input.title.trim(),
+            body: input.body,
+            link: input.link,
+            updatedAt: yield* Clock.currentTimeMillis,
+          };
+          yield* writeNote(note);
+          return summaryOf(note);
+        }),
+      );
+    });
 
-  const remove = Effect.fn("DevNotes.remove")(function* (input: DevNoteInput) {
-    yield* writing.withPermits(1)(
-      Effect.gen(function* () {
-        if ((yield* readNote(input.id)) === null) return yield* notFound();
-        const pins = yield* readPins;
-        const kept = pins.filter((pin) => pin.noteId !== input.id);
-        if (kept.length !== pins.length) yield* writePins(kept);
-        yield* tryIO(async () => {
-          await io.remove?.(notePath(input.id));
-        });
-      }),
-    );
-  });
+    const remove = Effect.fn("DevNotes.remove")(function* (input: DevNoteInput) {
+      yield* writing.withPermits(1)(
+        Effect.gen(function* () {
+          if ((yield* readNote(input.id)) === null) return yield* notFound();
+          const pins = yield* readPins;
+          const kept = pins.filter((pin) => pin.noteId !== input.id);
+          if (kept.length !== pins.length) yield* writePins(kept);
+          yield* tryIO(async () => {
+            await io.remove?.(notePath(input.id));
+          });
+        }),
+      );
+    });
 
-  const pin = Effect.fn("DevNotes.pin")(function* (input: DevNotePinInput) {
-    yield* writing.withPermits(1)(
-      Effect.gen(function* () {
-        if (input.noteId !== null && (yield* readNote(input.noteId)) === null)
-          return yield* notFound();
-        const pins = (yield* readPins).filter(
-          (pin) => pin.boardId !== input.boardId || pin.featureId !== input.featureId,
-        );
-        yield* writePins(
-          input.noteId === null
-            ? pins
-            : [
-                ...pins,
-                { boardId: input.boardId, featureId: input.featureId, noteId: input.noteId },
-              ],
-        );
-      }),
-    );
-  });
+    const pin = Effect.fn("DevNotes.pin")(function* (input: DevNotePinInput) {
+      yield* writing.withPermits(1)(
+        Effect.gen(function* () {
+          if (input.noteId !== null && (yield* readNote(input.noteId)) === null)
+            return yield* notFound();
+          const pins = (yield* readPins).filter(
+            (pin) => pin.boardId !== input.boardId || pin.featureId !== input.featureId,
+          );
+          yield* writePins(
+            input.noteId === null
+              ? pins
+              : [
+                  ...pins,
+                  { boardId: input.boardId, featureId: input.featureId, noteId: input.noteId },
+                ],
+          );
+        }),
+      );
+    });
 
-  return DevNotes.of({ list, read, create, save, remove, pin });
-});
+    return DevNotes.of({ list, read, create, save, remove, pin });
+  });
 
 export const layer = Layer.effect(
   DevNotes,

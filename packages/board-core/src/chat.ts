@@ -399,7 +399,8 @@ export class BoardChat {
   get boardModeOn(): boolean {
     return !!this.board?.boardMode && !!this.sess?.taskId && !this.sess.boardModeOff;
   }
-  async save(patch: Partial<Session>): Promise<void> {
+  /** `active: false` is a sign of life only: the chat's last activity stays when it was. */
+  async save(patch: Partial<Session>, active = true): Promise<void> {
     if (!this.sess || this.ignored) return;
     if (
       this.reported &&
@@ -411,7 +412,13 @@ export class BoardChat {
       if (saved)
         this.sess = { ...this.sess, taskId: saved.taskId, linkDeclined: saved.linkDeclined };
     }
-    this.sess = { ...this.sess, ...patch, updatedAt: this.now(), heartbeatAt: this.now() };
+    const now = this.now();
+    this.sess = {
+      ...this.sess,
+      ...patch,
+      ...(active ? { updatedAt: now } : {}),
+      heartbeatAt: now,
+    };
     if (this.reported) await this.store.writeSession(this.board?.id ?? null, this.sess);
   }
 
@@ -751,7 +758,7 @@ export class BoardChat {
 
   /** Heartbeat: hosts that can't see a chat's liveness call this every ~30 seconds. */
   async heartbeat(): Promise<void> {
-    if (this.sess && this.sess.status !== "ended") await this.save({});
+    if (this.sess && this.sess.status !== "ended") await this.save({}, false);
   }
   /** The service whose folder pattern the path contains (the longest pattern wins). */
   serviceOfPath(file: string): Service | null {
@@ -1757,14 +1764,16 @@ ${this.related}`
       const inHand = byId.get(id);
       const held = inHand ? this.heldFromDone(inHand, all) : null;
       if (held) return reply(`${held} Leave it open and take the next task. ${nextLine(all)}`);
-      const plan = await this.readPlan(id);
       // A step named in `open` stays unticked: a question left for the person is not finished work.
       const leaveOpen = new Set(Array.isArray(a.open) ? a.open.map(String) : []);
-      const ticked = planPhases(plan)
-        .flatMap((phase) => phase.steps)
-        .filter((step) => !step.done && !leaveOpen.has(step.id))
-        .reduce((text, step) => setStepDone(text, step.id, true), plan);
-      if (ticked !== plan) await this.store.io.write(this.store.planPath(this.boardId, id), ticked);
+      const { before: plan, after: ticked } = await this.store.updateText(
+        this.store.planPath(this.boardId, id),
+        (text) =>
+          planPhases(text)
+            .flatMap((phase) => phase.steps)
+            .filter((step) => !step.done && !leaveOpen.has(step.id))
+            .reduce((next, step) => setStepDone(next, step.id, true), text),
+      );
       const note = str(a.note, "Finished in the Goal.");
       const finished = await this.updateTask({ taskId: id, status: "done", lastAction: note });
       const saved = await this.store.loadTask(this.boardId, id);
@@ -1883,17 +1892,18 @@ ${this.related}`
           parents.add(up);
       if (!id || !(inGoal(id) || parents.has(id)))
         return reply(`${id || "That task"} is not in this Goal, nor a parent of one of its tasks.`);
-      const plan = await this.readPlan(id);
-      const steps = planPhases(plan).flatMap((phase) => phase.steps);
+      const steps = planPhases(await this.readPlan(id)).flatMap((phase) => phase.steps);
       if (!steps.some((step) => step.id === stepId))
         return reply(
           `No step "${stepId}" in the plan of ${id}. Its steps: ${steps.map((step) => step.id).join(", ") || "none"}.`,
         );
       const done = a.done !== false;
-      const next = setStepDone(plan, stepId, done);
+      const { before: plan, after: next } = await this.store.updateText(
+        this.store.planPath(this.boardId, id),
+        (text) => setStepDone(text, stepId, done),
+      );
       const stepped = next === plan ? null : await this.store.loadTask(this.boardId, id);
       if (stepped) {
-        await this.store.io.write(this.store.planPath(this.boardId, id), next);
         this.worked(stepped, plan, next);
         stampProgress(stepped, next, this.now());
         await this.saveTask(stepped);
@@ -2719,7 +2729,7 @@ ${this.related}`
     const md = str(a.markdown);
     if (!md.trim()) return reply("markdown is empty: nothing saved.");
     this.worked(t, await this.readPlan(t.id), md);
-    await this.store.io.write(this.store.planPath(this.boardId, t.id), md);
+    await this.store.writeText(this.store.planPath(this.boardId, t.id), md);
     stampProgress(t, md, this.now());
     await this.saveTask(t);
     await this.rebuildContext();
@@ -2756,13 +2766,11 @@ ${this.related}`
       header + str(a.markdown),
     );
     const repos = living ? await this.writeLiving(t, living, t3Checkpoint, t3RunId) : [];
-    let plan = await this.readPlan(t.id);
-    if (plan && a.markStepDone !== false) {
-      const before = plan;
-      plan = tickStep(plan, step);
-      this.worked(t, before, plan);
-      await this.store.io.write(this.store.planPath(this.boardId, t.id), plan);
-    }
+    const { before, after: plan } = await this.store.updateText(
+      this.store.planPath(this.boardId, t.id),
+      (text) => (text && a.markStepDone !== false ? tickStep(text, step) : text),
+    );
+    if (plan !== before) this.worked(t, before, plan);
     t.lastAction = this.lastAction(
       str(a.lastAction ?? `Finished ${step}: ${firstPara(str(a.markdown))}`),
     );

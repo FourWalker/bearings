@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- A synchronous content hash of a board view.
 /**
  * Reads the Project Board for clients: its boards, and one board's tasks and chats. A T3 thread's
  * status and title come from this server's own thread, not from the board's heartbeat, so a thread
@@ -27,6 +28,7 @@ import {
   type BoardDashboard,
   type BoardDashboardInput,
   type BoardView,
+  type BoardViewReadInput,
   type GitManagerServiceError,
   type VcsStatusResult,
   type OrchestrationV2ThreadShell,
@@ -63,6 +65,7 @@ import {
   readUnassignedChats,
 } from "@t3tools/board-core";
 import { defaultBoardHome, nodeGit, nodeIO } from "@t3tools/board-core/node";
+import * as NodeCrypto from "node:crypto";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -85,6 +88,10 @@ export class BoardService extends Context.Service<
     readonly view: (input: {
       readonly boardId: string;
     }) => Effect.Effect<BoardView, BoardReadError>;
+    /** The view, or null while it is still the revision the client says it knows. */
+    readonly viewSince: (
+      input: BoardViewReadInput,
+    ) => Effect.Effect<BoardView | null, BoardReadError>;
     readonly taskDetail: (
       input: BoardTaskDetailInput,
     ) => Effect.Effect<BoardTaskDetail, BoardReadError>;
@@ -131,6 +138,9 @@ export class BoardService extends Context.Service<
     readonly linkThread: (input: BoardLinkThreadInput) => Effect.Effect<void, BoardLinkError>;
   }
 >()("t3/board/BoardService") {}
+
+const revisionOf = (view: BoardView): string =>
+  NodeCrypto.createHash("sha1").update(JSON.stringify(view)).digest("hex");
 
 const failed = (cause: unknown) =>
   new BoardReadError({ reason: "failed", detail: `The board could not be read: ${String(cause)}` });
@@ -291,7 +301,7 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
     }));
     const withChats = (goals: typeof raw.goals) =>
       goals.map((goal) => ({ ...goal, chats: resolve(goal.chats) }));
-    return {
+    const shown = {
       ...raw,
       workspaces,
       tasks,
@@ -300,6 +310,12 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
       finishedGoals: withChats(raw.finishedGoals),
       ...(hasArchivedThreads ? { hasArchivedThreads } : {}),
     } satisfies BoardView;
+    return { ...shown, revision: revisionOf(shown) } satisfies BoardView;
+  });
+
+  const viewSince = Effect.fn("BoardService.viewSince")(function* (input: BoardViewReadInput) {
+    const current = yield* view(input);
+    return input.known === current.revision ? null : current;
   });
 
   const taskDetail = Effect.fn("BoardService.taskDetail")(function* (input: BoardTaskDetailInput) {
@@ -728,6 +744,7 @@ export const make = Effect.fn("BoardService.make")(function* (store: BoardStore,
     list,
     unassigned,
     view,
+    viewSince,
     taskDetail,
     branchStatus,
     dashboard,

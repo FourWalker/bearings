@@ -225,6 +225,7 @@ import {
   BoardDashboardInput,
   BoardView,
   BoardViewInput,
+  BoardViewReadInput,
 } from "./board.ts";
 import { BoardBriefing, BoardBriefingInput, BoardBriefingReadInput } from "./boardBriefing.ts";
 import {
@@ -1782,8 +1783,8 @@ const WsBoardUnassignedRpc = Rpc.make(WS_METHODS.boardUnassigned, {
 
 /** Project Board fork: one board's tasks and the chats on them. */
 const WsBoardViewRpc = Rpc.make(WS_METHODS.boardView, {
-  payload: BoardViewInput,
-  success: BoardView,
+  payload: BoardViewReadInput,
+  success: Schema.NullOr(BoardView),
   error: BoardRpcError,
 });
 

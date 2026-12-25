@@ -1,4 +1,4 @@
-import { EnvironmentId, WS_METHODS, type BoardDashboard } from "@t3tools/contracts";
+import { EnvironmentId, WS_METHODS, type BoardDashboard, type BoardView } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -96,5 +96,33 @@ it.effect("an open Dashboard shows a blocker that cleared without being reopened
     expect((yield* AtomRegistry.getResult(registry, dashboard)).attention).toMatchObject([
       { kind: "blockerCleared", taskId: "retry-check" },
     ]);
+  }),
+);
+
+it.effect("an open board keeps what it shows while the server has nothing newer", () =>
+  Effect.gen(function* () {
+    let revision = "r1";
+    const asked: Array<string | undefined> = [];
+    const client = {
+      [WS_METHODS.boardView]: ({ known }: { readonly known?: string }) =>
+        Effect.sync(() => {
+          asked.push(known);
+          return known === revision ? null : ({ revision, tasks: [] } as unknown as BoardView);
+        }),
+    } as unknown as WsRpcProtocolClient;
+    vi.useFakeTimers();
+    yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+    const { atoms, registry } = yield* makeBoardRuntime(client);
+    const view = atoms.view({ environmentId: TARGET.environmentId, input: { boardId: "pay" } });
+    const unmount = registry.mount(view);
+    yield* Effect.addFinalizer(() => Effect.sync(unmount));
+    const first = yield* AtomRegistry.getResult(registry, view);
+
+    yield* Effect.promise(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(yield* AtomRegistry.getResult(registry, view)).toBe(first);
+    revision = "r2";
+    yield* Effect.promise(() => vi.advanceTimersByTimeAsync(10_000));
+    expect((yield* AtomRegistry.getResult(registry, view)).revision).toBe("r2");
+    expect(asked).toEqual([undefined, "r1", "r1"]);
   }),
 );

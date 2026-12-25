@@ -1137,7 +1137,7 @@ describe("BoardChat", () => {
     expect((await chat.createTask({ title: "Client certs", parentId: "catalog" })).text).toMatch(
       /^Created Level 3/,
     );
-    await store.saveTask("nefx", report);
+    await store.saveTask("nefx", { ...report });
 
     // Keywords weigh like the title, but a thread's first prompt never links on them.
     const keyword = { keyword: "mTLS", taskId: "catalog" };

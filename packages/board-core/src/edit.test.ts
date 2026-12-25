@@ -86,6 +86,55 @@ describe("editTask", () => {
     expect((await task("retries")).status).toBe("done");
   });
 
+  it("keeps what others saved while a thread finishes a task", async () => {
+    await createTask(
+      store,
+      "nefx",
+      { title: "Billing", plan: "## Phase A\n- [ ] S1: Api\n- [ ] S2: Emails\n" },
+      actor,
+    );
+    const parentId = "billing";
+    await createTask(store, "nefx", { title: "Api", parentId, fromStep: "S1" }, actor);
+    await createTask(store, "nefx", { title: "Emails", parentId, fromStep: "S2" }, actor);
+    const filed = await addDecision(store, "nefx", await task("api"), { title: "Bank?" }, actor);
+    const decisionId = filed.decision.id;
+    await edit("api", { op: "addItem", kind: "todo", text: "Drop me" });
+    const itemId = (await task("api")).items[0]!.id;
+
+    // The thread holds the task it read while git answers; the person works on it meanwhile.
+    const held = await task("api");
+    await edit("api", { op: "setDecision", decisionId, action: "decide", verdict: "BDO" });
+    await edit("api", { op: "deleteItem", itemId });
+    await edit("api", { op: "addItem", kind: "todo", text: "Call them" });
+    held.status = "done";
+    held.files = ["/w/api.ts"];
+    await store.saveTask("nefx", held);
+    expect(await task("api")).toMatchObject({
+      status: "done",
+      files: ["/w/api.ts"],
+      decisions: [{ status: "decided", verdict: "BDO" }],
+      items: [{ text: "Call them" }],
+    });
+    // What it holds is up to date too, so a second save of it takes nothing back.
+    expect(held.items).toHaveLength(1);
+
+    // Subtasks finished at once, each through its own store, tick their own steps of one plan.
+    const window = new BoardStore(store.home, nodeIO);
+    await edit("api", { op: "update", status: "active" });
+    await Promise.all([
+      edit("api", { op: "update", status: "done" }),
+      edit("api", { op: "star", on: true }),
+      editTask(window, "nefx", "emails", { op: "update", status: "done" }, actor),
+      editBoard(window, "nefx", { op: "rename", name: "Payments" }),
+      editBoard(store, "nefx", { op: "saveRules", rules: "Small commits" }),
+    ]);
+    expect(await plan("billing")).not.toContain("[ ]");
+    expect(await task("api")).toMatchObject({ status: "done", starredAt: expect.any(Number) });
+    expect((await store.loadRegistry()).boards).toMatchObject([
+      { name: "Payments", rules: "Small commits" },
+    ]);
+  });
+
   it("allocates distinct board-wide numbers for concurrent recommendations, including one owner", async () => {
     const billing = await createTask(store, "nefx", { title: "Billing" }, actor);
     const refunds = await createTask(
