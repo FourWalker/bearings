@@ -6,6 +6,7 @@
 import {
   BoardEditError,
   BoardStore,
+  type CodeCheckRow,
   createBoard,
   createTask,
   editTask,
@@ -14,13 +15,17 @@ import {
   findOnBoard,
   levelOf,
   LEVEL_NAME,
+  NO_READER,
   nextStep,
   planProgress,
   readBoardSummaries,
+  readCodeCheck,
+  runCodeCheck,
+  settleCodeFinding,
   setSlot,
   slotLines,
 } from "@t3tools/board-core";
-import { defaultBoardHome, nodeGit, nodeIO } from "@t3tools/board-core/node";
+import { defaultBoardHome, nodeCodeGit, nodeGit, nodeIO } from "@t3tools/board-core/node";
 import { boardTaskUrl } from "@t3tools/issue-tracker-board/shared/boardIssue";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
@@ -436,9 +441,78 @@ const boardSlotsCommand = Command.make("slots", { board: boardFlag }).pipe(
   ),
 );
 
+const VERDICT_TEXT: Record<CodeCheckRow["verdict"], string> = {
+  done: "Done in the code",
+  partly: "Partly done",
+  dropped: "No longer needed",
+  reopened: "Taken back out",
+  untracked: "Not on the board",
+};
+
+const findingLines = (finding: CodeCheckRow) =>
+  [
+    `${VERDICT_TEXT[finding.verdict]} (${finding.settled ? (finding.settled.action === "accept" ? "accepted" : "dismissed") : finding.sure}): ${finding.title}`,
+    `  ${finding.why}`,
+    ...finding.commits.slice(0, 3).map((commit) => `  ${commit.sha.slice(0, 9)} ${commit.subject}`),
+    `  id: ${finding.id}`,
+  ].join("\n");
+
+const boardPushedCommand = Command.make("pushed", {
+  board: boardFlag,
+  accept: Flag.String("accept").pipe(
+    Flag.withDescription("Change the board as this finding says. Takes the finding's id."),
+    Flag.optional,
+  ),
+  dismiss: Flag.String("dismiss").pipe(
+    Flag.withDescription("Leave the board as it is; the finding returns only with new commits."),
+    Flag.optional,
+  ),
+  undo: Flag.String("undo").pipe(
+    Flag.withDescription("Take back an earlier accept or dismiss."),
+    Flag.optional,
+  ),
+}).pipe(
+  Command.withDescription(
+    "Check the board against the pushed code: tasks that look done, dropped or reverted, and work no task covers.",
+  ),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const { store, boardId } = yield* openBoard(flags.board);
+      const answers = (["accept", "dismiss", "undo"] as const).flatMap((action) =>
+        Option.match(flags[action], { onNone: () => [], onSome: (id) => [{ action, id }] }),
+      );
+      for (const { action, id } of answers) {
+        const { message } = yield* write(() =>
+          settleCodeFinding(store, boardId, id, action, CLI_ACTOR),
+        );
+        yield* Console.log(message);
+      }
+      if (answers.length > 0) return;
+      yield* write(() =>
+        runCodeCheck(store, boardId, { git: nodeGit, code: nodeCodeGit, reader: NO_READER }),
+      );
+      const { findings, repos, more } = yield* read(() => readCodeCheck(store, boardId));
+      const stale = repos.filter((repo) => repo.fetchedAt === null).map((repo) => repo.name);
+      yield* Console.log(
+        [
+          repos.length === 0
+            ? "No repository of this board is on this machine."
+            : findings.length === 0
+              ? "The board matches the pushed code."
+              : findings.map(findingLines).join("\n\n"),
+          more > 0 && `${more} more not on the board.`,
+          stale.length > 0 && `Could not reach the remote of ${stale.join(", ")}.`,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      );
+    }).pipe(reportBoardErrors),
+  ),
+);
+
 export const boardCommand = Command.make("board").pipe(
   Command.withDescription(
-    "The Project Board: list or create boards, add, find, show and update tasks, and record builds.",
+    "The Project Board: list or create boards, add, find, show and update tasks, check them against the pushed code, and record builds.",
   ),
   Command.withSubcommands([
     boardListCommand,
@@ -450,5 +524,6 @@ export const boardCommand = Command.make("board").pipe(
     boardLinkCommand,
     boardSlotCommand,
     boardSlotsCommand,
+    boardPushedCommand,
   ]),
 );
