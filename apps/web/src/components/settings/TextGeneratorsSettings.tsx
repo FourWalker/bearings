@@ -270,7 +270,7 @@ const TASKS = [
     label: msg("Commit messages, pull requests, and branch names"),
   },
   { key: "speechPostProcessingModelSelection", label: msg("Voice transcript cleanup") },
-  { key: "boardBriefingModelSelection", label: msg("Tack's daily board briefing") },
+  { key: "boardBriefingModelSelection", label: msg("Board catch-up summary") },
 ] as const;
 
 /**

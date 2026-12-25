@@ -72,6 +72,8 @@ export interface BoardViewDecision {
   readonly type: DecisionType;
   readonly level: Level;
   readonly raisedFrom: { readonly id: string; readonly title: string } | null;
+  /** When it was asked. */
+  readonly at: number;
   /** The recommendation's R#, when the decision is one. */
   readonly r: string | null;
   readonly recommendation?:
@@ -136,6 +138,10 @@ export interface BoardViewTask {
   readonly evidence: string | null;
   /** What the Goal's thread reported when it finished the task, in full. */
   readonly doneNote: string | null;
+  /** What went wrong with a finished task's proof; left out while nothing did. */
+  readonly problem?: "check" | "review" | undefined;
+  /** Why it was closed as not needed; left out on a task that was built. */
+  readonly dropped?: string | undefined;
   /** The merge mode the task works under; `from` names the feature or module that set it. */
   readonly merge:
     | (MergeMode & { readonly from: { readonly id: string; readonly title: string } | null })
@@ -404,6 +410,7 @@ export async function readBoardView(
           type: decisionType(d),
           level: d.level || (t.level === 2 || t.level === 3 ? t.level : 1),
           raisedFrom: d.raisedFrom ?? null,
+          at: d.at,
           r: d.rec?.r ?? null,
           ...(d.rec
             ? {
@@ -427,6 +434,8 @@ export async function readBoardView(
         goal: goals.get(t.id) ?? null,
         evidence: t.status === "done" && t.doneEvidence ? evidenceLine(t.doneEvidence) : null,
         doneNote: t.status === "done" ? (t.doneNote ?? null) : null,
+        ...problemOf(t),
+        ...(t.dropped ? { dropped: t.dropped.why } : {}),
         merge: mergeFor(t),
         mergeRequest: t.mergeRequest ?? null,
         coordinator: t.coordinator?.sessionId ?? null,
@@ -461,6 +470,16 @@ export async function readBoardView(
       .slice(0, FINISHED_GOALS_SHOWN),
   };
 }
+
+/** A review outranks a check: it is the later and closer look. */
+const problemOf = (t: Task): Pick<BoardViewTask, "problem"> =>
+  t.status !== "done"
+    ? {}
+    : t.doneEvidence?.review?.ok === false
+      ? { problem: "review" }
+      : (t.doneEvidence?.check?.exitCode ?? 0) !== 0
+        ? { problem: "check" }
+        : {};
 
 /** One task's documents as its task views show them: the texts the board screen leaves out. */
 export interface BoardTaskDetail {

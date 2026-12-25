@@ -10,10 +10,19 @@ import type {
 } from "@t3tools/contracts";
 
 /**
- * The board's views: the Dashboard it opens on, a column per master task, one level at a time, or
- * a column per service.
+ * The board's views: the catch-up it opens on (`dashboard` in links from before it), its features,
+ * a column per master task, one level at a time, or a column per service.
  */
-export type BoardViewMode = "dashboard" | "tree" | "1" | "2" | "3" | "svc" | "register" | "goals";
+export type BoardViewMode =
+  | "dashboard"
+  | "features"
+  | "tree"
+  | "1"
+  | "2"
+  | "3"
+  | "svc"
+  | "register"
+  | "goals";
 /** The view a board link without one opens. */
 export const BOARD_HOME_VIEW: BoardViewMode = "dashboard";
 export type BoardFilter = "active" | "paused" | "done" | "all";
@@ -47,6 +56,7 @@ export interface BoardSearch {
 
 const VIEWS: ReadonlyArray<string> = [
   "dashboard",
+  "features",
   "tree",
   "1",
   "2",

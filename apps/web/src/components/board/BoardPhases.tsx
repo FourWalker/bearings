@@ -8,7 +8,7 @@ import { Button } from "~/components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
 
-import { type BoardIndex, dotOf } from "./board.logic";
+import type { BoardIndex } from "./board.logic";
 import {
   type PhaseRow,
   type PhaseStanding,
@@ -19,7 +19,6 @@ import {
   unphasedKids,
 } from "./boardPhase.logic";
 import { Card } from "./BoardCard";
-import { BoardDotMark } from "./BoardNotes";
 import { AddRow, EditableText, useBoardEdit } from "./BoardTaskEditors";
 
 /**
@@ -215,7 +214,6 @@ export function WhereCard(props: {
   readonly index: BoardIndex;
   readonly task: BoardTask;
   readonly onTab: (tab: "handoff") => void;
-  readonly onOpenTask: (task: BoardTask) => void;
 }) {
   const gt = useGT();
   const { canEdit } = useBoardEdit();
@@ -242,9 +240,6 @@ export function WhereCard(props: {
         <p className="text-sm">
           <span className="font-semibold">
             {gt`${{ done }} of ${{ total: leaves.length }} tasks done`}
-          </span>{" "}
-          <span className="text-muted-foreground">
-            {gt`· standard flow, no order between ${{ kids: task.level === 1 ? gt`modules` : gt`tasks` }}`}
           </span>
         </p>
         <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -253,11 +248,9 @@ export function WhereCard(props: {
             style={{ width: `${Math.round((done / Math.max(1, leaves.length)) * 100)}%` }}
           />
         </div>
-        <p className="text-muted-foreground text-xs">
-          {task.next !== null
-            ? gt`Planned work: ${{ id: task.next.id }} ${{ text: task.next.text }}`
-            : gt`Planned work: open the plan`}
-        </p>
+        {task.next === null ? null : (
+          <p className="text-muted-foreground text-xs">{gt`Next: ${{ text: task.next.text }}`}</p>
+        )}
       </Card>
     );
   }
@@ -274,40 +267,17 @@ export function WhereCard(props: {
     hold = <CloseConfirm item={task} rows={rows} row={row} onDone={() => setConfirm(false)} />;
   else if (row.open.length > 0)
     hold = (
-      <div className="grid gap-1.5 rounded-lg border border-warning/50 bg-warning/10 p-3">
-        <p className="font-semibold text-sm">
-          {gt`Holds Phase ${{ n: row.n }} open (${{ count: row.open.length }})`}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-muted-foreground text-sm">
+          {row.open.length === 1
+            ? gt`1 task left in ${{ phase: row.phase.name }}.`
+            : gt`${{ count: row.open.length }} tasks left in ${{ phase: row.phase.name }}.`}
         </p>
-        {row.open.map((open) => (
-          <div key={open.id} className="flex min-w-0 items-center gap-1.5 text-sm">
-            <BoardDotMark dot={dotOf(index, open)} />
-            <button
-              type="button"
-              className="truncate font-medium hover:underline"
-              onClick={() => props.onOpenTask(open)}
-            >
-              {open.title}
-            </button>
-            <span className="min-w-0 flex-1 truncate text-muted-foreground">
-              ·{" "}
-              {open.next !== null
-                ? gt`next ${{ id: open.next.id }} – ${{ text: open.next.text }}`
-                : open.status === "paused"
-                  ? gt`paused`
-                  : gt`not finished`}
-            </span>
-          </div>
-        ))}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-muted-foreground text-xs">
-            {gt`Work started in a later phase does not move the phase on. You close it.`}
-          </span>
-          {canEdit ? (
-            <Button size="xs" variant="outline" onClick={() => setConfirm(true)}>
-              {gt`Close Phase ${{ n: row.n }}…`}
-            </Button>
-          ) : null}
-        </div>
+        {canEdit ? (
+          <Button size="xs" variant="ghost-muted" onClick={() => setConfirm(true)}>
+            {gt`Close Phase ${{ n: row.n }}…`}
+          </Button>
+        ) : null}
       </div>
     );
   else

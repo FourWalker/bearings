@@ -22,6 +22,14 @@ the detail; update the board task after it.
 - Search: other names, file paths, level, roll-up, superseded, first-turn line (`3e28b3d`).
 - Goal delegation to child threads, several at once in worktrees (`89c5a64`, `cad1e25`).
 - `board_show`, an agent shows a task in the person's window (`17d8909`); `t3 board` CLI (`f3c7bf7`).
+- **Catch up is the board's opening view** (it replaced the Dashboard, which the owner avoided: too
+  much on it they did not need to understand). It answers four questions and nothing else: what
+  waits on me, what moves, what got done, what happened while I was away. Rules that keep it so:
+  each item sits in one list only (`catchUp.logic.ts`), no git words, no counts of turns or tokens.
+  The summary is written by a model once per visit after three hours away, from the board alone; a
+  visit counts only while someone is at the page (`usePersonPresent`). "Pushed without the board"
+  shows what the code check found; nothing changes until the person agrees. Features lists every
+  feature by how alive it is. The level, service, register and Goals views sit under More.
 - Board Assistant thread (`814e96d`), Tack, a chat floating over the board (`4b650c5`).
 - **Tack's pixel avatar** (`9f4ee0f`): `TackAvatar.tsx` + `tackAvatar.logic.ts`. Nine clips (sleep
   with blanket and pillow, idle, wake, listen, think, write, alert, done, oops), each one image strip

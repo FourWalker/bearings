@@ -9,7 +9,7 @@ import * as Schema from "effect/Schema";
 import * as ServerConfig from "../../apps/server/src/config.ts";
 import {
   buildBoardBriefingPrompt,
-  sanitizeBoardBriefing,
+  parseBoardBriefing,
 } from "../../apps/server/src/textGeneration/BoardBriefing.ts";
 import { makeCodexTextGeneration } from "../../apps/server/src/textGeneration/CodexTextGeneration.ts";
 import { cases } from "./cases.ts";
@@ -50,10 +50,10 @@ await Effect.runPromise(
           prompt,
           modelSelection: { instanceId: ProviderInstanceId.make("codex"), model },
         });
-        const text = sanitizeBoardBriefing(briefing);
-        const problems = grade(fixture, text);
+        const recap = parseBoardBriefing(briefing, fixture.refs);
+        const problems = grade(fixture, recap);
         if (problems.length) failures++;
-        results.push({ id: fixture.id, sample, text, problems });
+        results.push({ id: fixture.id, sample, recap, problems });
       }
       // A case fails when half or more of its samples fail (evals/README.md).
       summary.push({ id: fixture.id, failures, samples, pass: failures * 2 < samples });
